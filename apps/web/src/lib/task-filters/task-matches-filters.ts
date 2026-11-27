@@ -134,6 +134,14 @@ export function taskMatchesFilters(
             : filters.labels?.includes(label.id),
         ),
     ],
+    [
+      "granUnidad",
+      filters.granUnidad,
+      () =>
+        (task.unidades ?? []).some((unidad) =>
+          filters.granUnidad?.includes(unidad.granUnidadId),
+        ),
+    ],
   ];
 
   for (const [subject, values, matches] of checks) {

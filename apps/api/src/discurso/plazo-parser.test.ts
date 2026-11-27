@@ -1,14 +1,19 @@
 import { describe, expect, it } from "vite-plus/test";
 import { parsePlazoEspanol } from "./plazo-parser";
 
-// Jueves 12 de noviembre de 2026, 10:00 AM en America/Caracas (UTC-4)
+// Jueves 12 de noviembre de 2026, 10:00 AM en UTC-4 (Etc/GMT+4)
 const FECHA_BASE = new Date("2026-11-12T10:00:00-04:00");
+const TZ_UTC_MINUS_4 = "Etc/GMT+4";
 
 describe("parsePlazoEspanol", () => {
-  it("maneja zona horaria America/Caracas cerca de medianoche UTC", () => {
-    // 2026-11-13 02:30 UTC corresponde al 2026-11-12 22:30 en Caracas
-    const nocheCaracas = new Date("2026-11-13T02:30:00Z");
-    const res = parsePlazoEspanol("Entregar hoy mismo", nocheCaracas);
+  it("maneja zona horaria configurada cerca de medianoche UTC", () => {
+    // 2026-11-13 02:30 UTC corresponde al 2026-11-12 22:30 en UTC-4
+    const nocheLocal = new Date("2026-11-13T02:30:00Z");
+    const res = parsePlazoEspanol(
+      "Entregar hoy mismo",
+      nocheLocal,
+      TZ_UTC_MINUS_4,
+    );
     expect(res.fechaIso).toBe("2026-11-12");
     expect(res.prioridadSugerida).toBe("urgent");
   });

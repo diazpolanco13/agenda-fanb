@@ -61,6 +61,7 @@ export function WebhookChannelPanel({
         >
           <Input
             autoComplete="off"
+            className="[&_input]:min-h-11 xl:[&_input]:min-h-8"
             id={urlId}
             onChange={(event) => setUrl(event.target.value)}
             placeholder={t("settings:notificationsPage.webhookUrlPlaceholder")}
@@ -83,6 +84,7 @@ export function WebhookChannelPanel({
         >
           <Input
             autoComplete="off"
+            className="[&_input]:min-h-11 xl:[&_input]:min-h-8"
             id={secretId}
             onChange={(event) => setSecret(event.target.value)}
             placeholder={t(

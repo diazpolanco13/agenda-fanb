@@ -68,7 +68,21 @@ function evictPrivateQueries(
         ids.add(record.id);
     });
   const predicate = (query: (typeof queries)[number]) => {
-    if (query.queryKey[0] === "notifications") return true;
+    if (query.queryKey[0] === "notifications") {
+      const wsId = query.queryKey[1];
+      if (allowed && typeof wsId === "string" && allowed.has(wsId)) {
+        return false;
+      }
+      if (
+        !allowed &&
+        workspaceId &&
+        typeof wsId === "string" &&
+        wsId !== workspaceId
+      ) {
+        return false;
+      }
+      return true;
+    }
     let affected = false;
     visit([query.queryKey, query.state.data], (record) => {
       if (

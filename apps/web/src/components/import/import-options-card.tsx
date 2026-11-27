@@ -4,6 +4,10 @@ import { useTranslation } from "react-i18next";
 import type { ImportSourceId } from "@/components/import/import-source-definitions";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import {
+  useCanAltaPorCedula,
+  useInvitacionesPorCorreo,
+} from "@/hooks/use-alta-usuarios-access";
 
 type ImportOptionsCardProps = {
   sourceId: ImportSourceId;
@@ -21,6 +25,26 @@ export function ImportOptionsCard({
   onIncludeCommentsChange,
 }: ImportOptionsCardProps) {
   const { t } = useTranslation();
+  const invitacionesPorCorreo = useInvitacionesPorCorreo();
+  const canAltaPorCedula = useCanAltaPorCedula();
+
+  const membersNote = invitacionesPorCorreo
+    ? sourceId === "trello"
+      ? t("settings:workspaceImport.select.membersNoteTrello", {
+          workspace: workspaceName,
+        })
+      : sourceId === "jira"
+        ? t("settings:workspaceImport.select.membersNoteJira", {
+            workspace: workspaceName,
+          })
+        : t("settings:workspaceImport.select.membersNote", {
+            workspace: workspaceName,
+          })
+    : t("settings:workspaceImport.select.membersNoteCedula", {
+        workspace: workspaceName,
+        defaultValue:
+          "Los responsables se asocian con miembros existentes de {{workspace}}. Da de alta primero a los usuarios para conservar sus asignaciones.",
+      });
 
   return (
     <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
@@ -49,38 +73,70 @@ export function ImportOptionsCard({
             aria-hidden="true"
             className="mt-px size-4 shrink-0 text-muted-foreground"
           />
-          <p className="text-muted-foreground text-xs">
-            {sourceId === "trello"
-              ? t("settings:workspaceImport.select.membersNoteTrello", {
-                  workspace: workspaceName,
-                })
-              : sourceId === "jira"
-                ? t("settings:workspaceImport.select.membersNoteJira", {
-                    workspace: workspaceName,
-                  })
-                : t("settings:workspaceImport.select.membersNote", {
-                    workspace: workspaceName,
-                  })}
-          </p>
+          <p className="text-muted-foreground text-xs">{membersNote}</p>
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          className="self-start sm:self-auto"
-          render={
-            <Link
-              to="/dashboard/workspace/$workspaceId/members"
-              params={{ workspaceId }}
-              target="_blank"
-              rel="noopener noreferrer"
-            />
-          }
-        >
-          {t("settings:workspaceImport.select.inviteMembers")}
-          <span className="sr-only">
-            {t("settings:workspaceImport.opensInNewTab")}
-          </span>
-        </Button>
+        {invitacionesPorCorreo ? (
+          <Button
+            variant="outline"
+            size="sm"
+            className="self-start sm:self-auto"
+            render={
+              <Link
+                to="/dashboard/workspace/$workspaceId/members"
+                params={{ workspaceId }}
+                target="_blank"
+                rel="noopener noreferrer"
+              />
+            }
+          >
+            {t("settings:workspaceImport.select.inviteMembers")}
+            <span className="sr-only">
+              {t("settings:workspaceImport.opensInNewTab")}
+            </span>
+          </Button>
+        ) : canAltaPorCedula ? (
+          <Button
+            variant="outline"
+            size="sm"
+            className="self-start sm:self-auto"
+            render={
+              <Link
+                to="/dashboard/settings/admin/users"
+                search={{ crear: "1" }}
+                target="_blank"
+                rel="noopener noreferrer"
+              />
+            }
+          >
+            {t("settings:workspaceImport.select.registerByCedula", {
+              defaultValue: "Dar de alta por cédula",
+            })}
+            <span className="sr-only">
+              {t("settings:workspaceImport.opensInNewTab")}
+            </span>
+          </Button>
+        ) : (
+          <Button
+            variant="outline"
+            size="sm"
+            className="self-start sm:self-auto"
+            render={
+              <Link
+                to="/dashboard/workspace/$workspaceId/members"
+                params={{ workspaceId }}
+                target="_blank"
+                rel="noopener noreferrer"
+              />
+            }
+          >
+            {t("settings:workspaceImport.select.viewMembers", {
+              defaultValue: "Ver miembros",
+            })}
+            <span className="sr-only">
+              {t("settings:workspaceImport.opensInNewTab")}
+            </span>
+          </Button>
+        )}
       </div>
     </div>
   );

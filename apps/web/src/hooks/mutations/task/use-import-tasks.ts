@@ -9,13 +9,24 @@ const useImportTasks = () => {
     mutationFn: ({
       projectId,
       tasks,
+      createMissingLabels,
     }: {
       projectId: string;
       tasks: TaskToImport[];
-    }) => importTasks(projectId, tasks),
-    onSuccess: () => {
+      createMissingLabels?: boolean;
+    }) => importTasks(projectId, tasks, { createMissingLabels }),
+    onSuccess: (_data, variables) => {
       invalidateMyWork(queryClient);
       void queryClient.invalidateQueries({ queryKey: ["projects"] });
+      void queryClient.invalidateQueries({
+        queryKey: ["tasks", variables.projectId],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["project", variables.projectId],
+      });
+      void queryClient.invalidateQueries({ queryKey: ["labels"] });
+      void queryClient.invalidateQueries({ queryKey: ["matriz-proyecto"] });
+      void queryClient.invalidateQueries({ queryKey: ["executive-summary"] });
     },
   });
 };

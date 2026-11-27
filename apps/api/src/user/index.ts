@@ -319,10 +319,7 @@ const user = apiRouter()
     );
   })
   .openapi(createSavedFilterRoute, async (c) =>
-    c.json(
-      await createSavedFilter(c.get("userId"), c.req.valid("json")),
-      200,
-    ),
+    c.json(await createSavedFilter(c.get("userId"), c.req.valid("json")), 200),
   )
   .openapi(deleteSavedFilterRoute, async (c) =>
     c.json(

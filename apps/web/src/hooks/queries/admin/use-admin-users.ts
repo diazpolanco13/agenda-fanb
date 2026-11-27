@@ -7,6 +7,7 @@ export {
   ADMIN_USERS_PAGE_SIZE,
   ADMIN_USERS_SEARCH_MAX_LENGTH,
   type AdminUser,
+  type AdminUserComponenteFilter,
   type AdminUserFilters,
 } from "@/fetchers/admin/types";
 

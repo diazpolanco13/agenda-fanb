@@ -9,6 +9,9 @@ import {
 import { assertProjectAccess } from "../../project-access/assert-project-access";
 import { findWorkspaceProjectIds } from "../../project-access/find-workspace-project-ids";
 import { projectAccessCondition } from "../../project-access/project-access-condition";
+import { buildUserFotoUrl } from "../../sigefanb/foto-token";
+import { maskCedula } from "../../sigefanb/military-assets";
+import { notBannedCondition } from "../../utils/user-ban";
 
 async function getWorkspaceMembers(request: {
   workspaceId: string;
@@ -34,9 +37,15 @@ async function getWorkspaceMembers(request: {
       role: workspaceUserTable.role,
       cedula: militarPerfilTable.cedula,
       nacionalidad: militarPerfilTable.nacionalidad,
+      nombres: militarPerfilTable.nombres,
+      apellidos: militarPerfilTable.apellidos,
       grado: militarPerfilTable.grado,
+      categoria: militarPerfilTable.categoria,
       componente: militarPerfilTable.componente,
       unidad: militarPerfilTable.unidad,
+      cargo: militarPerfilTable.cargo,
+      telefono: militarPerfilTable.telefono,
+      correo: militarPerfilTable.correo,
       pendiente: militarPerfilTable.pendiente,
     })
     .from(workspaceUserTable)
@@ -45,13 +54,26 @@ async function getWorkspaceMembers(request: {
     .where(
       and(
         eq(workspaceUserTable.workspaceId, workspaceId),
+        notBannedCondition(),
         projectId
           ? projectAccessCondition(workspaceUserTable.userId, projectId)
           : undefined,
       ),
     );
 
-  return members;
+  return members.map((member) => {
+    const maskedCedula = member.cedula
+      ? maskCedula(member.cedula, member.nacionalidad)
+      : null;
+    return {
+      ...member,
+      cedula: maskedCedula,
+      cedulaEnmascarada: maskedCedula,
+      fotoUrl: member.cedula
+        ? buildUserFotoUrl(member.id)
+        : (member.image ?? null),
+    };
+  });
 }
 
 export default getWorkspaceMembers;

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
+import type { RoleCapabilities } from "../roles/capabilities";
 import {
   canAccessConfidentialTask,
   hasConfidentialRole,
@@ -8,19 +9,39 @@ import {
 } from "./access";
 
 describe("confidentiality/access", () => {
-  it("reconoce roles con acceso confidencial (owner, admin, ministro, jefe_despacho)", () => {
-    expect(hasConfidentialRole("owner")).toBe(true);
-    expect(hasConfidentialRole("admin")).toBe(true);
-    expect(hasConfidentialRole("ministro")).toBe(true);
-    expect(hasConfidentialRole("jefe_despacho")).toBe(true);
-    expect(hasConfidentialRole("secretaria,jefe_despacho")).toBe(true);
+  it("reconoce roles con acceso confidencial según mapa de capacidades y roles integrados", () => {
+    const capMap = new Map<string, RoleCapabilities>([
+      [
+        "rol_confidencial",
+        {
+          veConfidencial: true,
+          apruebaOrdenes: true,
+          recibeEscalamiento: true,
+          restringidoAAsignadas: false,
+        },
+      ],
+      [
+        "rol_basico",
+        {
+          veConfidencial: false,
+          apruebaOrdenes: false,
+          recibeEscalamiento: false,
+          restringidoAAsignadas: false,
+        },
+      ],
+    ]);
 
-    expect(hasConfidentialRole("secretaria")).toBe(false);
-    expect(hasConfidentialRole("responsable")).toBe(false);
-    expect(hasConfidentialRole("consulta")).toBe(false);
-    expect(hasConfidentialRole("member")).toBe(false);
-    expect(hasConfidentialRole(null)).toBe(false);
-    expect(hasConfidentialRole(undefined)).toBe(false);
+    expect(hasConfidentialRole("owner", capMap)).toBe(true);
+    expect(hasConfidentialRole("admin", capMap)).toBe(true);
+    expect(hasConfidentialRole("rol_confidencial", capMap)).toBe(true);
+    expect(hasConfidentialRole("rol_basico,rol_confidencial", capMap)).toBe(
+      true,
+    );
+
+    expect(hasConfidentialRole("rol_basico", capMap)).toBe(false);
+    expect(hasConfidentialRole("member", capMap)).toBe(false);
+    expect(hasConfidentialRole(null, capMap)).toBe(false);
+    expect(hasConfidentialRole(undefined, capMap)).toBe(false);
   });
 
   it("normaliza niveles de confidencialidad con fallback a publica_interna", () => {

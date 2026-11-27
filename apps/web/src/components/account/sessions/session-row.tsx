@@ -52,6 +52,7 @@ export function SessionRow({ session, onRevoke, disabled }: SessionRowProps) {
           type="button"
           variant="ghost"
           size="sm"
+          className="min-h-11 xl:min-h-8"
           disabled={disabled}
           aria-label={t("settings:sessions.revokeLabel", { device })}
           onClick={onRevoke}

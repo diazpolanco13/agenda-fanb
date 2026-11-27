@@ -7,14 +7,23 @@ type UserRoleBadgeProps = {
 
 export function UserRoleBadge({ role }: UserRoleBadgeProps) {
   const roleLabel = useInstanceRoleLabel();
+  const label = roleLabel(role);
 
   return role === "user" ? (
-    <Badge variant="secondary" className="px-1.5 text-muted-foreground">
-      {roleLabel(role)}
+    <Badge
+      variant="secondary"
+      title={label}
+      className="px-1.5 text-muted-foreground"
+    >
+      {label}
     </Badge>
   ) : (
-    <Badge variant="outline" className="max-w-full truncate px-1.5">
-      {roleLabel(role)}
+    <Badge
+      variant="outline"
+      title={label}
+      className="max-w-full truncate px-1.5"
+    >
+      {label}
     </Badge>
   );
 }

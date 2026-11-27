@@ -54,12 +54,44 @@ let projectColumns:
 let storedProject: { id: string; columns: unknown[] } | null = null;
 let uploadAsset: ((file: File) => Promise<unknown>) | undefined;
 const stageUpload = vi.fn();
+const createLabelMock = vi.fn(
+  async (input: {
+    name: string;
+    color: string;
+    workspaceId: string;
+    taskId?: string;
+  }) => ({
+    id: input.taskId ? `task-lbl-${input.name}` : `ws-lbl-${input.name}`,
+    name: input.name,
+    color: input.color,
+    taskId: input.taskId ?? null,
+    workspaceId: input.workspaceId,
+    createdAt: "2026-11-26T00:00:00.000Z",
+  }),
+);
+let workspaceLabelsMock: Array<{
+  id: string;
+  name: string;
+  color: string;
+  taskId: string | null;
+  workspaceId: string;
+  createdAt: string;
+}> = [];
+const upsertPersonaSigefanb = vi.fn();
+const buscarPersonalInteligenteSigefanb = vi.fn();
 let customFieldDefs: unknown[] | undefined;
 let projectMembers:
   | { id: string; name: string; image: string | null }[]
   | undefined;
 vi.mock("@/lib/upload-draft-asset", () => ({
   uploadDraftAsset: (...args: unknown[]) => stageUpload(...args),
+}));
+vi.mock("@/fetchers/personas", () => ({
+  upsertPersonaSigefanb: (...args: unknown[]) => upsertPersonaSigefanb(...args),
+}));
+vi.mock("@/fetchers/sigefanb", () => ({
+  buscarPersonalInteligenteSigefanb: (...args: unknown[]) =>
+    buscarPersonalInteligenteSigefanb(...args),
 }));
 
 beforeEach(() => {
@@ -71,6 +103,7 @@ beforeEach(() => {
   storedProject = null;
   customFieldDefs = undefined;
   projectMembers = undefined;
+  workspaceLabelsMock = [];
   columnsError = false;
   columnsFetching = false;
   refetchColumns.mockImplementation(async () => ({
@@ -126,7 +159,7 @@ vi.mock("@/components/task/task-description-editor", () => ({
 }));
 
 vi.mock("@/hooks/mutations/label/use-create-label", () => ({
-  default: () => ({ mutateAsync: vi.fn() }),
+  default: () => ({ mutateAsync: createLabelMock }),
 }));
 
 vi.mock("@/hooks/mutations/task/use-create-task", () => ({
@@ -142,7 +175,7 @@ vi.mock("@/hooks/mutations/task/use-update-task", () => ({
 }));
 
 vi.mock("@/hooks/queries/label/use-get-labels-by-workspace", () => ({
-  default: () => ({ data: [] }),
+  default: () => ({ data: workspaceLabelsMock }),
 }));
 
 vi.mock("@/hooks/queries/workspace/use-active-workspace", () => ({
@@ -164,6 +197,7 @@ vi.mock("@/hooks/use-workspace-permission", () => ({
   useWorkspacePermission: () => ({
     canCreateTasks: () => true,
     canCreateLabels: () => true,
+    canAssignTasks: () => true,
   }),
 }));
 
@@ -365,13 +399,18 @@ describe("CreateTaskModal", () => {
       expect(screen.getAllByText("tasks:priority.high")).toHaveLength(1);
     });
 
-    fireEvent.click(screen.getByText("common:modals.createTask.assign"));
+    fireEvent.click(screen.getByText("Asignar responsable"));
+    expect(
+      screen.getByRole("tab", { name: "Buscar en SIGEFANB" }),
+    ).toHaveAttribute("aria-selected", "true");
+    fireEvent.click(screen.getByRole("tab", { name: "Miembros" }));
     fireEvent.click(await screen.findByText("Ada"));
     await vi.waitFor(() => {
       expect(screen.getAllByText("Ada")).toHaveLength(1);
     });
 
     fireEvent.click(screen.getByText("Ada"));
+    fireEvent.click(screen.getByRole("tab", { name: "Miembros" }));
     fireEvent.click(
       await screen.findByText("common:modals.createTask.assignUnassigned"),
     );
@@ -381,9 +420,7 @@ describe("CreateTaskModal", () => {
       ).toBeNull();
     });
     expect(screen.queryByText("Ada")).toBeNull();
-    expect(
-      screen.getByText("common:modals.createTask.assign"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Asignar responsable")).toBeInTheDocument();
   });
 
   it("shows a project picker and creates the task in the chosen project", async () => {
@@ -633,6 +670,75 @@ describe("CreateTaskModal", () => {
       screen.queryByText("common:modals.createTask.selectProject"),
     ).toBeNull();
   });
+
+  it("lets the user pick an initial status column from project columns", async () => {
+    projectColumns = [
+      { id: "todo", slug: "to-do", name: "Por hacer", isFinal: false },
+      {
+        id: "progress",
+        slug: "in-progress",
+        name: "En progreso",
+        isFinal: false,
+      },
+      { id: "done", slug: "done", name: "Hecho", isFinal: true },
+    ];
+    render(<CreateTaskModal open onClose={vi.fn()} />, {
+      wrapper: createWrapper(),
+    });
+    await chooseBeta();
+    fireEvent.click(screen.getByText("Por hacer"));
+    fireEvent.click(await screen.findByText("En progreso"));
+    enterTitle("Task in progress");
+    submit();
+
+    await vi.waitFor(() => {
+      expect(createTask).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: "Task in progress",
+          status: "in-progress",
+        }),
+      );
+    });
+  });
+
+  it("submits the form with Ctrl+Enter and Cmd+Enter and supports create more", async () => {
+    render(<CreateTaskModal open onClose={vi.fn()} projectId="project-2" />, {
+      wrapper: createWrapper(),
+    });
+    fireEvent.click(screen.getByLabelText("Crear y seguir creando"));
+    enterTitle("Shortcut Ctrl");
+    const form = document.querySelector("form") as HTMLFormElement;
+    fireEvent.keyDown(form, { key: "Enter", ctrlKey: true });
+
+    await vi.waitFor(() => {
+      expect(createTask).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: "Shortcut Ctrl",
+          projectId: "project-2",
+        }),
+      );
+    });
+
+    createTask.mockClear();
+    await vi.waitFor(() => {
+      expect(
+        screen.getByPlaceholderText(
+          "common:modals.createTask.taskTitlePlaceholder",
+        ),
+      ).toHaveValue("");
+    });
+    enterTitle("Shortcut Cmd");
+    fireEvent.keyDown(form, { key: "Enter", metaKey: true });
+
+    await vi.waitFor(() => {
+      expect(createTask).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: "Shortcut Cmd",
+          projectId: "project-2",
+        }),
+      );
+    });
+  });
 });
 
 function enterTitle(title = "Private task") {
@@ -872,5 +978,166 @@ describe("CreateTaskModal custom fields", () => {
         }),
       ),
     );
+  });
+});
+
+describe("CreateTaskModal external responsable", () => {
+  it("upserts an external SIGEFANB person and submits responsablePersonaId without userId", async () => {
+    buscarPersonalInteligenteSigefanb.mockResolvedValue([
+      {
+        cedula: "V-••••5666",
+        cedulaEnmascarada: "V-••••5666",
+        personaToken: "tok-14555666",
+        nacionalidad: "V",
+        nombreCompleto: "Luis Méndez",
+        grado: "Coronel",
+        componente: "EJB",
+        unidad: "CEOFANB",
+        cargo: "Director",
+        sexo: "M",
+        insignia: null,
+        fotoUrl: "/api/sigefanb/foto/t/tok-14555666",
+        tieneCuentaAgenda: false,
+        telefono: "0414-7778899",
+        correo: "lmendez@ejercito.mil.ve",
+        score: 0.96,
+        motivo: "Coincidencia exacta",
+      },
+    ]);
+    upsertPersonaSigefanb.mockResolvedValue({
+      tipo: "externo",
+      userId: null,
+      persona: {
+        id: "persona-ext-1",
+        cedula: "V-••••5666",
+        cedulaEnmascarada: "V-••••5666",
+        nacionalidad: "V",
+        nombreCompleto: "Luis Méndez",
+        grado: "Coronel",
+        categoria: null,
+        componente: "EJB",
+        unidad: "CEOFANB",
+        cargo: "Director",
+        sexo: "M",
+        fotoUrl: "/api/sigefanb/foto/p/persona-ext-1",
+        insignia: null,
+        telefono: "0414-7778899",
+        correo: "lmendez@ejercito.mil.ve",
+        origenBd: "profesionales",
+        userId: null,
+        sincronizadoEn: null,
+        createdAt: "",
+        updatedAt: "",
+      },
+    });
+
+    render(<CreateTaskModal open onClose={vi.fn()} projectId="project-2" />, {
+      wrapper: createWrapper(),
+    });
+    enterTitle();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /Asignar responsable/ }),
+    );
+    const searchInput = await screen.findByLabelText(
+      "Buscar personal en SIGEFANB",
+    );
+    fireEvent.change(searchInput, { target: { value: "Luis Mendez" } });
+
+    const candidateButton = await screen.findByText("Luis Méndez", undefined, {
+      timeout: 3000,
+    });
+    expect(screen.getByText("Responsable externo")).toBeInTheDocument();
+    fireEvent.click(candidateButton.closest("button")!);
+
+    await vi.waitFor(() => {
+      expect(upsertPersonaSigefanb).toHaveBeenCalledWith({
+        personaToken: "tok-14555666",
+        workspaceId: "workspace-1",
+        telefono: "0414-7778899",
+        correo: "lmendez@ejercito.mil.ve",
+      });
+    });
+
+    expect(await screen.findByText("Externo")).toBeInTheDocument();
+    expect(
+      screen.getByText("0414-7778899 · lmendez@ejercito.mil.ve"),
+    ).toBeInTheDocument();
+
+    submit();
+    await vi.waitFor(() =>
+      expect(createTask).toHaveBeenCalledWith(
+        expect.objectContaining({
+          userId: "",
+          responsablePersonaId: "persona-ext-1",
+        }),
+      ),
+    );
+  });
+
+  it("crea una etiqueta nueva al pulsar Enter o Crear, la muestra seleccionada y la guarda con la tarea", async () => {
+    render(<CreateTaskModal open onClose={vi.fn()} projectId="project-2" />, {
+      wrapper: createWrapper(),
+    });
+    enterTitle("Tarea con etiqueta nueva");
+
+    fireEvent.click(screen.getByTestId("create-task-labels-trigger"));
+    const searchInput = await screen.findByPlaceholderText(
+      "common:modals.createTask.searchLabels",
+    );
+    fireEvent.change(searchInput, { target: { value: "EtiquetaEnter" } });
+    fireEvent.keyDown(searchInput, { key: "Enter" });
+
+    await vi.waitFor(() => {
+      expect(createLabelMock).toHaveBeenCalledWith({
+        name: "EtiquetaEnter",
+        color: "blue",
+        workspaceId: "workspace-1",
+      });
+    });
+
+    const selectedGroup = await screen.findByTestId(
+      "create-task-selected-labels",
+    );
+    expect(selectedGroup).toHaveTextContent("EtiquetaEnter");
+
+    submit();
+    await vi.waitFor(() => {
+      expect(createLabelMock).toHaveBeenCalledWith({
+        name: "EtiquetaEnter",
+        color: "blue",
+        taskId: "task-1",
+        workspaceId: "workspace-1",
+      });
+    });
+  });
+
+  it("selecciona una etiqueta existente al pulsar Enter con coincidencia exacta sin duplicarla", async () => {
+    workspaceLabelsMock = [
+      {
+        id: "lbl-1",
+        name: "Seguridad",
+        color: "red",
+        taskId: null,
+        workspaceId: "workspace-1",
+        createdAt: "2026-11-25T00:00:00.000Z",
+      },
+    ];
+    render(<CreateTaskModal open onClose={vi.fn()} projectId="project-2" />, {
+      wrapper: createWrapper(),
+    });
+
+    fireEvent.click(screen.getByTestId("create-task-labels-trigger"));
+    const searchInput = await screen.findByPlaceholderText(
+      "common:modals.createTask.searchLabels",
+    );
+    fireEvent.change(searchInput, { target: { value: "seguridad" } });
+    fireEvent.keyDown(searchInput, { key: "Enter" });
+
+    const selectedGroup = await screen.findByTestId(
+      "create-task-selected-labels",
+    );
+    expect(selectedGroup).toHaveTextContent("Seguridad");
+    expect(createLabelMock).not.toHaveBeenCalled();
   });
 });

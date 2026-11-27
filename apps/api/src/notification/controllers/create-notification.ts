@@ -27,6 +27,10 @@ export async function persistNotification(
   },
   database: Pick<typeof db, "query" | "insert" | "select"> = db,
 ) {
+  if (!userId) {
+    return null;
+  }
+
   if (
     !(await canReceiveResourceNotification(
       userId,

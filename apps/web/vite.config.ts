@@ -87,7 +87,10 @@ export default defineConfig({
         }
       : undefined,
     hmr: process.env.VITE_HMR_CLIENT_PORT
-      ? { clientPort: Number(process.env.VITE_HMR_CLIENT_PORT), protocol: "wss" }
+      ? {
+          clientPort: Number(process.env.VITE_HMR_CLIENT_PORT),
+          protocol: "wss",
+        }
       : true,
   },
   optimizeDeps: {

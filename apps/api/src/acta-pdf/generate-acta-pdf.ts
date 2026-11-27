@@ -9,6 +9,18 @@ import {
   type PDFImage,
   type PDFPage,
 } from "pdf-lib";
+import {
+  DEFAULT_APP_NOMBRE,
+  DEFAULT_MEMBRETE_LINEA1,
+  DEFAULT_MEMBRETE_LINEA2,
+  DEFAULT_MEMBRETE_LINEA3,
+  DEFAULT_MEMBRETE_PIE,
+} from "../institucion/defaults";
+import { resolveSafeTimeZone } from "../institucion/timezone";
+import {
+  getCachedDefaultTimeZone,
+  getDefaultTimeZone,
+} from "../institucion/zona-horaria";
 
 export type ActaPdfOrdenItem = {
   folio: string;
@@ -21,6 +33,18 @@ export type ActaPdfOrdenItem = {
   citaTextual?: string | null;
 };
 
+export type ActaMembreteInput = {
+  linea1?: string | null;
+  linea2?: string | null;
+  linea3?: string | null;
+  pie?: string | null;
+  nombreInstitucion?: string | null;
+  nombreApp?: string | null;
+  logoUrl?: string | null;
+  logoBytes?: Uint8Array | null;
+  logoMimeType?: string | null;
+};
+
 export type GenerateActaPdfInput = {
   titulo: string;
   fecha: string; // YYYY-MM-DD o ISO
@@ -28,6 +52,8 @@ export type GenerateActaPdfInput = {
   asistentes?: string[];
   ordenes: ActaPdfOrdenItem[];
   generadoPor?: string | null;
+  membrete?: ActaMembreteInput;
+  timeZone?: string | null;
 };
 
 const PAGE_WIDTH = 612;
@@ -43,8 +69,8 @@ const COLOR_WHITE = rgb(1, 1, 1);
 const COLOR_ROW_ALT = rgb(0xf8 / 255, 0xf9 / 255, 0xfa / 255); // #F8F9FA
 const COLOR_BORDER = rgb(0xcb / 255, 0xd5 / 255, 0xe1 / 255);
 
-const COLOR_FLAG_YELLOW = rgb(0xf5 / 255, 0xc4 / 255, 0x00 / 255); // #F5C400
-const COLOR_FLAG_BLUE = rgb(0x00 / 255, 0x38 / 255, 0x93 / 255); // #003893
+const COLOR_FLAG_YELLOW = rgb(0xf5 / 255, 0xc4 / 255, 0); // #F5C400
+const COLOR_FLAG_BLUE = rgb(0, 0x38 / 255, 0x93 / 255); // #003893
 const COLOR_FLAG_RED = rgb(0xce / 255, 0x11 / 255, 0x26 / 255); // #CE1126
 
 const COL_WIDTHS = {
@@ -220,9 +246,7 @@ function wrapText(
   return lines;
 }
 
-function parseDateValue(
-  raw: string,
-): { date: Date; dateOnly: boolean } | null {
+function parseDateValue(raw: string): { date: Date; dateOnly: boolean } | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
 
@@ -243,12 +267,15 @@ function parseDateValue(
 function formatFechaEsVe(
   raw: string | null | undefined,
   variant: "long" | "short" | "numeric" = "long",
+  defaultTimeZone?: string | null,
 ): string {
   if (!raw?.trim()) return "-";
   const parsed = parseDateValue(raw);
   if (!parsed) return toWinAnsiSafe(raw.trim());
 
-  const timeZone = parsed.dateOnly ? "UTC" : "America/Caracas";
+  const timeZone = parsed.dateOnly
+    ? "UTC"
+    : resolveSafeTimeZone(defaultTimeZone ?? getCachedDefaultTimeZone());
   const options: Intl.DateTimeFormatOptions =
     variant === "long"
       ? { day: "2-digit", month: "long", year: "numeric", timeZone }
@@ -256,7 +283,9 @@ function formatFechaEsVe(
         ? { day: "2-digit", month: "short", year: "numeric", timeZone }
         : { day: "2-digit", month: "2-digit", year: "numeric", timeZone };
 
-  return toWinAnsiSafe(new Intl.DateTimeFormat("es-VE", options).format(parsed.date));
+  return toWinAnsiSafe(
+    new Intl.DateTimeFormat("es-VE", options).format(parsed.date),
+  );
 }
 
 function formatPrioridadEs(raw: string | null | undefined): string {
@@ -365,22 +394,72 @@ function formatResponsable(item: ActaPdfOrdenItem): string {
   return combineGradoNombre(item.responsableGrado, nombre);
 }
 
-async function loadMppdLogo(pdfDoc: PDFDocument): Promise<PDFImage | null> {
+async function embedImageBuffer(
+  pdfDoc: PDFDocument,
+  bytes: Uint8Array,
+  mimeType?: string | null,
+): Promise<PDFImage | null> {
+  const normalized = (mimeType ?? "").toLowerCase();
+  try {
+    if (normalized.includes("jpeg") || normalized.includes("jpg")) {
+      return await pdfDoc.embedJpg(bytes);
+    }
+    return await pdfDoc.embedPng(bytes);
+  } catch {
+    try {
+      return await pdfDoc.embedJpg(bytes);
+    } catch {
+      return null;
+    }
+  }
+}
+
+async function loadInstitutionalLogo(
+  pdfDoc: PDFDocument,
+  membrete?: ActaMembreteInput,
+): Promise<PDFImage | null> {
+  if (membrete?.logoBytes && membrete.logoBytes.byteLength > 0) {
+    const embedded = await embedImageBuffer(
+      pdfDoc,
+      membrete.logoBytes,
+      membrete.logoMimeType,
+    );
+    if (embedded) return embedded;
+  }
+
+  const rawUrl = membrete?.logoUrl?.trim() ?? "";
+  if (!rawUrl || !rawUrl.startsWith("/") || rawUrl.startsWith("/api/")) {
+    return null;
+  }
+
+  const cleanRel = rawUrl.split("?")[0]?.replace(/^\/+/, "") ?? "";
+  if (!cleanRel || cleanRel.includes("..")) {
+    return null;
+  }
+
   const moduleDir = path.dirname(fileURLToPath(import.meta.url));
-  const candidates = [
-    path.resolve(process.cwd(), "apps/web/public/marca/mppd.png"),
-    path.resolve(process.cwd(), "../web/public/marca/mppd.png"),
-    path.resolve(process.cwd(), "../../apps/web/public/marca/mppd.png"),
-    path.resolve(moduleDir, "../../../web/public/marca/mppd.png"),
-    path.resolve(moduleDir, "../../../../apps/web/public/marca/mppd.png"),
+  const publicRoots = [
+    path.resolve(process.cwd(), "apps/web/public"),
+    path.resolve(process.cwd(), "../web/public"),
+    path.resolve(process.cwd(), "../../apps/web/public"),
+    path.resolve(moduleDir, "../../../web/public"),
+    path.resolve(moduleDir, "../../../../apps/web/public"),
   ];
 
-  for (const filePath of candidates) {
+  for (const root of publicRoots) {
+    const candidate = path.resolve(root, cleanRel);
+    if (!candidate.startsWith(root + path.sep)) continue;
     try {
-      const bytes = await readFile(filePath);
-      return await pdfDoc.embedPng(bytes);
+      const bytes = await readFile(candidate);
+      const mime =
+        cleanRel.toLowerCase().endsWith(".jpg") ||
+        cleanRel.toLowerCase().endsWith(".jpeg")
+          ? "image/jpeg"
+          : "image/png";
+      const embedded = await embedImageBuffer(pdfDoc, bytes, mime);
+      if (embedded) return embedded;
     } catch {
-      // Continuar con el siguiente candidato si no existe o no es válido.
+      // Continuar con el siguiente candidato si no existe.
     }
   }
 
@@ -419,9 +498,10 @@ function drawFirstPageHeader(
   fechaStr: string,
   fontRegular: PDFFont,
   fontBold: PDFFont,
+  membrete: { linea1: string; linea2: string; linea3: string },
 ): number {
   const headerTop = PAGE_HEIGHT - MARGIN;
-  const logoSlot = 46;
+  const logoSlot = logo ? 46 : 0;
 
   if (logo) {
     const scale = Math.min(logoSlot / logo.width, logoSlot / logo.height);
@@ -440,12 +520,9 @@ function drawFirstPageHeader(
   const dateWidth = fontRegular.widthOfTextAtSize(dateText, dateSize);
   const dateBlockWidth = Math.max(dateWidth + 10, 82);
 
-  const textAreaX = MARGIN + logoSlot + 10;
-  const textAreaWidth = CONTENT_WIDTH - logoSlot - 10 - dateBlockWidth;
-
-  const line1 = "REPÚBLICA BOLIVARIANA DE VENEZUELA";
-  const line2 = "MINISTERIO DEL PODER POPULAR PARA LA DEFENSA";
-  const line3 = "DESPACHO DEL MINISTRO · ACTA DE ACUERDOS Y ÓRDENES";
+  const logoGap = logo ? logoSlot + 10 : 0;
+  const textAreaX = MARGIN + logoGap;
+  const textAreaWidth = CONTENT_WIDTH - logoGap - dateBlockWidth;
 
   const drawCenteredInHeader = (
     text: string,
@@ -455,14 +532,33 @@ function drawFirstPageHeader(
     color = COLOR_NAVY,
   ) => {
     const safe = toWinAnsiSafe(text);
+    if (!safe.trim()) return;
     const w = font.widthOfTextAtSize(safe, size);
     const x = textAreaX + Math.max(0, (textAreaWidth - w) / 2);
     page.drawText(safe, { x, y, size, font, color });
   };
 
-  drawCenteredInHeader(line1, headerTop - 12, fontBold, 8.5, COLOR_MUTED);
-  drawCenteredInHeader(line2, headerTop - 25, fontBold, 9.5, COLOR_NAVY);
-  drawCenteredInHeader(line3, headerTop - 38, fontBold, 8, COLOR_MUTED);
+  drawCenteredInHeader(
+    membrete.linea1,
+    headerTop - 12,
+    fontBold,
+    8.5,
+    COLOR_MUTED,
+  );
+  drawCenteredInHeader(
+    membrete.linea2,
+    headerTop - 25,
+    fontBold,
+    9.5,
+    COLOR_NAVY,
+  );
+  drawCenteredInHeader(
+    membrete.linea3,
+    headerTop - 38,
+    fontBold,
+    8,
+    COLOR_MUTED,
+  );
 
   page.drawText(dateText, {
     x: PAGE_WIDTH - MARGIN - dateWidth,
@@ -472,7 +568,8 @@ function drawFirstPageHeader(
     color: COLOR_MUTED,
   });
 
-  const tricolorBottom = drawTricolorLine(page, headerTop - logoSlot - 8);
+  const blockHeight = Math.max(logoSlot, 46);
+  const tricolorBottom = drawTricolorLine(page, headerTop - blockHeight - 8);
   return tricolorBottom - 16;
 }
 
@@ -482,6 +579,7 @@ function drawContinuationHeader(
   fechaStr: string,
   fontRegular: PDFFont,
   fontBold: PDFFont,
+  continuationTitle: string,
 ): number {
   const headerTop = PAGE_HEIGHT - MARGIN;
   const miniSlot = 20;
@@ -499,9 +597,7 @@ function drawContinuationHeader(
   }
 
   const titleX = logo ? MARGIN + miniSlot + 8 : MARGIN;
-  const leftText = toWinAnsiSafe(
-    "MINISTERIO DEL PODER POPULAR PARA LA DEFENSA · ACTA DE ACUERDOS Y ÓRDENES",
-  );
+  const leftText = toWinAnsiSafe(continuationTitle);
   page.drawText(leftText, {
     x: titleX,
     y: headerTop - 13,
@@ -569,12 +665,13 @@ function drawTableHeader(
 function drawFooters(
   pages: PDFPage[],
   fontRegular: PDFFont,
+  footerLabel: string,
 ): void {
   const totalPages = pages.length;
   const footerLineY = MARGIN + 16;
   const footerTextY = MARGIN + 4;
   const fontSize = 8;
-  const leftLabel = toWinAnsiSafe("Uso oficial · Sistema AGENDA · MPPD");
+  const leftLabel = toWinAnsiSafe(footerLabel);
 
   pages.forEach((page, index) => {
     page.drawLine({
@@ -619,7 +716,12 @@ function buildOrdenCellLines(
   fontOblique: PDFFont,
 ): StyledLine[] {
   const result: StyledLine[] = [];
-  const tituloLines = wrapText(item.titulo || "Sin título", fontBold, 8.5, maxWidth);
+  const tituloLines = wrapText(
+    item.titulo || "Sin título",
+    fontBold,
+    8.5,
+    maxWidth,
+  );
   for (const line of tituloLines) {
     result.push({ text: line, font: fontBold, size: 8.5, color: COLOR_TEXT });
   }
@@ -632,7 +734,12 @@ function buildOrdenCellLines(
       capped[5] = `${capped[5].slice(0, Math.max(0, capped[5].length - 3))}...`;
     }
     for (const line of capped) {
-      result.push({ text: line, font: fontRegular, size: 7.8, color: COLOR_MUTED });
+      result.push({
+        text: line,
+        font: fontRegular,
+        size: 7.8,
+        color: COLOR_MUTED,
+      });
     }
   }
 
@@ -647,7 +754,12 @@ function buildOrdenCellLines(
       cappedCita[3] = `${cappedCita[3].slice(0, Math.max(0, cappedCita[3].length - 4))}...»`;
     }
     for (const line of cappedCita) {
-      result.push({ text: line, font: fontOblique, size: 7.5, color: COLOR_MUTED });
+      result.push({
+        text: line,
+        font: fontOblique,
+        size: 7.5,
+        color: COLOR_MUTED,
+      });
     }
   }
 
@@ -655,30 +767,56 @@ function buildOrdenCellLines(
 }
 
 /**
- * Genera el PDF oficial del Acta de Acuerdos y Órdenes con membrete del MPPD.
+ * Genera el PDF oficial del Acta de Acuerdos y Órdenes con membrete configurable.
  */
 export async function generateActaPdf(
   input: GenerateActaPdfInput,
 ): Promise<Uint8Array> {
+  const membrete = {
+    linea1: input.membrete?.linea1?.trim() ?? DEFAULT_MEMBRETE_LINEA1,
+    linea2: input.membrete?.linea2?.trim() || DEFAULT_MEMBRETE_LINEA2,
+    linea3: input.membrete?.linea3?.trim() || DEFAULT_MEMBRETE_LINEA3,
+    pie: input.membrete?.pie?.trim() || DEFAULT_MEMBRETE_PIE,
+    nombreInstitucion: input.membrete?.nombreInstitucion?.trim() || "",
+    nombreApp: input.membrete?.nombreApp?.trim() || DEFAULT_APP_NOMBRE,
+  };
+  const continuationTitle = membrete.nombreInstitucion
+    ? `${membrete.nombreInstitucion.toUpperCase()} · ACTA DE ACUERDOS Y ÓRDENES`
+    : `${membrete.linea2} · ACTA DE ACUERDOS Y ÓRDENES`;
+
   const pdfDoc = await PDFDocument.create();
   pdfDoc.setTitle(toWinAnsiSafe(input.titulo || "Acta de Acuerdos y Órdenes"));
   pdfDoc.setSubject(
-    toWinAnsiSafe("Acta de Acuerdos y Órdenes - Ministerio del Poder Popular para la Defensa"),
+    toWinAnsiSafe(
+      membrete.nombreInstitucion
+        ? `Acta de Acuerdos y Órdenes - ${membrete.nombreInstitucion}`
+        : "Acta de Acuerdos y Órdenes",
+    ),
   );
-  pdfDoc.setCreator("Sistema AGENDA - MPPD");
+  pdfDoc.setCreator(toWinAnsiSafe(membrete.nombreApp));
 
   const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
   const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
   const fontOblique = await pdfDoc.embedFont(StandardFonts.HelveticaOblique);
-  const logo = await loadMppdLogo(pdfDoc);
+  const logo = await loadInstitutionalLogo(pdfDoc, input.membrete);
 
-  const fechaHeader = formatFechaEsVe(input.fecha, "short");
-  const fechaCompleta = formatFechaEsVe(input.fecha, "long");
+  const resolvedTimeZone = input.timeZone
+    ? resolveSafeTimeZone(input.timeZone)
+    : await getDefaultTimeZone();
+  const fechaHeader = formatFechaEsVe(input.fecha, "short", resolvedTimeZone);
+  const fechaCompleta = formatFechaEsVe(input.fecha, "long", resolvedTimeZone);
 
   let page = pdfDoc.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
   const pages: PDFPage[] = [page];
 
-  let y = drawFirstPageHeader(page, logo, fechaHeader, fontRegular, fontBold);
+  let y = drawFirstPageHeader(
+    page,
+    logo,
+    fechaHeader,
+    fontRegular,
+    fontBold,
+    membrete,
+  );
 
   // Bloque de datos del acta
   const titleLines = wrapText(
@@ -749,7 +887,14 @@ export async function generateActaPdf(
       if (y < MIN_CONTENT_Y + 40) {
         page = pdfDoc.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
         pages.push(page);
-        y = drawContinuationHeader(page, logo, fechaHeader, fontRegular, fontBold);
+        y = drawContinuationHeader(
+          page,
+          logo,
+          fechaHeader,
+          fontRegular,
+          fontBold,
+          continuationTitle,
+        );
       }
       page.drawText(line, {
         x: MARGIN + 8,
@@ -767,7 +912,14 @@ export async function generateActaPdf(
   if (y < MIN_CONTENT_Y + 45) {
     page = pdfDoc.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
     pages.push(page);
-    y = drawContinuationHeader(page, logo, fechaHeader, fontRegular, fontBold);
+    y = drawContinuationHeader(
+      page,
+      logo,
+      fechaHeader,
+      fontRegular,
+      fontBold,
+      continuationTitle,
+    );
   }
 
   y = drawTableHeader(page, y, fontBold);
@@ -819,7 +971,9 @@ export async function generateActaPdf(
         colRespW,
       );
       const plazoLines = wrapText(
-        item.plazo ? formatFechaEsVe(item.plazo, "numeric") : "-",
+        item.plazo
+          ? formatFechaEsVe(item.plazo, "numeric", resolvedTimeZone)
+          : "-",
         fontRegular,
         8,
         colPlazoW,
@@ -844,7 +998,14 @@ export async function generateActaPdf(
       if (y < MIN_CONTENT_Y || y - rowHeight < MIN_CONTENT_Y) {
         page = pdfDoc.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
         pages.push(page);
-        y = drawContinuationHeader(page, logo, fechaHeader, fontRegular, fontBold);
+        y = drawContinuationHeader(
+          page,
+          logo,
+          fechaHeader,
+          fontRegular,
+          fontBold,
+          continuationTitle,
+        );
         y = drawTableHeader(page, y, fontBold);
       }
 
@@ -924,7 +1085,7 @@ export async function generateActaPdf(
     });
   }
 
-  drawFooters(pages, fontRegular);
+  drawFooters(pages, fontRegular, membrete.pie);
 
   return pdfDoc.save();
 }

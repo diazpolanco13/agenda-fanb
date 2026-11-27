@@ -4,6 +4,8 @@ import type { AdminAuditRequest } from "../../admin/audit/admin-audit-request";
 import { recordAdminAction } from "../../admin/audit/record-admin-action";
 import db from "../../database";
 import { militarPerfilTable, userTable } from "../../database/schema";
+import { maskEmailForAudit } from "../../sigefanb/foto-token";
+import { maskCedula } from "../../sigefanb/military-assets";
 import { obtenerPersonalPorCedula } from "../../sigefanb/personal-query";
 import { SigefanbUnavailableError } from "../../sigefanb/pools";
 import getCurrentUser from "./get-current-user";
@@ -53,6 +55,8 @@ export async function syncSigefanbProfile(
       .update(militarPerfilTable)
       .set({
         nacionalidad: persona.nacionalidad,
+        nombres: persona.nombres ?? null,
+        apellidos: persona.apellidos ?? null,
         grado: persona.grado || null,
         componente: persona.componente,
         unidad: persona.unidad,
@@ -74,9 +78,11 @@ export async function syncSigefanbProfile(
         action: "user.sigefanb_synced",
         targetType: "user",
         targetId: userId,
-        targetLabel: userEmail || persona.cedula,
+        targetLabel:
+          maskEmailForAudit(userEmail, persona.cedula, persona.nacionalidad) ??
+          maskCedula(persona.cedula, persona.nacionalidad),
         metadata: {
-          cedula: persona.cedula,
+          cedula: maskCedula(persona.cedula, persona.nacionalidad),
           grado: persona.grado,
           componente: persona.componente,
         },

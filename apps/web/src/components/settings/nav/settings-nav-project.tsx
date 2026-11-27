@@ -31,11 +31,17 @@ export function SettingsNavProject({
     <SidebarMenuItem>
       <SidebarMenuButton
         aria-expanded={open}
-        className="h-8 text-sm aria-expanded:font-medium aria-expanded:text-sidebar-accent-foreground"
+        title={project.name}
+        className="min-h-11 h-auto py-2 xl:min-h-8 xl:h-auto xl:py-1.5 text-sm aria-expanded:font-medium aria-expanded:text-sidebar-accent-foreground"
         onClick={() => setOpen((current) => !current)}
       >
         <project.icon aria-hidden="true" />
-        <span className="flex-1 truncate">{project.name}</span>
+        <span
+          title={project.name}
+          className="line-clamp-2 min-w-0 flex-1 break-words leading-snug"
+        >
+          {project.name}
+        </span>
         <ChevronRight
           aria-hidden="true"
           className={cn(
@@ -50,10 +56,15 @@ export function SettingsNavProject({
             <SidebarMenuSubItem key={link.id}>
               <SidebarMenuSubButton
                 isActive={pathname === link.to}
-                className="h-7 data-[active=true]:font-medium"
+                className="min-h-11 h-auto py-2 xl:min-h-7 xl:h-auto xl:py-1 data-[active=true]:font-medium [&>span:last-child]:whitespace-normal"
                 render={<Link to={link.to} />}
               >
-                <span>{link.label}</span>
+                <span
+                  title={link.label}
+                  className="line-clamp-2 min-w-0 flex-1 break-words leading-snug"
+                >
+                  {link.label}
+                </span>
               </SidebarMenuSubButton>
             </SidebarMenuSubItem>
           ))}

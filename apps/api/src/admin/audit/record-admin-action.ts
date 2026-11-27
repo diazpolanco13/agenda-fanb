@@ -2,7 +2,10 @@ import { sql } from "drizzle-orm";
 import db, { schema } from "../../database";
 import type { DbOrTx } from "../../project-access/db-or-tx";
 import { enqueueAuditWebhooks } from "../webhooks/enqueue-audit-webhooks";
-import { sanitizeAuditMetadata } from "./sanitize-audit-metadata";
+import {
+  sanitizeAuditMetadata,
+  sanitizeAuditTargetLabel,
+} from "./sanitize-audit-metadata";
 
 const MAX_USER_AGENT_LENGTH = 512;
 
@@ -47,7 +50,7 @@ export async function recordAdminAction(
       action: input.action,
       targetType: input.targetType,
       targetId: input.targetId ?? null,
-      targetLabel: input.targetLabel ?? null,
+      targetLabel: sanitizeAuditTargetLabel(input.targetLabel),
       metadata,
       ipAddress: input.ipAddress ?? null,
       userAgent: input.userAgent?.slice(0, MAX_USER_AGENT_LENGTH) ?? null,

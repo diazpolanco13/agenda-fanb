@@ -2,21 +2,30 @@ import { createHash } from "node:crypto";
 import { sql } from "drizzle-orm";
 import db from "../database";
 import { workspaceOrderCounterTable } from "../database/schema";
-
-const CARACAS_TIMEZONE = "America/Caracas";
-
-const caracasYearFormatter = new Intl.DateTimeFormat("en-US", {
-  timeZone: CARACAS_TIMEZONE,
-  year: "numeric",
-});
+import {
+  getDefaultTimeZone,
+  getYearInTimeZone,
+} from "../institucion/zona-horaria";
 
 /**
- * Obtiene el año calendario vigente en la zona horaria America/Caracas.
+ * Obtiene el año calendario vigente en la zona horaria indicada o en la
+ * zona horaria institucional activa.
  */
-export function getCaracasYear(date = new Date()): number {
-  const formatted = caracasYearFormatter.format(date);
-  const parsed = Number.parseInt(formatted, 10);
-  return Number.isFinite(parsed) ? parsed : date.getUTCFullYear();
+export function getInstitutionalYear(
+  date = new Date(),
+  timeZone?: string | null,
+): number {
+  return getYearInTimeZone(date, timeZone);
+}
+
+/**
+ * Alias de compatibilidad hacia `getInstitutionalYear`.
+ */
+export function getCaracasYear(
+  date = new Date(),
+  timeZone?: string | null,
+): number {
+  return getInstitutionalYear(date, timeZone);
 }
 
 /**
@@ -34,8 +43,9 @@ export async function allocateOrderFolio(
   year?: number,
   dbClient: Pick<typeof db, "insert"> = db,
 ): Promise<string> {
-  const resolvedYear = year ?? getCaracasYear();
   const now = new Date();
+  const resolvedYear =
+    year ?? getInstitutionalYear(now, await getDefaultTimeZone(workspaceId));
 
   const [row] = await dbClient
     .insert(workspaceOrderCounterTable)

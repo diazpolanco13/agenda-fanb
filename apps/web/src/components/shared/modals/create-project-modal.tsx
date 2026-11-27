@@ -23,6 +23,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Popover,
   PopoverContent,
@@ -49,6 +50,26 @@ type CreateProjectModalProps = {
   onClose: () => void;
 };
 
+function CreateProjectImportHint({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation();
+  const { canImport } = useCanImport();
+
+  if (!canImport) return null;
+
+  return (
+    <p className="text-muted-foreground text-xs">
+      {t("settings:workspaceImport.entry.createProjectPrompt")}{" "}
+      <Link
+        to="/dashboard/settings/workspace/import"
+        onClick={onClose}
+        className="font-medium text-foreground underline-offset-4 hover:underline"
+      >
+        {t("settings:workspaceImport.entry.createProjectLink")}
+      </Link>
+    </p>
+  );
+}
+
 function CreateProjectModal({ open, onClose }: CreateProjectModalProps) {
   const { t } = useTranslation();
   const [name, setName] = useState("");
@@ -61,7 +82,6 @@ function CreateProjectModal({ open, onClose }: CreateProjectModalProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const queryClient = useQueryClient();
   const { data: workspace } = useActiveWorkspace();
-  const { canImport } = useCanImport();
   const { mutateAsync } = useCreateProject({
     name,
     slug,
@@ -109,7 +129,9 @@ function CreateProjectModal({ open, onClose }: CreateProjectModalProps) {
         },
       });
 
-      toast.success("Project created successfully", { icon: SquarePlusIcon });
+      toast.success(t("common:modals.createProject.successToast"), {
+        icon: SquarePlusIcon,
+      });
       handleClose();
     } catch (error) {
       toast.error(
@@ -225,26 +247,33 @@ function CreateProjectModal({ open, onClose }: CreateProjectModalProps) {
           </div>
 
           <div className="space-y-3 px-3">
-            <div className="flex items-center gap-3 p-3 rounded-xl bg-muted/50 border border-border">
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-medium text-muted-foreground">
+            <div className="space-y-2 rounded-xl border border-border bg-muted/50 p-3">
+              <div className="flex items-center justify-between gap-3">
+                <Label
+                  htmlFor="project-key"
+                  className="text-xs font-medium text-foreground"
+                >
                   {t("common:modals.createProject.keyLabel")}
-                </span>
+                </Label>
                 <Input
                   id="project-key"
+                  aria-describedby="project-key-hint"
                   value={slug}
                   onChange={(e) => setSlug(e.target.value)}
                   placeholder="PRO"
                   maxLength={8}
-                  className="w-20 h-8 text-center font-semibold text-base sm:text-sm bg-background border-border rounded-lg transition-colors duration-150"
+                  className="w-24 h-8 text-center font-mono font-semibold text-base sm:text-sm bg-background border-border rounded-lg uppercase transition-colors duration-150"
                   required
                 />
               </div>
-              <div className="flex-1 text-xs text-muted-foreground opacity-80">
+              <p
+                id="project-key-hint"
+                className="text-xs text-muted-foreground"
+              >
                 {t("common:modals.createProject.keyHint", {
-                  example: slug || "ABC",
+                  example: slug.trim() || "PRO",
                 })}
-              </div>
+              </p>
             </div>
 
             <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/30 px-3 py-2.5">
@@ -286,18 +315,7 @@ function CreateProjectModal({ open, onClose }: CreateProjectModalProps) {
                 </SelectContent>
               </Select>
             </div>
-            {canImport && (
-              <p className="text-muted-foreground text-xs">
-                {t("settings:workspaceImport.entry.createProjectPrompt")}{" "}
-                <Link
-                  to="/dashboard/settings/workspace/import"
-                  onClick={handleClose}
-                  className="font-medium text-foreground underline-offset-4 hover:underline"
-                >
-                  {t("settings:workspaceImport.entry.createProjectLink")}
-                </Link>
-              </p>
-            )}
+            {open ? <CreateProjectImportHint onClose={handleClose} /> : null}
           </div>
 
           <DialogFooter>

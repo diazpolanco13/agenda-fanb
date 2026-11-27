@@ -269,6 +269,7 @@ async function bulkUpdateTasks({
             projectId: taskTable.projectId,
             title: taskTable.title,
             userId: taskTable.userId,
+            responsablePersonaId: taskTable.responsablePersonaId,
           })
           .from(taskTable)
           .where(inArray(taskTable.id, foundIds))
@@ -288,7 +289,7 @@ async function bulkUpdateTasks({
           });
         await tx
           .update(taskTable)
-          .set({ userId: assigneeId })
+          .set({ userId: assigneeId, responsablePersonaId: null })
           .where(inArray(taskTable.id, foundIds));
         return locked;
       });
@@ -299,9 +300,13 @@ async function bulkUpdateTasks({
           {
             ...task,
             userId: assigneeId,
+            responsablePersonaId: null,
           },
           userId,
-          { fields: ["userId"], assigneeName: assignee?.name ?? null },
+          {
+            fields: ["userId", "responsablePersonaId"],
+            assigneeName: assignee?.name ?? null,
+          },
         );
       break;
     }
@@ -547,7 +552,9 @@ async function bulkUpdateTasks({
         ),
       });
       if (!destinationProject) {
-        throw new HTTPException(404, { message: "Destination project not found" });
+        throw new HTTPException(404, {
+          message: "Destination project not found",
+        });
       }
       await assertProjectAccess(userId, destinationProjectId);
 

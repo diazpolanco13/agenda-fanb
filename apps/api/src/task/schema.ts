@@ -98,6 +98,9 @@ export const createTaskBody = z.object({
   priority,
   status: z.string().openapi({ description: "The target column's slug." }),
   userId: z.string().optional().openapi({ description: "Assignee, if any." }),
+  responsablePersonaId: z.string().nullable().optional().openapi({
+    description: "External or linked SIGEFANB person ID assigned to the task.",
+  }),
   recurrence: taskRecurrenceSchema
     .optional()
     .openapi({ description: "Omit to create a task that does not repeat." }),
@@ -109,6 +112,11 @@ export const createTaskBody = z.object({
   isOrder: z.boolean().optional(),
   orderOrigin: orderOrigin.optional(),
   orderQuote: z.string().max(2000).nullable().optional(),
+  granUnidadIds: z.array(z.string().min(1)).max(100).optional(),
+  ejeId: z.string().min(1).nullable().optional(),
+  objetivoId: z.string().min(1).nullable().optional(),
+  ejeAccion: z.string().max(200).nullable().optional(),
+  objetivoEstrategico: z.string().max(500).nullable().optional(),
 });
 
 export const updateTaskBody = z.object({
@@ -124,6 +132,7 @@ export const updateTaskBody = z.object({
   projectId: z.string(),
   position: z.number().int().min(0).max(MAX_TASK_POSITION),
   userId: z.string().optional(),
+  responsablePersonaId: z.string().nullable().optional(),
   confidentialityLevel: confidentialityLevel.optional(),
 });
 
@@ -135,6 +144,10 @@ export const moveTaskBody = z.object({
 });
 
 export const importTasksBody = z.object({
+  createMissingLabels: z.boolean().optional().openapi({
+    description:
+      "When true (requires label:create), creates workspace labels that do not yet exist. Defaults to false.",
+  }),
   tasks: z.array(
     z.object({
       title: z.string(),
@@ -148,8 +161,22 @@ export const importTasksBody = z.object({
       dueDate: z.string().nullable().optional(),
       userId: z.string().nullable().optional().openapi({
         description:
-          "Assignable user's ID or email address. Emails match case-insensitively. Null, empty, or omitted leaves the task unassigned.",
+          "Assignable user's ID, email address, cédula, or name. Null, empty, or omitted leaves the task unassigned.",
       }),
+      responsablePersonaId: z.string().nullable().optional().openapi({
+        description:
+          "SIGEFANB persona ID (external or linked to an AGENDA user).",
+      }),
+      labels: z.array(z.string().min(1)).max(50).optional().openapi({
+        description:
+          "Workspace label names to attach. Unknown labels fail the row unless createMissingLabels is true.",
+      }),
+      granUnidadIds: z.array(z.string().min(1)).max(100).optional(),
+      granUnidadSiglas: z.array(z.string().min(1)).max(100).optional(),
+      ejeId: z.string().min(1).nullable().optional(),
+      ejeName: z.string().max(200).nullable().optional(),
+      objetivoId: z.string().min(1).nullable().optional(),
+      objetivoName: z.string().max(500).nullable().optional(),
     }),
   ),
 });
@@ -157,7 +184,14 @@ export const importTasksBody = z.object({
 export const updateStatusBody = z.object({ status: z.string() });
 export const updatePriorityBody = z.object({ priority });
 export const updateAssigneeBody = z.object({
-  userId: z.string().nullable().openapi({ description: "Null unassigns." }),
+  userId: z
+    .string()
+    .nullable()
+    .optional()
+    .openapi({ description: "Null unassigns." }),
+  responsablePersonaId: z.string().nullable().optional().openapi({
+    description: "Assigns a SIGEFANB person (with or without AGENDA user).",
+  }),
 });
 export const updateDueDateBody = z.object({ dueDate: z.string().optional() });
 export const updateRecurrenceBody = z.object({

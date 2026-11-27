@@ -1,6 +1,10 @@
 import { and, count, desc, eq, like, or, type SQL } from "drizzle-orm";
 import db, { schema } from "../../database";
 import { escapeLikePattern } from "../../search/like-pattern";
+import {
+  sanitizeAuditMetadata,
+  sanitizeAuditTargetLabel,
+} from "../audit/sanitize-audit-metadata";
 
 type ListAuditLogInput = {
   action?: string;
@@ -50,12 +54,14 @@ export async function listAuditLog(input: ListAuditLogInput) {
       actor: {
         id: row.actorUserId,
         name: row.actorName,
-        email: row.actorEmail,
+        email: sanitizeAuditTargetLabel(row.actorEmail),
       },
       targetType: row.targetType,
       targetId: row.targetId,
-      targetLabel: row.targetLabel,
-      metadata: row.metadata ?? null,
+      targetLabel: sanitizeAuditTargetLabel(row.targetLabel),
+      metadata: row.metadata
+        ? (sanitizeAuditMetadata(row.metadata) as Record<string, unknown>)
+        : null,
       ipAddress: row.ipAddress,
       userAgent: row.userAgent,
     })),

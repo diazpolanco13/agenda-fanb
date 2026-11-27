@@ -58,6 +58,7 @@ import githubIntegration, {
 import gitlabIntegration, {
   handleGitlabWebhookRoute,
 } from "./gitlab-integration";
+import grandesUnidades from "./grandes-unidades";
 import importRoutes from "./import";
 import { stopActiveImports } from "./import/runs/stop-active-imports";
 import getInstanceStatus from "./instance/controllers/get-instance-status";
@@ -79,6 +80,10 @@ import { migrateGitHubIntegration } from "./plugins/github/migration";
 import project from "./project";
 import { assertProjectAccess } from "./project-access/assert-project-access";
 import { getPublicProject } from "./project/controllers/get-public-project";
+import { refreshGradoCatalogoCache } from "./executive/rank-abbrev";
+import publicInstitucionLogoRouter from "./institucion/public-logo-route";
+import { warmupDefaultTimeZone } from "./institucion/zona-horaria";
+import { logNtfyStartupConfig } from "./ntfy/client";
 import { initializeScheduler, shutdownScheduler } from "./scheduler";
 import search from "./search";
 import sigefanb from "./sigefanb";
@@ -122,6 +127,7 @@ import { requireWorkspacePermission } from "./utils/require-workspace-permission
 import { PROJECT_READ_PERMISSIONS } from "./ws/project-read-permissions";
 import { apiKeyResponseHeaders } from "./utils/rate-limit-headers";
 import { readApiKeyCheck, verifyApiKey } from "./utils/verify-api-key";
+import webpush from "./webpush";
 import workflowRule from "./workflow-rule";
 import workspace from "./workspace";
 import {
@@ -658,6 +664,7 @@ export function createApp() {
   );
 
   const configApi = api.route("/config", config);
+  api.route("/institucion", publicInstitucionLogoRouter);
 
   api.openAPIRegistry.registerComponent("securitySchemes", "bearerAuth", {
     type: "http",
@@ -839,6 +846,7 @@ export function createApp() {
     notificationPreferences,
   );
   const ntfyApi = api.route("/ntfy", ntfy);
+  const webpushApi = api.route("/webpush", webpush);
   const searchApi = api.route("/search", search);
   // Turned-off providers: registered before their routes so they run first.
   // Inbound provider webhooks are mounted earlier and answer on their own;
@@ -894,6 +902,7 @@ export function createApp() {
   const executiveApi = api.route("/executive", executive);
   const ordenesApi = api.route("/ordenes", ordenes);
   const parteDiarioApi = api.route("/parte-diario", parteDiario);
+  const grandesUnidadesApi = api.route("/grandes-unidades", grandesUnidades);
 
   app.route(
     "/",
@@ -1019,6 +1028,7 @@ export function createApp() {
     notificationApi,
     notificationPreferencesApi,
     ntfyApi,
+    webpushApi,
     projectApi,
     calendarFeedApi,
     publicProjectApi,
@@ -1037,6 +1047,7 @@ export function createApp() {
     executiveApi,
     ordenesApi,
     parteDiarioApi,
+    grandesUnidadesApi,
     workflowRuleApi,
     workspaceApi,
     customFieldApi,
@@ -1077,6 +1088,9 @@ export async function runStartupTasks() {
   await migrateColumns();
   await seedDefaultWorkspaceRoles();
   await seedInstitutionalRoles();
+  await refreshGradoCatalogoCache();
+  await warmupDefaultTimeZone();
+  logNtfyStartupConfig();
 
   initializePlugins();
   // AGENDA: el API de desarrollo (Tailscale) comparte BD con producción; crons solo en producción.
@@ -1102,7 +1116,9 @@ export async function startServer(
       fetch: app.fetch,
       // AGENDA: KANEO_API_PORT / KANEO_API_HOST permiten fijar puerto e interfaz (p. ej. 127.0.0.1).
       port: Number(process.env.KANEO_API_PORT) || port,
-      ...(process.env.KANEO_API_HOST ? { hostname: process.env.KANEO_API_HOST } : {}),
+      ...(process.env.KANEO_API_HOST
+        ? { hostname: process.env.KANEO_API_HOST }
+        : {}),
     },
     () => {
       console.log(
@@ -1169,6 +1185,7 @@ const {
   mattermostIntegrationApi,
   notificationApi,
   notificationPreferencesApi,
+  webpushApi,
   projectApi,
   calendarFeedApi,
   publicProjectApi,
@@ -1186,6 +1203,7 @@ const {
   executiveApi,
   ordenesApi,
   parteDiarioApi,
+  grandesUnidadesApi,
   workflowRuleApi,
   workspaceApi,
   customFieldApi,
@@ -1216,6 +1234,7 @@ export type AppType =
   | typeof labelApi
   | typeof notificationApi
   | typeof notificationPreferencesApi
+  | typeof webpushApi
   | typeof searchApi
   | typeof integrationSyncApi
   | typeof githubIntegrationApi
@@ -1241,6 +1260,7 @@ export type AppType =
   | typeof executiveApi
   | typeof ordenesApi
   | typeof parteDiarioApi
+  | typeof grandesUnidadesApi
   | typeof publicProjectApi
   | typeof invitationPublicApi
   | typeof oauthApi;

@@ -25,7 +25,9 @@ export type TaskLayout =
   | "calendar"
   | "workload"
   | "people"
-  | "dashboard";
+  | "dashboard"
+  | "unidades"
+  | "matriz";
 
 export type PriorityIconStyle = "marks" | "classic";
 
@@ -83,8 +85,8 @@ type UserPreferencesStore = {
 
   fontScale: FontScalePreset;
   setFontScale: (scale: FontScalePreset) => void;
-  highContrast: boolean;
-  setHighContrast: (enabled: boolean) => void;
+  highContrast: boolean | null;
+  setHighContrast: (enabled: boolean | null) => void;
   reduceMotion: ReduceMotionPreference;
   setReduceMotion: (mode: ReduceMotionPreference) => void;
   hydrateAccessibility: (prefs: AccessibilityPreferences) => void;

@@ -1,4 +1,8 @@
-import { PutObjectCommand, S3Client, type S3ClientConfig } from "@aws-sdk/client-s3";
+import {
+  PutObjectCommand,
+  S3Client,
+  type S3ClientConfig,
+} from "@aws-sdk/client-s3";
 import { createId } from "@paralleldrive/cuid2";
 import { HTTPException } from "hono/http-exception";
 import db from "../database";
@@ -111,9 +115,11 @@ function getEvidenceS3Config(): EvidenceS3Config {
 }
 
 function resolveEvidenceMimeType(file: File): string {
-  const declared =
-    (file.type || "").toLowerCase().split(";")[0]?.trim() || "";
-  if (isImageContentType(declared) || ALLOWED_DOCUMENT_MIME_TYPES.has(declared)) {
+  const declared = (file.type || "").toLowerCase().split(";")[0]?.trim() || "";
+  if (
+    isImageContentType(declared) ||
+    ALLOWED_DOCUMENT_MIME_TYPES.has(declared)
+  ) {
     return declared;
   }
 

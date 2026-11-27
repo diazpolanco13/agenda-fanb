@@ -1,3 +1,4 @@
+import { getPublicInstitucionConfig } from "../institucion/service";
 import { getInstanceSettings } from "../instance-settings/get-instance-settings";
 import { apiRouter, createRoute, jsonResponse } from "../openapi";
 import getSettings from "../utils/get-settings";
@@ -19,8 +20,12 @@ const getConfigRoute = createRoute({
   },
 });
 
-const config = apiRouter().openapi(getConfigRoute, async (c) =>
-  c.json(getSettings(await getInstanceSettings()), 200),
-);
+const config = apiRouter().openapi(getConfigRoute, async (c) => {
+  const [instanceSettings, institucion] = await Promise.all([
+    getInstanceSettings(),
+    getPublicInstitucionConfig(),
+  ]);
+  return c.json(getSettings(instanceSettings, institucion), 200);
+});
 
 export default config;

@@ -1,4 +1,4 @@
-const CARACAS_TIMEZONE = "America/Caracas";
+import { getAppTimeZone } from "@/lib/timezone";
 
 const RANK_PREFIXES = new Set([
   "G/J",
@@ -90,7 +90,7 @@ export function stripRankPrefix(name: string | null | undefined): string {
 
 export function getCaracasGreeting(now = new Date()): string {
   const hourStr = new Intl.DateTimeFormat("en-US", {
-    timeZone: CARACAS_TIMEZONE,
+    timeZone: getAppTimeZone(),
     hour: "numeric",
     hour12: false,
   }).format(now);
@@ -102,7 +102,7 @@ export function getCaracasGreeting(now = new Date()): string {
 
 export function formatCaracasLongDate(now = new Date()): string {
   return new Intl.DateTimeFormat("es-VE", {
-    timeZone: CARACAS_TIMEZONE,
+    timeZone: getAppTimeZone(),
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -113,7 +113,7 @@ export function formatCaracasLongDate(now = new Date()): string {
 export function getCaracasDayKey(date: Date | string): string {
   const d = typeof date === "string" ? new Date(date) : date;
   return new Intl.DateTimeFormat("en-CA", {
-    timeZone: CARACAS_TIMEZONE,
+    timeZone: getAppTimeZone(),
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -124,15 +124,16 @@ export function formatCaracasTime(dateStr: string | null): string | null {
   if (!dateStr) return null;
   const date = new Date(dateStr);
   if (Number.isNaN(date.getTime())) return null;
+  const timeZone = getAppTimeZone();
   const hhmm = new Intl.DateTimeFormat("en-US", {
-    timeZone: CARACAS_TIMEZONE,
+    timeZone,
     hour: "2-digit",
     minute: "2-digit",
     hour12: false,
   }).format(date);
   if (hhmm === "00:00" || hhmm === "24:00") return null;
   return new Intl.DateTimeFormat("es-VE", {
-    timeZone: CARACAS_TIMEZONE,
+    timeZone,
     hour: "numeric",
     minute: "2-digit",
     hour12: true,
@@ -160,7 +161,7 @@ export function formatCaracasDueStatus(
   const diffDays = Math.round((dueMs - todayMs) / (24 * 60 * 60 * 1000));
 
   const shortDate = new Intl.DateTimeFormat("es-VE", {
-    timeZone: CARACAS_TIMEZONE,
+    timeZone: getAppTimeZone(),
     day: "numeric",
     month: "short",
   }).format(new Date(dueDate));
@@ -188,12 +189,13 @@ export function formatCaracasActivityDay(
   dayKey: string,
   isoTime: string,
 ): string {
+  const timeZone = getAppTimeZone();
   const todayKey = getCaracasDayKey(new Date());
   const yesterdayKey = getCaracasDayKey(
     new Date(Date.now() - 24 * 60 * 60 * 1000),
   );
   const time = new Intl.DateTimeFormat("es-VE", {
-    timeZone: CARACAS_TIMEZONE,
+    timeZone,
     hour: "numeric",
     minute: "2-digit",
     hour12: true,
@@ -202,9 +204,9 @@ export function formatCaracasActivityDay(
   if (dayKey === todayKey) return `Hoy, ${time}`;
   if (dayKey === yesterdayKey) return `Ayer, ${time}`;
 
-  const parsed = new Date(`${dayKey}T12:00:00-04:00`);
+  const parsed = new Date(`${dayKey}T12:00:00Z`);
   const dateLabel = new Intl.DateTimeFormat("es-VE", {
-    timeZone: CARACAS_TIMEZONE,
+    timeZone: "UTC",
     day: "numeric",
     month: "short",
   }).format(parsed);

@@ -25,10 +25,18 @@ export const adminUserSchema = z
         "Linked sign-in methods: `credential` (password), `github`, `google`, `discord`, or `custom` (OIDC).",
     }),
     cedula: z.string().nullable(),
+    cedulaEnmascarada: z.string().nullable().optional(),
+    fotoUrl: z.string().nullable().optional(),
     nacionalidad: z.string().nullable(),
     grado: z.string().nullable(),
+    categoria: z.string().nullable(),
     componente: z.string().nullable(),
     unidad: z.string().nullable(),
+    cargo: z.string().nullable(),
+    telefono: z.string().nullable(),
+    correoContacto: z.string().nullable(),
+    vinculadoSigefanb: z.boolean(),
+    esCorreoInterno: z.boolean().optional(),
     pendiente: z.boolean().nullable(),
     sincronizadoEn: isoTimestamp.nullable(),
   })
@@ -40,8 +48,19 @@ export const adminUserListSchema = z
     total: z.number().int().openapi({
       description: "Number of users matching the search, across all pages.",
     }),
+    gradosDisponibles: z.array(z.string()).optional(),
   })
   .openapi("AdminUserList");
+
+export const adminSigefanbSyncResultSchema = z
+  .object({
+    degraded: z.boolean(),
+    updatedProfiles: z.number().int(),
+    updatedPersonas: z.number().int(),
+    notFound: z.number().int(),
+    syncedAt: isoTimestamp,
+  })
+  .openapi("AdminSigefanbSyncResult");
 
 const adminWorkspaceOwnerSchema = z.object({
   id: z.string(),
@@ -112,6 +131,21 @@ export const adminWorkspaceMemberListSchema = z.array(
 export const adminWorkspaceRoleListSchema = z.array(z.string()).openapi({
   description: "Role names an administrator can assign in the workspace.",
 });
+
+export const adminUserWorkspaceOptionSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  slug: z.string(),
+  roles: z.array(z.string()),
+});
+
+export const adminUserWorkspaceOptionsSchema = z
+  .object({
+    defaultWorkspaceId: z.string().nullable(),
+    defaultWorkspaceRole: z.string(),
+    workspaces: z.array(adminUserWorkspaceOptionSchema),
+  })
+  .openapi("AdminUserWorkspaceOptions");
 
 export const adminAuditLogEntrySchema = z
   .object({

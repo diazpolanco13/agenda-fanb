@@ -44,5 +44,31 @@ export const configSchema = z
         "Account page of the custom OAuth/OIDC provider, where people change managed profile fields. Null when not configured.",
     }),
     billingEnabled: z.boolean(),
+    invitacionesPorCorreo: z.boolean().openapi({
+      description:
+        "Whether workspace email invitations are enabled. Disabled by default in AGENDA (cedula-only onboarding).",
+    }),
+    institucion: z.object({
+      nombreInstitucion: z.string(),
+      nombreApp: z.string(),
+      marcaCorta: z.string(),
+      subtitulo: z.string(),
+      pie: z.string(),
+      logoUrl: z.string(),
+      zonaHoraria: z.string(),
+      parteDiarioHora: z.string(),
+      parteDiarioZonaHoraria: z.string(),
+      parteDiarioActivo: z.boolean(),
+      altoContrastePorDefecto: z.boolean(),
+      grados: z
+        .array(
+          z.object({
+            nombre: z.string(),
+            nombreNormalizado: z.string(),
+            abreviatura: z.string(),
+          }),
+        )
+        .optional(),
+    }),
   })
   .openapi("Config");

@@ -1,7 +1,7 @@
 import { QueryClientContext } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { SquircleDashed } from "lucide-react";
-import { useCallback, useContext } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Tooltip,
@@ -67,7 +67,7 @@ function ViewTabLink({
         onSelect(view);
       }}
       className={cn(
-        "group relative inline-flex h-9 shrink-0 items-center gap-1.5 border-b-[1.5px] px-2.5 text-[13px] whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+        "group relative inline-flex min-h-11 shrink-0 items-center gap-1.5 border-b-[1.5px] px-2.5 text-[13px] whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset xl:h-9 xl:min-h-0",
         active
           ? "border-primary font-medium text-foreground"
           : "border-transparent font-normal text-muted-foreground hover:border-border/60 hover:text-foreground",
@@ -110,6 +110,44 @@ export function ProjectViewTabs({
   const { t } = useTranslation();
   const queryClient = useContext(QueryClientContext);
   const router = useRouter();
+  const navRef = useRef<HTMLElement>(null);
+  const hasMountedRef = useRef(false);
+  const [canScroll, setCanScroll] = useState({ left: false, right: false });
+
+  const updateScrollState = useCallback(() => {
+    const el = navRef.current;
+    if (!el) return;
+    const left = el.scrollLeft > 2;
+    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
+    setCanScroll((prev) =>
+      prev.left === left && prev.right === right ? prev : { left, right },
+    );
+  }, []);
+
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const activeEl = nav.querySelector<HTMLElement>('[aria-current="page"]');
+    if (activeEl && typeof activeEl.scrollIntoView === "function") {
+      activeEl.scrollIntoView({
+        behavior: hasMountedRef.current ? "smooth" : "auto",
+        inline: "nearest",
+        block: "nearest",
+      });
+    }
+    hasMountedRef.current = true;
+    updateScrollState();
+  }, [currentView, updateScrollState]);
+
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    updateScrollState();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(updateScrollState);
+    observer.observe(nav);
+    return () => observer.disconnect();
+  }, [updateScrollState]);
 
   const handlePrefetch = useCallback(
     (view: ProjectView) => {
@@ -154,42 +192,63 @@ export function ProjectViewTabs({
   );
 
   return (
-    <nav
-      aria-label={t("tasks:view.tabsAriaLabel")}
+    <div
       className={cn(
-        "flex h-9 shrink-0 items-center gap-0.5 overflow-x-auto border-border/60 border-b px-2 sm:px-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+        "relative flex min-w-0 max-w-full shrink-0 border-border/60 border-b",
         className,
       )}
     >
-      <div className="flex shrink-0 items-center gap-0.5">
-        {QUICK_VIEW_TABS.map((tab) => (
+      <nav
+        ref={navRef}
+        onScroll={updateScrollState}
+        aria-label={t("tasks:view.tabsAriaLabel")}
+        className="flex min-h-11 min-w-0 flex-1 snap-x items-center gap-0.5 overflow-x-auto px-2 sm:px-3 xl:h-9 xl:min-h-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        <div className="flex shrink-0 items-center gap-0.5">
+          {QUICK_VIEW_TABS.map((tab) => (
+            <ViewTabLink
+              key={tab.id}
+              view={tab.id}
+              label={t(tab.labelKey)}
+              shortcut={tab.shortcut}
+              icon={tab.icon}
+              workspaceId={workspaceId}
+              projectId={projectId}
+              active={
+                currentView === tab.id ||
+                (tab.id === "unidades" && currentView === "matriz")
+              }
+              onSelect={onSelect}
+              onPrefetch={handlePrefetch}
+            />
+          ))}
+        </div>
+
+        <div className="ml-auto flex shrink-0 items-center border-border/60 border-l pl-2">
           <ViewTabLink
-            key={tab.id}
-            view={tab.id}
-            label={t(tab.labelKey)}
-            shortcut={tab.shortcut}
-            icon={tab.icon}
+            view="backlog"
+            label={t("tasks:view.backlog")}
+            icon={SquircleDashed}
             workspaceId={workspaceId}
             projectId={projectId}
-            active={currentView === tab.id}
+            active={currentView === "backlog"}
             onSelect={onSelect}
             onPrefetch={handlePrefetch}
           />
-        ))}
-      </div>
-
-      <div className="ml-auto flex shrink-0 items-center border-border/60 border-l pl-2">
-        <ViewTabLink
-          view="backlog"
-          label={t("tasks:view.backlog")}
-          icon={SquircleDashed}
-          workspaceId={workspaceId}
-          projectId={projectId}
-          active={currentView === "backlog"}
-          onSelect={onSelect}
-          onPrefetch={handlePrefetch}
+        </div>
+      </nav>
+      {canScroll.left ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 left-0 z-10 w-6 bg-gradient-to-r from-background to-transparent"
         />
-      </div>
-    </nav>
+      ) : null}
+      {canScroll.right ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 right-0 z-10 w-6 bg-gradient-to-l from-background to-transparent"
+        />
+      ) : null}
+    </div>
   );
 }

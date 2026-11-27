@@ -9,7 +9,8 @@ it("counts each filtered subject once", () => {
       assignee: [],
       dueDate: ["noDueDate"],
       labels: null,
+      granUnidad: ["gu-1"],
       customFields: { size: ["L"], team: [] },
     }),
-  ).toBe(3);
+  ).toBe(4);
 });

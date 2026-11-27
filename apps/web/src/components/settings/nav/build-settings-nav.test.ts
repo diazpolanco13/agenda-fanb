@@ -47,6 +47,10 @@ describe("buildSettingsNav", () => {
       "/dashboard/settings/workspace/general",
       "/dashboard/settings/workspace/roles",
       "/dashboard/settings/workspace/labels",
+      "/dashboard/settings/workspace/grandes-unidades",
+      "/dashboard/settings/workspace/ejes-accion",
+      "/dashboard/settings/workspace/objetivos-estrategicos",
+      "/dashboard/settings/workspace/estados-avance",
       "/dashboard/settings/workspace/import",
       "/dashboard/settings/workspace/billing",
     ]);
@@ -85,6 +89,7 @@ describe("buildSettingsNav", () => {
         (link) => link.to,
       ),
     ).toEqual([
+      "/dashboard/settings/admin/institucion",
       "/dashboard/settings/admin/settings",
       "/dashboard/settings/admin/webhooks",
     ]);

@@ -72,13 +72,23 @@ export function MyTasksTimelineView({
         createdAt: item.createdAt ?? new Date().toISOString(),
         updatedAt: item.updatedAt ?? undefined,
         userId: item.userId ?? null,
+        responsablePersonaId: item.responsablePersonaId ?? null,
+        assigneeEsExterno: item.assigneeEsExterno,
         assigneeId: item.userId ?? null,
         assigneeName: item.assigneeName ?? null,
+        assigneeNombres: item.assigneeNombres ?? null,
+        assigneeApellidos: item.assigneeApellidos ?? null,
+        assigneeFotoUrl: item.assigneeFotoUrl ?? null,
         assigneeImage: item.assigneeImage ?? null,
         assigneeCedula: item.assigneeCedula ?? null,
+        assigneeNacionalidad: item.assigneeNacionalidad ?? null,
         assigneeGrado: item.assigneeGrado ?? null,
+        assigneeCategoria: item.assigneeCategoria ?? null,
         assigneeComponente: item.assigneeComponente ?? null,
         assigneeUnidad: item.assigneeUnidad ?? null,
+        assigneeCargo: item.assigneeCargo ?? null,
+        assigneeTelefono: item.assigneeTelefono ?? null,
+        assigneeCorreo: item.assigneeCorreo ?? null,
         projectId: item.projectId,
         columnId: item.columnId ?? null,
         labels: item.labels,
@@ -149,6 +159,7 @@ export function MyTasksTimelineView({
               type="button"
               variant="ghost"
               size="icon-sm"
+              className="size-11 xl:size-7"
               aria-label="Desplazar atrás"
               onClick={() => setWindowStart(addDays(timeline.rangeStart, -14))}
             >
@@ -158,7 +169,7 @@ export function MyTasksTimelineView({
               type="button"
               variant="ghost"
               size="sm"
-              className="h-7 px-2 text-xs"
+              className="h-11 min-h-11 shrink-0 whitespace-nowrap px-3 text-xs xl:h-7 xl:min-h-0 xl:px-2"
               onClick={() => setWindowStart(addDays(todayStart, -7))}
             >
               Hoy
@@ -167,26 +178,27 @@ export function MyTasksTimelineView({
               type="button"
               variant="ghost"
               size="icon-sm"
+              className="size-11 xl:size-7"
               aria-label="Desplazar adelante"
               onClick={() => setWindowStart(addDays(timeline.rangeStart, 14))}
             >
               <ChevronRight className="size-4" />
             </Button>
           </div>
-          <span className="text-xs font-medium text-muted-foreground">
+          <span className="whitespace-nowrap text-xs font-medium text-muted-foreground">
             {format(timeline.rangeStart, "d MMM", { locale: es })} –{" "}
             {format(timeline.rangeEnd, "d MMM yyyy", { locale: es })}
           </span>
         </div>
 
-        <div className="flex items-center gap-1 rounded-lg border border-border/80 bg-muted/40 p-0.5">
+        <div className="flex max-w-full flex-nowrap items-center gap-1 overflow-x-auto rounded-lg border border-border/80 bg-muted/40 p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {ZOOM_OPTIONS.map((opt) => (
             <button
               key={opt.value}
               type="button"
               onClick={() => setUserZoom(opt.value)}
               className={cn(
-                "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+                "min-h-11 shrink-0 whitespace-nowrap rounded-md px-3 py-2 text-xs font-medium transition-colors xl:min-h-0 xl:px-2.5 xl:py-1",
                 effectiveZoom === opt.value
                   ? "bg-background text-foreground shadow-xs"
                   : "text-muted-foreground hover:text-foreground",
@@ -198,11 +210,11 @@ export function MyTasksTimelineView({
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-auto">
+      <div className="min-h-0 min-w-0 max-w-full flex-1 overflow-auto">
         <div className="inline-flex min-w-full flex-col">
           {/* Header */}
           <div className="sticky top-0 z-20 flex border-border border-b bg-background/95 backdrop-blur">
-            <div className="sticky left-0 z-30 flex w-44 shrink-0 items-center border-border border-r bg-background px-3 py-2 text-xs font-medium text-muted-foreground sm:w-64">
+            <div className="sticky left-0 z-30 flex w-40 shrink-0 items-center border-border border-r bg-background px-3 py-2 text-xs font-medium text-muted-foreground sm:w-52 lg:w-64">
               Tarea
             </div>
             <div
@@ -259,7 +271,7 @@ export function MyTasksTimelineView({
                   <button
                     type="button"
                     onClick={() => onOpenDetail(task.id)}
-                    className="sticky left-0 z-10 flex w-44 shrink-0 items-center gap-2 border-border border-r bg-background px-3 text-left transition-colors hover:bg-accent/40 sm:w-64"
+                    className="sticky left-0 z-10 flex w-40 shrink-0 items-center gap-2 border-border border-r bg-background px-3 text-left transition-colors hover:bg-accent/40 sm:w-52 lg:w-64"
                   >
                     <span className="shrink-0">
                       {getColumnIcon(task.status, isCompleted)}

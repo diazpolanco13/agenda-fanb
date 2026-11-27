@@ -59,6 +59,7 @@ export function SigefanbProfileCard() {
             type="button"
             variant="outline"
             size="sm"
+            className="min-h-11 xl:min-h-9"
             disabled={syncMutation.isPending}
             onClick={() => syncMutation.mutate()}
           >
@@ -102,14 +103,15 @@ export function SigefanbProfileCard() {
               <ResponsableAvatar
                 userId={currentUser?.id}
                 name={currentUser?.name}
+                fotoUrl={militar.fotoUrl}
                 image={currentUser?.image}
                 cedula={militar.cedula}
                 nacionalidad={militar.nacionalidad}
                 grado={militar.grado}
                 componente={militar.componente}
                 unidad={militar.unidad}
-                size="lg"
-                className="size-16 text-lg"
+                size="xl"
+                formato="retrato"
               />
               <div className="min-w-0 flex-1 space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">

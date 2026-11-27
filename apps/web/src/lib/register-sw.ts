@@ -20,3 +20,16 @@ export function registerServiceWorker(): void {
 
   window.addEventListener("load", register, { once: true });
 }
+
+export async function ensureServiceWorkerRegistration(): Promise<ServiceWorkerRegistration | null> {
+  if (typeof window === "undefined" || !("serviceWorker" in navigator)) {
+    return null;
+  }
+
+  const existing = await navigator.serviceWorker.getRegistration("/");
+  const registration =
+    existing ??
+    (await navigator.serviceWorker.register("/sw.js", { scope: "/" }));
+  const ready = await navigator.serviceWorker.ready;
+  return ready ?? registration;
+}

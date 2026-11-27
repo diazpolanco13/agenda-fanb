@@ -26,7 +26,12 @@ function useCreateAdminUser() {
         });
       } else {
         const message = t(CREATED_TOAST_KEYS[passwordSetupEmail], {
-          email: user.email,
+          email:
+            user.correoContacto?.trim() ||
+            (user.esCorreoInterno ||
+            user.email.toLowerCase().endsWith("@agenda.mppd.local")
+              ? user.name
+              : user.email),
         });
         if (
           passwordSetupEmail === "sent" ||

@@ -1,8 +1,17 @@
-import { ArrowRight, Calendar } from "lucide-react";
+import { ArrowRight, Calendar, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { CONFIDENTIALITY_LABELS } from "@/components/confidentiality/confidentiality-badge";
 import { propertyChipClass } from "@/components/custom-fields/property-chip-class";
+import { ResponsableContactActions } from "@/components/responsables/responsable-contact-actions";
+import { ResponsableTypeBadge } from "@/components/responsables/responsable-type-badge";
+import {
+  isResponsableAssigned,
+  isResponsableExterno,
+} from "@/components/responsables/responsable-utils";
+import { PersonaNombre } from "@/components/shared/persona-nombre";
+import { Button } from "@/components/ui/button";
 import icons from "@/constants/project-icons";
+import { useUnassignTask } from "@/hooks/mutations/task/use-unassign-task";
 import { cn } from "@/lib/cn";
 import { getColumnIcon } from "@/lib/column";
 import { formatDateShort } from "@/lib/format";
@@ -35,10 +44,10 @@ type PropertyChipsProps = {
 
 const chip = cn(
   propertyChipClass,
-  "h-8 bg-accent/30 text-foreground [&_svg]:size-3.5 [&_svg]:shrink-0",
+  "h-auto min-h-11 xl:min-h-8 max-w-full py-1.5 xl:py-1 bg-accent/30 text-foreground [&_svg]:size-3.5 [&_svg]:shrink-0",
 );
 const dateButton =
-  "flex h-full items-center gap-1.5 rounded-[5px] px-1.5 outline-none transition-colors hover:bg-accent/60 focus-visible:bg-accent/60 data-popup-open:bg-accent";
+  "flex min-h-11 xl:min-h-8 items-center gap-1.5 rounded-[5px] px-2 outline-none transition-colors hover:bg-accent/60 focus-visible:bg-accent/60 data-popup-open:bg-accent";
 
 export function PropertyChips({
   taskId,
@@ -47,22 +56,39 @@ export function PropertyChips({
   className,
 }: PropertyChipsProps) {
   const { t } = useTranslation();
-  const { task, project, labels, status, assignee, dueStatus, canMoveTask } =
-    useTaskProperties(taskId, projectId, workspaceId);
+  const {
+    task,
+    project,
+    labels,
+    status,
+    assignee,
+    responsable,
+    dueStatus,
+    canMoveTask,
+    canEditResponsableContact,
+    canInviteResponsable,
+    canAssignResponsable,
+  } = useTaskProperties(taskId, projectId, workspaceId);
+  const { unassignTask, isUnassigning } = useUnassignTask();
 
   if (!task) return null;
+
+  const assigned = isResponsableAssigned(task);
+  const esExterno = isResponsableExterno(task);
 
   const ProjectIcon =
     icons[project?.icon as keyof typeof icons] || icons.Layout;
   const projectContent = (
     <>
       <ProjectIcon className="text-muted-foreground" />
-      <span className="max-w-40 truncate">{project?.name}</span>
+      <span className="min-w-0 max-w-56 sm:max-w-72 truncate">
+        {project?.name}
+      </span>
     </>
   );
 
   return (
-    <div className={cn("flex flex-col gap-1.5", className)}>
+    <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
       <div className="flex flex-wrap items-center gap-1.5">
         <TaskStatusPopover task={task}>
           <button type="button" data-task-action="status" className={chip}>
@@ -78,35 +104,89 @@ export function PropertyChips({
             </span>
           </button>
         </TaskPriorityPopover>
-        <TaskAssigneePopover task={task} workspaceId={workspaceId}>
-          <button
-            type="button"
-            data-task-action="assignee"
-            className={cn(chip, "pl-1.5")}
-          >
-            <AssigneeAvatar
-              userId={task.userId}
-              cedula={task.assigneeCedula}
-              grado={task.assigneeGrado}
-              componente={task.assigneeComponente}
-              unidad={task.assigneeUnidad}
-              name={assignee?.user?.name || task.assigneeName}
-              image={assignee?.user?.image}
-              assigned={Boolean(task.userId)}
-            />
-            <span
-              className={cn(
-                "max-w-32 truncate",
-                !task.userId && "text-muted-foreground",
-              )}
+        <div className="inline-flex max-w-full items-center gap-1">
+          <TaskAssigneePopover task={task} workspaceId={workspaceId}>
+            <button
+              type="button"
+              data-task-action="assignee"
+              className={cn(chip, "pl-2")}
             >
-              {assignee?.user?.name ||
-                task.assigneeName ||
-                t("tasks:popover.assignee.unassigned")}
-            </span>
-          </button>
-        </TaskAssigneePopover>
-        <div className={cn(chip, "gap-0.5 px-1 hover:bg-accent/30")}>
+              <AssigneeAvatar
+                userId={task.userId}
+                personaId={task.responsablePersonaId}
+                esExterno={esExterno}
+                cedula={task.assigneeCedula}
+                nacionalidad={task.assigneeNacionalidad}
+                grado={task.assigneeGrado}
+                categoria={task.assigneeCategoria}
+                componente={task.assigneeComponente}
+                unidad={task.assigneeUnidad}
+                cargo={task.assigneeCargo}
+                telefono={task.assigneeTelefono}
+                correo={task.assigneeCorreo}
+                workspaceId={workspaceId}
+                name={assignee?.user?.name || task.assigneeName}
+                nombres={task.assigneeNombres}
+                apellidos={task.assigneeApellidos}
+                fotoUrl={task.assigneeFotoUrl}
+                image={assignee?.user?.image}
+                assigned={assigned}
+              />
+              {assigned ? (
+                <PersonaNombre
+                  grado={task.assigneeGrado}
+                  apellidos={task.assigneeApellidos}
+                  nombres={task.assigneeNombres}
+                  nombreCompleto={assignee?.user?.name || task.assigneeName}
+                  cedula={task.assigneeCedula}
+                  tieneCedula={Boolean(
+                    task.assigneeCedula ||
+                    task.assigneeGrado ||
+                    task.assigneeApellidos ||
+                    task.assigneeNombres ||
+                    task.responsablePersonaId,
+                  )}
+                  className="min-w-0 max-w-44 sm:max-w-56"
+                />
+              ) : (
+                <span className="min-w-0 max-w-44 truncate text-muted-foreground sm:max-w-56">
+                  {t("tasks:popover.assignee.unassigned")}
+                </span>
+              )}
+              {assigned ? (
+                <ResponsableTypeBadge
+                  esExterno={esExterno}
+                  compact
+                  className="text-[10px]"
+                />
+              ) : null}
+            </button>
+          </TaskAssigneePopover>
+          {assigned && canAssignResponsable ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              aria-label={t("tasks:assignee.remove", {
+                defaultValue: "Quitar responsable",
+              })}
+              title={t("tasks:assignee.remove", {
+                defaultValue: "Quitar responsable",
+              })}
+              disabled={isUnassigning}
+              onClick={() => void unassignTask(task)}
+              className="size-11 shrink-0 rounded-[5px] border border-border/60 bg-accent/30 text-muted-foreground hover:bg-destructive/10 hover:text-destructive xl:size-8"
+            >
+              <X className="size-3.5" aria-hidden="true" />
+            </Button>
+          ) : null}
+        </div>
+        <div
+          className={cn(
+            chip,
+            "min-h-11 xl:min-h-8 gap-0.5 p-0 hover:bg-accent/30",
+          )}
+        >
           <TaskStartDatePopover task={task}>
             <button type="button" className={dateButton}>
               <Calendar
@@ -146,7 +226,7 @@ export function PropertyChips({
           <button
             type="button"
             data-task-action="labels"
-            className={cn(chip, "h-auto min-h-8 py-1")}
+            className={cn(chip, "min-h-11 xl:min-h-8 h-auto py-1.5")}
           >
             <LabelsValue labels={labels} />
           </button>
@@ -185,9 +265,27 @@ export function PropertyChips({
         <TaskCustomFieldChips
           taskId={taskId}
           projectId={projectId}
-          className="h-8"
+          className="min-h-11 xl:min-h-8 h-auto"
         />
       </div>
+      {responsable ? (
+        <ResponsableContactActions
+          personaId={responsable.personaId}
+          workspaceId={workspaceId}
+          esExterno={responsable.esExterno}
+          name={responsable.name}
+          cedula={responsable.cedula}
+          telefono={responsable.telefono}
+          correo={responsable.correo}
+          canEditContact={canEditResponsableContact}
+          canInvite={canInviteResponsable}
+          isUnassigning={isUnassigning}
+          onUnassign={
+            canAssignResponsable ? () => unassignTask(task) : undefined
+          }
+          className="pt-0.5"
+        />
+      ) : null}
     </div>
   );
 }

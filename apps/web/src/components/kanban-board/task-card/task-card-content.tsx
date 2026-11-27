@@ -2,6 +2,17 @@ import { Trash2Icon } from "lucide-react";
 import { memo, type TouchEvent, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ConfidentialityBadge } from "@/components/confidentiality/confidentiality-badge";
+import { UnidadChips } from "@/components/grandes-unidades/unidad-chips";
+import { ResponsableTarjeta } from "@/components/responsables/responsable-tarjeta";
+import { ResponsableTypeBadge } from "@/components/responsables/responsable-type-badge";
+import {
+  getTaskResponsableDisplay,
+  isResponsableAssigned,
+  isResponsableExterno,
+} from "@/components/responsables/responsable-utils";
+import { PersonaFoto } from "@/components/shared/persona-foto";
+import { PersonaNombre } from "@/components/shared/persona-nombre";
+import { MoveTaskDialog } from "@/components/task/move-task-dialog";
 import { TaskPullRequests } from "@/components/task/task-pull-requests";
 import { TaskRecurrenceBadge } from "@/components/task/task-recurrence-badge";
 import {
@@ -26,8 +37,11 @@ import { SubtasksChip } from "@/components/task-chips/subtasks-chip";
 import { taskChipClass } from "@/components/task-chips/task-chip-class";
 import { useTaskCardFields } from "@/components/custom-fields/use-task-card-fields";
 import { useDeleteTask } from "@/hooks/mutations/task/use-delete-task";
+import { useUnassignTask } from "@/hooks/mutations/task/use-unassign-task";
 import useActiveWorkspace from "@/hooks/queries/workspace/use-active-workspace";
 import { useGetActiveWorkspaceUsers } from "@/hooks/queries/workspace-users/use-get-active-workspace-users";
+import { useCanAltaPorCedula } from "@/hooks/use-alta-usuarios-access";
+import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 import { cn } from "@/lib/cn";
 import { isOwnDomEvent } from "@/lib/is-own-dom-event";
 import { isTaskCompleted } from "@/lib/due-date-status";
@@ -67,6 +81,11 @@ function TaskCardContent({
   const { data: workspace } = useActiveWorkspace();
   const workspaceId = workspace?.id ?? "";
   const { mutateAsync: deleteTask } = useDeleteTask();
+  const { unassignTask, isUnassigning } = useUnassignTask();
+  const { canAssignTasks, canUpdateTasks } = useWorkspacePermission();
+  const canAltaPorCedula = useCanAltaPorCedula();
+  const canAssignResponsable = canAssignTasks();
+  const canEditResponsableContact = canUpdateTasks() || canAssignResponsable;
   const {
     showAssignees,
     showPriority,
@@ -79,6 +98,7 @@ function TaskCardContent({
   const [isDeleteTaskModalOpen, setIsDeleteTaskModalOpen] = useState<
     boolean | null
   >(null);
+  const [isMoveTaskModalOpen, setIsMoveTaskModalOpen] = useState(false);
   const [hasOpenedMenu, setHasOpenedMenu] = useState(false);
   const [isPressed, setIsPressed] = useState(false);
   const isTaskSelected = useBulkSelectionStore((state) =>
@@ -94,10 +114,14 @@ function TaskCardContent({
   const { data: workspaceUsers } = useGetActiveWorkspaceUsers(workspaceId);
 
   const assignee = useMemo(() => {
+    if (!task.userId) return undefined;
     return workspaceUsers?.members?.find(
       (member) => member.userId === task.userId,
     );
   }, [workspaceUsers, task.userId]);
+  const isExternalAssignee = isResponsableExterno(task);
+  const responsable = getTaskResponsableDisplay(task, assignee);
+  const isAssigned = isResponsableAssigned(task);
 
   const { handleClick } = useTaskCardClick(task);
   const touchDragMenu = useTouchDragMenu(isDragging, onDragTouchStart);
@@ -173,7 +197,7 @@ function TaskCardContent({
                     task={task}
                     workspaceId={workspaceId}
                     name={assignee?.user?.name ?? task.assigneeName}
-                    image={assignee?.user?.image}
+                    image={assignee?.user?.image ?? task.assigneeImage}
                     avatarFallbackClassName={cn(
                       isTaskSelected && "bg-avatar-selected",
                       taskIsCompleted &&
@@ -196,8 +220,51 @@ function TaskCardContent({
               {task.title}
             </div>
 
+            {showAssignees && isAssigned && responsable && (
+              <div className="mt-1.5 flex min-w-0 items-center">
+                <ResponsableTarjeta
+                  responsable={responsable}
+                  workspaceId={workspaceId}
+                  canEditContact={canEditResponsableContact}
+                  canInvite={canAltaPorCedula}
+                  isUnassigning={isUnassigning}
+                  onUnassign={
+                    canAssignResponsable ? () => unassignTask(task) : undefined
+                  }
+                  triggerClassName="-mx-1 flex max-w-full min-w-0 items-center gap-1.5 rounded-md px-1 py-0.5 hover:bg-muted/70"
+                >
+                  <PersonaFoto
+                    size="xs"
+                    userId={responsable.userId}
+                    personaId={responsable.personaId}
+                    esExterno={responsable.esExterno}
+                    name={responsable.name}
+                    fotoUrl={responsable.fotoUrl}
+                    image={responsable.image}
+                    cedula={responsable.cedula}
+                  />
+                  <PersonaNombre
+                    grado={responsable.grado}
+                    apellidos={responsable.apellidos}
+                    nombres={responsable.nombres}
+                    nombreCompleto={responsable.name}
+                    cedula={responsable.cedula}
+                    tieneCedula={Boolean(
+                      responsable.cedula ||
+                      responsable.grado ||
+                      responsable.apellidos ||
+                      responsable.nombres ||
+                      responsable.personaId,
+                    )}
+                    className="text-[11px] font-medium text-foreground/85"
+                  />
+                </ResponsableTarjeta>
+              </div>
+            )}
+
             {(task.orderFolio ||
               task.isOrder ||
+              isExternalAssignee ||
               task.confidentialityLevel === "reservada" ||
               task.confidentialityLevel === "confidencial") && (
               <div className="mt-1.5 flex flex-wrap items-center gap-1">
@@ -205,6 +272,13 @@ function TaskCardContent({
                   <span className="inline-flex shrink-0 items-center rounded-sm border border-[#4B5D3A]/35 bg-[#4B5D3A]/10 px-1.5 py-0.5 font-mono font-medium text-[10px] leading-none text-[#3f5122] dark:border-[#7fa646]/40 dark:bg-[#7fa646]/15 dark:text-[#b4d67c]">
                     {task.orderFolio ?? "ORDEN"}
                   </span>
+                )}
+                {isExternalAssignee && (
+                  <ResponsableTypeBadge
+                    esExterno
+                    compact
+                    className="h-auto px-1.5 py-0.5 text-[10px] leading-none"
+                  />
                 )}
                 {(task.confidentialityLevel === "reservada" ||
                   task.confidentialityLevel === "confidencial") && (
@@ -225,11 +299,15 @@ function TaskCardContent({
                 {showTaskItemCounts && <ChecklistChip task={task} />}
                 <TaskPullRequests
                   externalLinks={task.externalLinks}
-                  className={cn(taskChipClass, "bg-transparent font-normal")}
+                  className={cn(
+                    taskChipClass,
+                    "relative touch-hitbox bg-transparent font-normal",
+                  )}
                 />
                 {showLabels && (
                   <LabelChips task={task} workspaceId={workspaceId} />
                 )}
+                <UnidadChips unidades={task.unidades} max={3} />
                 <CardFieldList
                   fields={cardFields}
                   max={2}
@@ -249,9 +327,19 @@ function TaskCardContent({
               workspaceSlug: workspace.slug,
             }}
             onDeleteClick={() => setIsDeleteTaskModalOpen(true)}
+            onMoveClick={() => setIsMoveTaskModalOpen(true)}
           />
         )}
       </ContextMenu>
+
+      {isMoveTaskModalOpen && workspace && (
+        <MoveTaskDialog
+          open={isMoveTaskModalOpen}
+          onOpenChange={setIsMoveTaskModalOpen}
+          task={task}
+          workspaceId={workspace.id}
+        />
+      )}
 
       {isDeleteTaskModalOpen !== null && (
         <AlertDialog

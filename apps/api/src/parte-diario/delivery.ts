@@ -1,24 +1,35 @@
 import { isSmtpConfigured, sendNotificationEmail } from "@kaneo/email";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, exists, isNull, or } from "drizzle-orm";
 import db from "../database";
 import {
   agendaNtfySubscriptionTable,
   dailyBriefSentTable,
+  pushSubscriptionTable,
   userTable,
   workspaceTable,
   workspaceUserTable,
 } from "../database/schema";
+import {
+  type DailyBriefScheduleConfig,
+  isValidHoraHHmm,
+} from "../institucion/defaults";
+import { getDailyBriefSchedule } from "../institucion/service";
+import {
+  getDateKeyInTimeZone,
+  getLocalHourMinuteInTimeZone,
+  resolveSafeTimeZone,
+} from "../institucion/timezone";
 import { decryptSecret } from "../notification-preferences/secrets";
 import {
   getAgendaPublicUrl,
   isNtfyConfigured,
   publishNtfyMessage,
 } from "../ntfy/client";
+import { sendWebPushToUser } from "../webpush/deliver";
 import {
   type DailyBrief,
   type DailyBriefItem,
   generateDailyBriefForUser,
-  getCaracasDateKey,
 } from "./generator";
 
 function formatItemLine(item: DailyBriefItem): string {
@@ -94,11 +105,12 @@ export async function sendDailyBriefEmailHook(input: {
   }
 
   try {
+    const publicBaseUrl = getAgendaPublicUrl();
     const result = await sendNotificationEmail(input.to, input.subject, {
       title: input.subject,
       message: input.text,
       locale: "es",
-      actionUrl: getAgendaPublicUrl(),
+      actionUrl: publicBaseUrl ?? undefined,
       actionLabel: "Abrir AGENDA",
     });
 
@@ -121,45 +133,99 @@ export async function sendDailyBriefEmailHook(input: {
   }
 }
 
+const DAILY_BRIEF_WINDOW_MINUTES = 15;
+
+export function shouldRunDailyBriefNow(
+  now: Date,
+  schedule: DailyBriefScheduleConfig,
+): { shouldRun: boolean; dateKey: string; timeZone: string } {
+  const timeZone = resolveSafeTimeZone(schedule.zonaHoraria);
+  const { hour, minute, dateKey } = getLocalHourMinuteInTimeZone(now, timeZone);
+
+  if (!schedule.activo || !isValidHoraHHmm(schedule.hora)) {
+    return { shouldRun: false, dateKey, timeZone };
+  }
+
+  const [targetHStr, targetMStr] = schedule.hora.split(":");
+  const targetH = Number.parseInt(targetHStr ?? "0", 10);
+  const targetM = Number.parseInt(targetMStr ?? "0", 10);
+  const nowMinutes = hour * 60 + minute;
+  const targetMinutes = targetH * 60 + targetM;
+
+  const shouldRun =
+    nowMinutes >= targetMinutes &&
+    nowMinutes < targetMinutes + DAILY_BRIEF_WINDOW_MINUTES;
+
+  return { shouldRun, dateKey, timeZone };
+}
+
+export async function checkScheduledDailyBriefs(
+  now: Date = new Date(),
+): Promise<{ degraded: boolean; sentCount: number }> {
+  const schedule = await getDailyBriefSchedule();
+  const check = shouldRunDailyBriefNow(now, schedule);
+  if (!check.shouldRun) {
+    return { degraded: false, sentCount: 0 };
+  }
+  return runScheduledDailyBriefs(now, check.timeZone);
+}
+
 export async function runScheduledDailyBriefs(
   now: Date = new Date(),
+  timeZoneOverride?: string | null,
 ): Promise<{ degraded: boolean; sentCount: number }> {
   const ntfyAvailable = isNtfyConfigured();
   const smtpAvailable = isSmtpConfigured();
 
-  if (!ntfyAvailable && !smtpAvailable) {
-    return { degraded: true, sentCount: 0 };
-  }
+  const timeZone = resolveSafeTimeZone(
+    timeZoneOverride ?? (await getDailyBriefSchedule()).zonaHoraria,
+  );
+  const dateKey = getDateKeyInTimeZone(now, timeZone);
+  const hasActiveNtfy = and(
+    eq(agendaNtfySubscriptionTable.enabled, true),
+    eq(agendaNtfySubscriptionTable.eventDailyBrief, true),
+  );
+  const hasActiveWebPush = and(
+    exists(
+      db
+        .select({ id: pushSubscriptionTable.id })
+        .from(pushSubscriptionTable)
+        .where(eq(pushSubscriptionTable.userId, userTable.id)),
+    ),
+    or(
+      isNull(agendaNtfySubscriptionTable.id),
+      eq(agendaNtfySubscriptionTable.eventDailyBrief, true),
+    ),
+  );
 
-  const dateKey = getCaracasDateKey(now);
   const subscriptions = await db
     .select({
-      userId: agendaNtfySubscriptionTable.userId,
-      topicEncrypted: agendaNtfySubscriptionTable.topicEncrypted,
+      userId: userTable.id,
       userEmail: userTable.email,
       workspaceId: workspaceUserTable.workspaceId,
       workspaceName: workspaceTable.name,
+      ntfyEnabled: agendaNtfySubscriptionTable.enabled,
+      topicEncrypted: agendaNtfySubscriptionTable.topicEncrypted,
     })
-    .from(agendaNtfySubscriptionTable)
-    .innerJoin(userTable, eq(agendaNtfySubscriptionTable.userId, userTable.id))
-    .innerJoin(
-      workspaceUserTable,
-      eq(workspaceUserTable.userId, agendaNtfySubscriptionTable.userId),
-    )
+    .from(workspaceUserTable)
+    .innerJoin(userTable, eq(workspaceUserTable.userId, userTable.id))
     .innerJoin(
       workspaceTable,
       eq(workspaceTable.id, workspaceUserTable.workspaceId),
     )
+    .leftJoin(
+      agendaNtfySubscriptionTable,
+      eq(agendaNtfySubscriptionTable.userId, userTable.id),
+    )
     .where(
       and(
-        eq(agendaNtfySubscriptionTable.enabled, true),
-        eq(agendaNtfySubscriptionTable.eventDailyBrief, true),
         eq(userTable.banned, false),
         isNull(workspaceTable.archivedAt),
+        or(hasActiveNtfy, hasActiveWebPush),
       ),
     );
 
-  let degraded = !ntfyAvailable;
+  let degraded = false;
   let sentCount = 0;
 
   for (const row of subscriptions) {
@@ -186,13 +252,18 @@ export async function runScheduledDailyBriefs(
       const brief = await generateDailyBriefForUser(
         row.workspaceId,
         row.userId,
-        { useLlm: true, now },
+        { useLlm: true, now, timeZone },
       );
       const text = formatDailyBriefText(brief);
       const html = formatDailyBriefHtml(brief);
       const channels: string[] = [];
+      const agendaBaseUrl = getAgendaPublicUrl();
+      const workspaceUrl = agendaBaseUrl
+        ? `${agendaBaseUrl}/dashboard/workspace/${row.workspaceId}`
+        : `/dashboard/workspace/${row.workspaceId}`;
+      const workspaceClickUrl = agendaBaseUrl ? workspaceUrl : null;
 
-      if (ntfyAvailable) {
+      if (ntfyAvailable && row.ntfyEnabled && row.topicEncrypted) {
         const topic = decryptSecret(row.topicEncrypted);
         if (topic) {
           try {
@@ -202,7 +273,7 @@ export async function runScheduledDailyBriefs(
               body: text,
               priority: brief.contadores.vencidas > 0 ? 4 : 3,
               tags: "clipboard,calendar",
-              clickUrl: `${getAgendaPublicUrl()}/dashboard/workspace/${row.workspaceId}`,
+              clickUrl: workspaceClickUrl,
             });
             channels.push("ntfy");
           } catch (error) {
@@ -215,7 +286,32 @@ export async function runScheduledDailyBriefs(
         }
       }
 
-      if (row.userEmail) {
+      try {
+        const pushResult = await sendWebPushToUser({
+          userId: row.userId,
+          title: `Parte diario — ${row.workspaceName}`,
+          body: brief.parrafoEjecutivo || text,
+          url: workspaceUrl,
+          tag: `daily-brief-${dateKey}-${row.workspaceId}`,
+          data: {
+            type: "daily_brief",
+            workspaceId: row.workspaceId,
+            dateKey,
+            url: workspaceUrl,
+          },
+        });
+        if (pushResult.sent > 0) {
+          channels.push("web_push");
+        }
+      } catch (error) {
+        degraded = true;
+        console.error(
+          `[parte-diario] Error enviando web push a ${row.userId}:`,
+          error,
+        );
+      }
+
+      if (smtpAvailable && row.userEmail) {
         const emailResult = await sendDailyBriefEmailHook({
           to: row.userEmail,
           subject: `Parte diario — ${brief.fechaLarga}`,

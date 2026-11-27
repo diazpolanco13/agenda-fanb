@@ -8,9 +8,12 @@ import {
   columnTable,
   customFieldDefinitionTable,
   customFieldValueTable,
-  taskTable,
+  ejeAccionTable,
+  granUnidadTable,
+  objetivoMinisterialTable,
   projectTable,
-  userTable,
+  tareaUnidadTable,
+  taskTable,
 } from "../../database/schema";
 import {
   findNewHiddenPicks,
@@ -19,13 +22,17 @@ import {
   readOptions,
 } from "../../custom-field/choice-options";
 import { publishEvent } from "../../events";
+import {
+  calcularPorcentajeOrden,
+  normalizePorcentajeConEstado,
+} from "../../grandes-unidades/calculo";
+import {
+  getDefaultEstadoInicial,
+  getTaskUnidadesMap,
+} from "../../grandes-unidades/helpers";
 import assignLabelToTask from "../../label/controllers/assign-label-to-task";
 import createLabel from "../../label/controllers/create-label";
 import { allocateOrderFolio } from "../../ordenes/folio";
-import {
-  assertAssignableUser,
-  getProjectWorkspaceId,
-} from "../../utils/assert-assignable-user";
 import type { TaskRecurrence } from "../recurrence/schema";
 import {
   assertRequiredCustomFields,
@@ -34,6 +41,7 @@ import {
 } from "../validate-task-fields";
 import { claimTaskNumber } from "./claim-task-numbers";
 import { nextTaskPosition } from "./next-task-position";
+import { resolveTaskAssignee } from "./resolve-assignee";
 
 type CustomFieldInput = {
   fieldId: string;
@@ -60,6 +68,7 @@ async function createTask({
   projectId,
   currentUserId,
   userId,
+  responsablePersonaId,
   title,
   status,
   startDate,
@@ -75,10 +84,16 @@ async function createTask({
   orderFolio,
   orderOrigin,
   orderQuote,
+  granUnidadIds,
+  ejeId,
+  objetivoId,
+  ejeAccion,
+  objetivoEstrategico,
 }: {
   projectId: string;
   currentUserId: string;
   userId?: string;
+  responsablePersonaId?: string | null;
   title: string;
   status: string;
   startDate?: Date;
@@ -94,12 +109,15 @@ async function createTask({
   orderFolio?: string | null;
   orderOrigin?: string | null;
   orderQuote?: string | null;
+  granUnidadIds?: string[];
+  ejeId?: string | null;
+  objetivoId?: string | null;
+  ejeAccion?: string | null;
+  objetivoEstrategico?: string | null;
 }) {
   const resolvedStatus = status || "to-do";
   const resolvedPriority = priority || "no-priority";
   const normalizedCustomFields = deduplicateCustomFields(customFields);
-
-  const normalizedUserId = userId?.trim() || undefined;
 
   await assertValidTaskStatus(resolvedStatus, projectId);
 
@@ -149,20 +167,11 @@ async function createTask({
 
   await assertRequiredCustomFields(projectId, mergedCustomFields);
 
-  let assignee: { name: string } | undefined;
-
-  if (normalizedUserId) {
-    await assertAssignableUser(
-      normalizedUserId,
-      await getProjectWorkspaceId(projectId),
-      projectId,
-    );
-
-    [assignee] = await db
-      .select({ name: userTable.name })
-      .from(userTable)
-      .where(eq(userTable.id, normalizedUserId));
-  }
+  const resolvedAssignee = await resolveTaskAssignee({
+    userId,
+    responsablePersonaId,
+    projectId,
+  });
 
   const column = await db.query.columnTable.findFirst({
     where: and(
@@ -176,8 +185,8 @@ async function createTask({
       message: "Create the task in an open column to make it repeat",
     });
 
-  const { createdTask, workspaceId: resolvedWorkspaceId } = await db.transaction(
-    async (tx) => {
+  const { createdTask, workspaceId: resolvedWorkspaceId } =
+    await db.transaction(async (tx) => {
       const taskNumber = await claimTaskNumber(projectId, tx);
       const nextPosition = await nextTaskPosition(
         tx,
@@ -199,11 +208,71 @@ async function createTask({
           (await allocateOrderFolio(project.workspaceId, undefined, tx))
         : null;
 
+      let resolvedEjeId: string | null = null;
+      let resolvedObjetivoId: string | null = null;
+      let resolvedEjeAccion: string | null = ejeAccion?.trim() || null;
+      let resolvedObjetivoEstrategico: string | null =
+        objetivoEstrategico?.trim() || null;
+
+      if (objetivoId) {
+        const [objetivo] = await tx
+          .select()
+          .from(objetivoMinisterialTable)
+          .where(
+            and(
+              eq(objetivoMinisterialTable.id, objetivoId),
+              eq(objetivoMinisterialTable.workspaceId, project.workspaceId),
+            ),
+          )
+          .limit(1);
+        if (!objetivo) {
+          throw new HTTPException(404, {
+            message: "Objetivo ministerial no encontrado",
+          });
+        }
+        if (objetivo.projectId && objetivo.projectId !== projectId) {
+          throw new HTTPException(400, {
+            message: "El objetivo pertenece a otro proyecto",
+          });
+        }
+        resolvedObjetivoId = objetivo.id;
+        resolvedEjeId = objetivo.ejeId;
+        resolvedEjeAccion = objetivo.ejeAccion;
+        resolvedObjetivoEstrategico = objetivo.objetivo;
+        if (objetivo.ejeId) {
+          const [eje] = await tx
+            .select({ nombre: ejeAccionTable.nombre })
+            .from(ejeAccionTable)
+            .where(eq(ejeAccionTable.id, objetivo.ejeId))
+            .limit(1);
+          if (eje) resolvedEjeAccion = eje.nombre;
+        }
+      } else if (ejeId) {
+        const [eje] = await tx
+          .select()
+          .from(ejeAccionTable)
+          .where(
+            and(
+              eq(ejeAccionTable.id, ejeId),
+              eq(ejeAccionTable.workspaceId, project.workspaceId),
+            ),
+          )
+          .limit(1);
+        if (!eje) {
+          throw new HTTPException(404, {
+            message: "Eje de acción no encontrado",
+          });
+        }
+        resolvedEjeId = eje.id;
+        resolvedEjeAccion = eje.nombre;
+      }
+
       const [task] = await tx
         .insert(taskTable)
         .values({
           projectId,
-          userId: normalizedUserId ?? null,
+          userId: resolvedAssignee.userId,
+          responsablePersonaId: resolvedAssignee.responsablePersonaId,
           createdBy: currentUserId,
           title: title || "",
           status: resolvedStatus,
@@ -221,8 +290,47 @@ async function createTask({
           orderFolio: resolvedOrderFolio,
           orderOrigin: isOrder ? (orderOrigin ?? "escrita") : null,
           orderQuote: isOrder ? orderQuote?.trim() || null : null,
+          ejeId: resolvedEjeId,
+          objetivoId: resolvedObjetivoId,
+          ejeAccion: resolvedEjeAccion,
+          objetivoEstrategico: resolvedObjetivoEstrategico,
         })
         .returning();
+
+      const uniqueGranUnidadIds = granUnidadIds?.length
+        ? [...new Set(granUnidadIds)]
+        : [];
+      if (task && uniqueGranUnidadIds.length > 0) {
+        const [validUnits, defaultEstado] = await Promise.all([
+          tx
+            .select({ id: granUnidadTable.id })
+            .from(granUnidadTable)
+            .where(
+              and(
+                eq(granUnidadTable.workspaceId, project.workspaceId),
+                inArray(granUnidadTable.id, uniqueGranUnidadIds),
+              ),
+            ),
+          getDefaultEstadoInicial(project.workspaceId, tx),
+        ]);
+        if (validUnits.length !== uniqueGranUnidadIds.length) {
+          throw new HTTPException(400, {
+            message:
+              "Una o más Grandes Unidades no pertenecen a este espacio de trabajo.",
+          });
+        }
+        const defaultPct = normalizePorcentajeConEstado(defaultEstado);
+        await tx.insert(tareaUnidadTable).values(
+          uniqueGranUnidadIds.map((granUnidadId) => ({
+            taskId: task.id,
+            granUnidadId,
+            estadoId: defaultEstado?.id ?? null,
+            estado: defaultEstado?.nombre ?? "",
+            porcentaje: defaultPct,
+            actualizadoPor: currentUserId,
+          })),
+        );
+      }
 
       if (task && draftAssetIds?.length) {
         const referenced = extractAssetIds(description);
@@ -266,8 +374,7 @@ async function createTask({
       }
 
       return { createdTask: task, workspaceId: project.workspaceId };
-    },
-  );
+    });
 
   if (!createdTask) {
     throw new HTTPException(500, {
@@ -290,15 +397,23 @@ async function createTask({
     ...createdTask,
     taskId: createdTask.id,
     userId: createdTask.userId ?? "",
+    responsablePersonaId: createdTask.responsablePersonaId ?? null,
     currentUserId: currentUserId,
     type: "created",
     content: null,
     ...(suppressCreatedNotification ? { suppressNotification: true } : {}),
   });
 
+  const unidadesMap = granUnidadIds?.length
+    ? await getTaskUnidadesMap([createdTask.id])
+    : new Map();
+  const unidades = unidadesMap.get(createdTask.id) ?? [];
+
   return {
     ...createdTask,
-    assigneeName: assignee?.name,
+    assigneeName: resolvedAssignee.assigneeName ?? undefined,
+    unidades,
+    unidadesCompletadoPct: calcularPorcentajeOrden(unidades).completadoPct,
   };
 }
 

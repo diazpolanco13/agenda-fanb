@@ -37,7 +37,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         <div className="px-1">
           <Link
             to="/dashboard"
-            className="inline-flex items-center rounded-md py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+            className="inline-flex min-h-11 xl:min-h-0 items-center rounded-md py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
           >
             <BrandMark size="sm" collapsibleIcon />
           </Link>

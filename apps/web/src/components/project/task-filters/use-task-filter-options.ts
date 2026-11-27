@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import type { CustomFieldDefinition } from "@/components/project/custom-fields/types";
 import useGetCustomFieldFilterValues from "@/hooks/queries/custom-field/use-get-custom-field-filter-values";
 import useGetCustomFieldsByProject from "@/hooks/queries/custom-field/use-get-custom-fields-by-project";
+import { useGrandesUnidades } from "@/hooks/queries/grandes-unidades/use-grandes-unidades";
 import useGetLabelsByWorkspace from "@/hooks/queries/label/use-get-labels-by-workspace";
 import { useGetActiveWorkspaceUsers } from "@/hooks/queries/workspace-users/use-get-active-workspace-users";
 
@@ -10,8 +11,11 @@ export type TaskFilterOptions = ReturnType<typeof useTaskFilterOptions>;
 export function useTaskFilterOptions(projectId: string, workspaceId: string) {
   const { data: users } = useGetActiveWorkspaceUsers(workspaceId);
   const { data: labels = [] } = useGetLabelsByWorkspace(workspaceId);
+  const { data: grandesUnidadesData } = useGrandesUnidades(workspaceId);
   const { data: rawCustomFields = [] } = useGetCustomFieldsByProject(projectId);
-  const { data: filterValues = [] } = useGetCustomFieldFilterValues(projectId);
+  const { data: filterValues = [] } = useGetCustomFieldFilterValues(
+    rawCustomFields.length ? projectId : undefined,
+  );
 
   const customFields = useMemo<CustomFieldDefinition[]>(
     () =>
@@ -34,6 +38,7 @@ export function useTaskFilterOptions(projectId: string, workspaceId: string) {
   return {
     members: users?.members ?? [],
     labels,
+    grandesUnidades: grandesUnidadesData?.unidades ?? [],
     customFields,
     usedCustomFieldValues,
   };

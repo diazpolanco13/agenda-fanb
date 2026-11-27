@@ -1,13 +1,17 @@
-import { eq } from "drizzle-orm";
+import { count, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../database";
-import { agendaNtfySubscriptionTable } from "../database/schema";
+import {
+  agendaNtfySubscriptionTable,
+  pushSubscriptionTable,
+} from "../database/schema";
 import { decryptSecret } from "../notification-preferences/secrets";
 import {
   getAgendaPublicUrl,
   isNtfyConfigured,
   publishNtfyMessage,
 } from "../ntfy/client";
+import { sendWebPushToUser } from "../webpush/deliver";
 import {
   apiRouter,
   createRoute,
@@ -70,6 +74,7 @@ const dailyBriefResponseSchema = z
 const sendTestBriefResponseSchema = z
   .object({
     sentNtfy: z.boolean(),
+    sentWebPush: z.boolean(),
     emailHook: z.object({
       sent: z.boolean(),
       reason: z.string().optional(),
@@ -170,28 +175,26 @@ const parteDiario = apiRouter()
     const userId = c.get("userId");
     const userEmail = c.get("userEmail");
 
-    const subscription = await db.query.agendaNtfySubscriptionTable.findFirst({
-      where: eq(agendaNtfySubscriptionTable.userId, userId),
-    });
+    const [subscription, pushCountRows] = await Promise.all([
+      db.query.agendaNtfySubscriptionTable.findFirst({
+        where: eq(agendaNtfySubscriptionTable.userId, userId),
+      }),
+      db
+        .select({ value: count() })
+        .from(pushSubscriptionTable)
+        .where(eq(pushSubscriptionTable.userId, userId)),
+    ]);
 
-    if (!subscription || !subscription.enabled) {
+    const pushCount = Number(pushCountRows[0]?.value ?? 0);
+    const ntfyTopic =
+      subscription?.enabled && isNtfyConfigured()
+        ? decryptSecret(subscription.topicEncrypted)
+        : null;
+
+    if (!ntfyTopic && pushCount === 0) {
       throw new HTTPException(400, {
         message:
-          "Debes activar las notificaciones móviles (ntfy) en tu perfil antes de enviar el parte.",
-      });
-    }
-
-    if (!isNtfyConfigured()) {
-      throw new HTTPException(503, {
-        message: "El servidor ntfy no está configurado en esta instancia.",
-      });
-    }
-
-    const topic = decryptSecret(subscription.topicEncrypted);
-    if (!topic) {
-      throw new HTTPException(400, {
-        message:
-          "No se encontró un canal ntfy válido para tu cuenta. Regenera tus credenciales móviles.",
+          "Debes activar las notificaciones en este dispositivo (Web Push) o ntfy antes de enviar el parte.",
       });
     }
 
@@ -201,15 +204,41 @@ const parteDiario = apiRouter()
 
     const text = formatDailyBriefText(brief);
     const html = formatDailyBriefHtml(brief);
+    const agendaBaseUrl = getAgendaPublicUrl();
+    const clickUrl = agendaBaseUrl
+      ? `${agendaBaseUrl}/dashboard/workspace/${workspaceId}`
+      : `/dashboard/workspace/${workspaceId}`;
+    const ntfyClickUrl = agendaBaseUrl ? clickUrl : null;
 
-    await publishNtfyMessage({
-      topic,
-      title: "Parte diario — AGENDA",
-      body: text,
-      priority: brief.contadores.vencidas > 0 ? 4 : 3,
-      tags: "clipboard,calendar",
-      clickUrl: `${getAgendaPublicUrl()}/dashboard/workspace/${workspaceId}`,
-    });
+    let sentNtfy = false;
+    if (ntfyTopic) {
+      await publishNtfyMessage({
+        topic: ntfyTopic,
+        title: "Parte diario — AGENDA",
+        body: text,
+        priority: brief.contadores.vencidas > 0 ? 4 : 3,
+        tags: "clipboard,calendar",
+        clickUrl: ntfyClickUrl,
+      });
+      sentNtfy = true;
+    }
+
+    let sentWebPush = false;
+    if (pushCount > 0) {
+      const pushRes = await sendWebPushToUser({
+        userId,
+        title: "Parte diario — AGENDA",
+        body: brief.parrafoEjecutivo || text,
+        url: clickUrl,
+        tag: `daily-brief-test-${workspaceId}`,
+        data: {
+          type: "daily_brief",
+          workspaceId,
+          url: clickUrl,
+        },
+      });
+      sentWebPush = pushRes.sent > 0;
+    }
 
     const emailHook = userEmail
       ? await sendDailyBriefEmailHook({
@@ -222,7 +251,8 @@ const parteDiario = apiRouter()
 
     return c.json(
       {
-        sentNtfy: true,
+        sentNtfy,
+        sentWebPush,
         emailHook,
         motorUsado: brief.motorUsado,
       },

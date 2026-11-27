@@ -31,7 +31,7 @@ export function LabelChips({ task, workspaceId, max = 2 }: LabelChipsProps) {
         type="button"
         aria-label={t("tasks:popover.labels.editLabels")}
         title={sorted.map((label) => label.name).join(", ")}
-        className="group/labels inline-flex min-w-0 max-w-full cursor-pointer flex-wrap items-center gap-1 rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-board-card-ring"
+        className="group/labels inline-flex min-h-11 min-w-11 -my-2.5 max-w-full cursor-pointer flex-wrap items-center gap-1 rounded-md outline-none xl:min-h-0 xl:min-w-0 xl:my-0"
         {...stopCardEvents}
       >
         {visible.map((label) => (
@@ -39,7 +39,7 @@ export function LabelChips({ task, workspaceId, max = 2 }: LabelChipsProps) {
             key={label.id}
             className={cn(
               taskChipClass,
-              "max-w-36 gap-1.5 group-hover/labels:border-chip-border-hover group-hover/labels:bg-chip-hover group-data-popup-open/labels:border-chip-border-open group-data-popup-open/labels:bg-chip-open",
+              "max-w-36 gap-1.5 group-hover/labels:border-chip-border-hover group-hover/labels:bg-chip-hover group-focus-visible/labels:border-board-card-focus group-focus-visible/labels:ring-[3px] group-focus-visible/labels:ring-board-card-ring group-data-popup-open/labels:border-chip-border-open group-data-popup-open/labels:bg-chip-open",
             )}
           >
             <span
@@ -54,7 +54,7 @@ export function LabelChips({ task, workspaceId, max = 2 }: LabelChipsProps) {
           <span
             className={cn(
               taskChipClass,
-              "font-medium text-chip-muted group-hover/labels:border-chip-border-hover group-hover/labels:bg-chip-hover group-data-popup-open/labels:border-chip-border-open group-data-popup-open/labels:bg-chip-open",
+              "font-medium text-chip-muted group-hover/labels:border-chip-border-hover group-hover/labels:bg-chip-hover group-focus-visible/labels:border-board-card-focus group-focus-visible/labels:ring-[3px] group-focus-visible/labels:ring-board-card-ring group-data-popup-open/labels:border-chip-border-open group-data-popup-open/labels:bg-chip-open",
             )}
           >
             +{hidden}

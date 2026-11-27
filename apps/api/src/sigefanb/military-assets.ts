@@ -33,12 +33,7 @@ const patterns: [RegExp, string, string, RankInsignia["shape"]][] = [
   [/^VICEALMIRANTE$/, "vicealmirante", "Vicealmirante", "horizontal"],
   [/^CONTRALMIRANTE$/, "contralmirante", "Contralmirante", "horizontal"],
   [/^ALMIRANTE$/, "almirante", "Almirante", "horizontal"],
-  [
-    /^CAPITAN DE NAVIO$/,
-    "capitan_de_navio",
-    "Capitán de Navío",
-    "horizontal",
-  ],
+  [/^CAPITAN DE NAVIO$/, "capitan_de_navio", "Capitán de Navío", "horizontal"],
   [
     /^CAPITAN DE FRAGATA$/,
     "capitan_de_fragata",
@@ -236,6 +231,64 @@ export function deriveComponent(
   return key ? componentLogos[key].code : null;
 }
 
+function foldForCategory(value: string | null | undefined): string {
+  return String(value ?? "")
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .trim();
+}
+
+/**
+ * Deriva la categoría militar institucional ("Oficial", "Tropa profesional",
+ * "Tropa alistada", "Cadete") a partir de la base origen, tipo de personal y cargo.
+ */
+export function deriveCategoria(input: {
+  databaseName?: string | null;
+  tipoPersonal?: string | null;
+  descripcionCargo?: string | null;
+}): string | null {
+  const dbName = foldForCategory(input.databaseName);
+  const tipo = foldForCategory(input.tipoPersonal);
+  const cargo = foldForCategory(input.descripcionCargo);
+  const combined = `${tipo} ${cargo}`;
+
+  if (
+    dbName.includes("cadetes") ||
+    /\b(?:cadetes?|alumnos?|alferez|guardia\s?marina|brigadier)\b/.test(
+      combined,
+    )
+  ) {
+    return "Cadete";
+  }
+
+  if (
+    dbName.includes("alistados") ||
+    /\b(?:cabo|distinguido|marinero|infante|soldado)\b/.test(cargo) ||
+    /\b(?:cabo|distinguido|marinero|infante|soldado)\b/.test(tipo)
+  ) {
+    return "Tropa alistada";
+  }
+
+  if (
+    /\bsargento\b|\bsgto\b/.test(cargo) ||
+    tipo.includes("tropa profesional")
+  ) {
+    return "Tropa profesional";
+  }
+
+  if (
+    dbName.includes("profesionales") ||
+    /\b(?:general|almirante|vicealmirante|contralmirante|coronel|capitan|mayor|teniente)\b/.test(
+      cargo,
+    )
+  ) {
+    return "Oficial";
+  }
+
+  return input.tipoPersonal?.trim() || null;
+}
+
 function folderFor(component: ReturnType<typeof componentKey>, id: string) {
   if (naval.has(id)) return "armada";
   if (component === "aviacion") return "aviacion";
@@ -292,7 +345,12 @@ const cadetPatterns: [RegExp, string, string, RankInsignia["shape"]][] = [
     "Alumno Segundo Brigadier",
     "vertical",
   ],
-  [/^ALUMNOS? SUB ?BRIGADIER$/, "brigadier", "Alumno Sub-Brigadier", "vertical"],
+  [
+    /^ALUMNOS? SUB ?BRIGADIER$/,
+    "brigadier",
+    "Alumno Sub-Brigadier",
+    "vertical",
+  ],
   [/^ALUMNOS? BRIGADIER$/, "segundo_brigadier", "Alumno Brigadier", "vertical"],
   [
     /^ALUMNOS? (?:DISTIN?GUIDO|DIST) (?:DE )?(?:SEGUNDO|2DO|2)(?: ANO)?$/,
@@ -669,6 +727,13 @@ export function maskCedula(
 ): string {
   const digits = cedula?.trim() ?? "";
   if (!digits) return "";
+  if (/[•*]/.test(digits)) {
+    if (/^[VvEe]-/.test(digits)) {
+      return `${digits[0]?.toUpperCase()}-${digits.slice(2)}`;
+    }
+    const prefix = nacionalidad === "E" ? "E-" : "V-";
+    return `${prefix}${digits}`;
+  }
   const prefix = nacionalidad === "E" ? "E-" : "V-";
   if (digits.length <= 4) return `${prefix}${digits}`;
   return `${prefix}••••${digits.slice(-4)}`;

@@ -443,7 +443,8 @@ const project = apiRouter<BaseVariables & { workspaceId: string }>()
     return c.json(projects.map(toPublicProject), 200);
   })
   .openapi(createProjectRoute, async (c) => {
-    const { name, icon, slug, confidentialityLevel } = c.req.valid("json");
+    const { name, icon, slug, confidentialityLevel, locale } =
+      c.req.valid("json");
     const workspaceId = c.get("workspaceId");
     const newProject = await createProjectCtrl(
       workspaceId,
@@ -452,6 +453,7 @@ const project = apiRouter<BaseVariables & { workspaceId: string }>()
       slug,
       c.get("userId"),
       confidentialityLevel,
+      locale ?? c.req.header("accept-language") ?? undefined,
     );
     return c.json(toPublicProject(newProject), 200);
   })

@@ -101,6 +101,9 @@ export function getAuditEntryDetail(
     }
     case "user.deleted":
       return text(metadata.name);
+    case "user.sigefanb_linked":
+    case "user.sigefanb_unlinked":
+      return text(metadata.cedula);
     case "session.revoked_all":
       return typeof metadata.count === "number"
         ? t("settings:adminAuditLog.details.sessionCount", {

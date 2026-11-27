@@ -13,6 +13,8 @@ export type DiscursoPistasResponsable = {
 
 export type DiscursoCandidatoResponsable = {
   cedula: string;
+  cedulaEnmascarada?: string;
+  personaToken?: string;
   nacionalidad: "V" | "E";
   nombreCompleto: string;
   grado: string;
@@ -25,9 +27,18 @@ export type DiscursoCandidatoResponsable = {
   motivo: string;
 };
 
-export type DiscursoAsignacionModo = "auto" | "sugerido" | "manual" | "sin_responsable";
+export type DiscursoAsignacionModo =
+  | "auto"
+  | "sugerido"
+  | "manual"
+  | "sin_responsable";
 
-export type DiscursoPrioridad = "no-priority" | "low" | "medium" | "high" | "urgent";
+export type DiscursoPrioridad =
+  | "no-priority"
+  | "low"
+  | "medium"
+  | "high"
+  | "urgent";
 
 export type DiscursoOrdenBorrador = {
   id: string;
@@ -39,7 +50,9 @@ export type DiscursoOrdenBorrador = {
   pistas: DiscursoPistasResponsable;
   asignacionModo: DiscursoAsignacionModo;
   responsableCedula: string | null;
+  responsablePersonaToken?: string | null;
   responsableUserId: string | null;
+  responsablePersonaId?: string | null;
   candidatos: DiscursoCandidatoResponsable[];
   plazo: string | null;
   plazoTexto: string | null;

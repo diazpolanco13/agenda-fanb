@@ -54,6 +54,7 @@ export function ConfirmDialog({
             type="button"
             variant="outline"
             size="sm"
+            className="min-h-11 xl:min-h-8"
             onClick={() => onOpenChange(false)}
             disabled={pending}
           >
@@ -63,6 +64,7 @@ export function ConfirmDialog({
             type="button"
             variant={destructive ? "destructive" : "default"}
             size="sm"
+            className="min-h-11 xl:min-h-8"
             onClick={onConfirm}
             disabled={pending || confirmDisabled}
           >

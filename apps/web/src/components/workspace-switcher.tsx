@@ -19,6 +19,12 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import { Spinner } from "@/components/ui/spinner";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import useGetConfig from "@/hooks/queries/config/use-get-config";
 import useActiveWorkspace from "@/hooks/queries/workspace/use-active-workspace";
 import useGetWorkspaces from "@/hooks/queries/workspace/use-get-workspaces";
@@ -103,36 +109,49 @@ export function WorkspaceSwitcher() {
 
   return (
     <>
-      <div className="flex items-center justify-between w-full gap-2">
-        <SidebarMenu>
+      <div className="flex items-center justify-between w-full gap-1">
+        <SidebarMenu className="min-w-0 flex-1">
           <SidebarMenuItem>
             <DropdownMenu open={isOpen} onOpenChange={setIsOpen}>
-              <DropdownMenuTrigger
-                render={
-                  <SidebarMenuButton
-                    className="group h-8 w-full rounded-md px-2 text-sidebar-foreground data-[active=true]:bg-sidebar-accent/50"
-                    size="default"
+              <TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <DropdownMenuTrigger
+                        render={
+                          <SidebarMenuButton
+                            title={workspace.name}
+                            className="group min-h-11 h-auto py-1.5 xl:min-h-8 xl:h-8 w-full rounded-md px-2 text-sidebar-foreground data-[active=true]:bg-sidebar-accent/50"
+                            size="default"
+                          />
+                        }
+                      >
+                        <div className="flex items-center min-w-0 w-full">
+                          <span
+                            title={workspace.name}
+                            className={`line-clamp-2 break-words text-sm leading-tight font-medium text-foreground ${isSwitching ? "opacity-50" : ""}`}
+                          >
+                            {workspace.name}
+                          </span>
+                        </div>
+                        {isSwitching ? (
+                          <Spinner className="ml-1 size-3.5 shrink-0 text-foreground/70" />
+                        ) : (
+                          <ChevronDown
+                            className="ml-1 size-3.5 shrink-0 text-foreground/70 opacity-90 group-hover:opacity-100 data-[state=open]:opacity-100 data-[state=open]:rotate-180 transition-[rotate,opacity] duration-200 ease-out"
+                            data-state={isOpen ? "open" : "closed"}
+                          />
+                        )}
+                      </DropdownMenuTrigger>
+                    }
                   />
-                }
-              >
-                <div className="flex items-center min-w-0 w-full">
-                  <span
-                    className={`truncate text-sm font-medium text-foreground ${isSwitching ? "opacity-50" : ""}`}
-                  >
-                    {workspace.name}
-                  </span>
-                </div>
-                {isSwitching ? (
-                  <Spinner className="ml-1 size-3.5 text-foreground/70" />
-                ) : (
-                  <ChevronDown
-                    className="ml-1 size-3.5 text-foreground/70 opacity-90 group-hover:opacity-100 data-[state=open]:opacity-100 data-[state=open]:rotate-180 transition-[rotate,opacity] duration-200 ease-out"
-                    data-state={isOpen ? "open" : "closed"}
-                  />
-                )}
-              </DropdownMenuTrigger>
+                  <TooltipContent side="bottom" align="start">
+                    <p className="text-xs">{workspace.name}</p>
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
               <DropdownMenuContent
-                className="min-w-(--anchor-width) text-sidebar-foreground"
+                className="min-w-64 max-w-80 text-sidebar-foreground"
                 align="start"
                 side="bottom"
                 sideOffset={4}

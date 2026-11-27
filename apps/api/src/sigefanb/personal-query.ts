@@ -1,12 +1,15 @@
 import { HTTPException } from "hono/http-exception";
 import {
+  deriveCategoria,
   deriveComponent,
   type FanbComponentCode,
   formatGrado,
   formatNombreCompleto,
+  maskCedula,
   normalizeCedulaInput,
   rankInsignia,
 } from "./military-assets";
+import { buildTokenFotoUrl, signFotoToken } from "./foto-token";
 import {
   getSigefanbPools,
   type SigefanbPoolEntry,
@@ -15,14 +18,27 @@ import {
 
 export type SigefanbPersonalItem = {
   cedula: string;
+  cedulaEnmascarada?: string;
+  personaToken?: string;
   nacionalidad: "V" | "E";
   nombreCompleto: string;
+  nombres?: string | null;
+  apellidos?: string | null;
   grado: string;
+  categoria?: string | null;
   componente: FanbComponentCode | null;
   unidad: string | null;
+  cargo?: string | null;
   sexo: string | null;
   insignia: string | null;
   fotoUrl: string;
+  origenBd?: string | null;
+  agendaUserId?: string | null;
+  agendaPersonaId?: string | null;
+  tieneCuentaAgenda?: boolean;
+  cuentaInactiva?: boolean;
+  telefono?: string | null;
+  correo?: string | null;
 };
 
 type PersonalQueryRow = {
@@ -76,13 +92,28 @@ function normalizeSearchToken(token: string): string {
     .replace(/[\\%_]/g, "\\$&");
 }
 
-function mapRowToPersonalItem(row: PersonalQueryRow): SigefanbPersonalItem {
+function mapRowToPersonalItem(
+  row: PersonalQueryRow,
+  databaseName?: string | null,
+): SigefanbPersonalItem {
   const cedula = String(row.cedula).trim();
   const rawNac = row.nacionalidad?.trim().toUpperCase();
   const nacionalidad: "V" | "E" = rawNac === "E" ? "E" : "V";
   const unidad = row.unidad?.trim() || null;
   const componente = deriveComponent(row.tipo_personal);
   const grado = formatGrado(row.descripcion_cargo, componente, unidad);
+  const categoria = deriveCategoria({
+    databaseName,
+    tipoPersonal: row.tipo_personal,
+    descripcionCargo: row.descripcion_cargo,
+  });
+  const rawCargo = row.descripcion_cargo?.trim() || null;
+  const insigniaMatch = rankInsignia(row.descripcion_cargo, componente, unidad);
+  const cargo = rawCargo && !insigniaMatch ? rawCargo : null;
+  const nombres =
+    formatNombreCompleto([row.primer_nombre, row.segundo_nombre]) || null;
+  const apellidos =
+    formatNombreCompleto([row.primer_apellido, row.segundo_apellido]) || null;
   const nombreCompleto = formatNombreCompleto([
     row.primer_nombre,
     row.segundo_nombre,
@@ -90,19 +121,25 @@ function mapRowToPersonalItem(row: PersonalQueryRow): SigefanbPersonalItem {
     row.segundo_apellido,
   ]);
   const sexo = row.sexo?.trim() || null;
-  const insignia =
-    rankInsignia(row.descripcion_cargo, componente, unidad)?.src ?? null;
+  const insignia = insigniaMatch?.src ?? null;
 
   return {
     cedula,
+    cedulaEnmascarada: maskCedula(cedula, nacionalidad),
+    personaToken: signFotoToken(cedula),
     nacionalidad,
     nombreCompleto,
+    nombres,
+    apellidos,
     grado,
+    categoria,
     componente,
     unidad,
+    cargo,
     sexo,
     insignia,
-    fotoUrl: `/api/sigefanb/foto/${cedula}`,
+    fotoUrl: buildTokenFotoUrl(cedula),
+    origenBd: databaseName ?? null,
   };
 }
 
@@ -199,9 +236,9 @@ LIMIT ${MAX_SEARCH_RESULTS}`;
   const results = await queryPoolsInParallel(sql, params);
   const byCedula = new Map<string, SigefanbPersonalItem>();
 
-  for (const { rows } of results) {
+  for (const { entry, rows } of results) {
     for (const row of rows) {
-      const item = mapRowToPersonalItem(row);
+      const item = mapRowToPersonalItem(row, entry.database);
       if (!byCedula.has(item.cedula)) {
         byCedula.set(item.cedula, item);
         if (byCedula.size >= MAX_SEARCH_RESULTS) {
@@ -234,12 +271,59 @@ LIMIT 1`;
     Number.parseInt(normalized, 10),
   ]);
 
-  for (const { rows } of results) {
+  for (const { entry, rows } of results) {
     const first = rows[0];
     if (first) {
-      return mapRowToPersonalItem(first);
+      return mapRowToPersonalItem(first, entry.database);
     }
   }
 
   return null;
+}
+
+const BATCH_CEDULA_CHUNK_SIZE = 100;
+
+/**
+ * Consulta en lote múltiples cédulas activas en SIGEFANB (en lotes de 100),
+ * respetando la prioridad profesionales > cadetes > alistados.
+ */
+export async function obtenerPersonalPorCedulasBatch(
+  cedulas: string[],
+): Promise<Map<string, SigefanbPersonalItem>> {
+  const normalizedInts: number[] = [];
+  const seen = new Set<number>();
+
+  for (const raw of cedulas) {
+    const normalized = normalizeCedulaInput(raw);
+    if (!normalized) continue;
+    const num = Number.parseInt(normalized, 10);
+    if (!seen.has(num)) {
+      seen.add(num);
+      normalizedInts.push(num);
+    }
+  }
+
+  const byCedula = new Map<string, SigefanbPersonalItem>();
+  if (normalizedInts.length === 0) {
+    return byCedula;
+  }
+
+  const sql = `${BASE_PERSONAL_SELECT}
+  AND p.cedula = ANY($1::int[])
+ORDER BY p.cedula ASC`;
+
+  for (let i = 0; i < normalizedInts.length; i += BATCH_CEDULA_CHUNK_SIZE) {
+    const chunk = normalizedInts.slice(i, i + BATCH_CEDULA_CHUNK_SIZE);
+    const results = await queryPoolsInParallel(sql, [chunk]);
+    for (const { entry, rows } of results) {
+      for (const row of rows) {
+        const item = mapRowToPersonalItem(row, entry.database);
+        if (!byCedula.has(item.cedula)) {
+          byCedula.set(item.cedula, item);
+        }
+      }
+    }
+  }
+
+  return byCedula;
 }

@@ -1,6 +1,9 @@
 import { Link } from "@tanstack/react-router";
 import { Activity } from "lucide-react";
-import { ResponsableAvatar } from "@/components/responsable-avatar";
+import { ResponsableTarjeta } from "@/components/responsables/responsable-tarjeta";
+import { toResponsableDisplay } from "@/components/responsables/responsable-utils";
+import { PersonaFoto } from "@/components/shared/persona-foto";
+import { PersonaNombre } from "@/components/shared/persona-nombre";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ExecutiveActividadCompactaItem } from "@/fetchers/executive";
 import { formatCaracasActivityDay } from "./rank-format";
@@ -33,7 +36,7 @@ export function CompactActivityCard({
         <div className="flex flex-col gap-3.5 p-4 sm:p-5">
           {[1, 2, 3].map((row) => (
             <div key={row} className="flex items-start gap-2.5">
-              <Skeleton className="size-6 rounded-full" />
+              <Skeleton className="size-6 rounded-md" />
               <div className="flex flex-1 flex-col gap-1.5">
                 <Skeleton className="h-3.5 w-4/5" />
                 <Skeleton className="h-3 w-3/5" />
@@ -64,21 +67,67 @@ export function CompactActivityCard({
                 ? item.ultimaTarea.projectSlug
                 : `${item.ultimaTarea.projectSlug}-${item.ultimaTarea.number}`;
 
+            const actorResponsable = toResponsableDisplay({
+              userId: item.actorUserId ?? null,
+              name: item.actorNombre,
+              nombres: item.actorNombres ?? null,
+              apellidos: item.actorApellidos ?? null,
+              grado: item.actorGrado ?? null,
+              categoria: item.actorCategoria ?? null,
+              componente: item.actorComponente ?? null,
+              unidad: item.actorUnidad ?? null,
+              cargo: item.actorCargo ?? null,
+              telefono: item.actorTelefono ?? null,
+              correo: item.actorCorreo ?? null,
+              nacionalidad: item.actorNacionalidad ?? null,
+              fotoUrl: item.actorFotoUrl ?? null,
+              cedula: item.actorCedula ?? null,
+            });
+
             return (
               <li
                 key={item.id}
                 className="flex min-w-0 items-start gap-2.5 px-4 py-3 sm:px-5"
               >
-                <ResponsableAvatar
-                  name={item.actorNombre}
-                  image={item.actorFotoUrl}
-                  cedula={item.actorCedula}
-                  grado={item.actorGrado}
-                  size="sm"
-                />
+                <ResponsableTarjeta
+                  responsable={actorResponsable}
+                  workspaceId={workspaceId}
+                  triggerClassName="shrink-0 rounded-md"
+                >
+                  <PersonaFoto
+                    userId={item.actorUserId}
+                    name={item.actorNombre}
+                    fotoUrl={item.actorFotoUrl}
+                    image={item.actorFotoUrl}
+                    cedula={item.actorCedula}
+                    size="sm"
+                  />
+                </ResponsableTarjeta>
 
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <p className="text-[13px] text-foreground leading-snug">
+                  <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
+                    <ResponsableTarjeta
+                      responsable={actorResponsable}
+                      workspaceId={workspaceId}
+                      triggerClassName="max-w-full min-w-0 text-left"
+                    >
+                      <PersonaNombre
+                        grado={item.actorGrado}
+                        apellidos={item.actorApellidos}
+                        nombres={item.actorNombres}
+                        nombreCompleto={item.actorNombre}
+                        cedula={item.actorCedula}
+                        tieneCedula={Boolean(
+                          item.actorCedula ||
+                          item.actorGrado ||
+                          item.actorApellidos ||
+                          item.actorNombres,
+                        )}
+                        className="font-medium text-[13px] text-foreground"
+                      />
+                    </ResponsableTarjeta>
+                  </div>
+                  <p className="text-[13px] text-foreground/85 leading-snug">
                     {item.resumen}
                   </p>
                   <div className="flex min-w-0 items-center gap-1.5 text-muted-foreground text-xs">

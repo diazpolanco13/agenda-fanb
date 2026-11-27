@@ -1,8 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { DirectoryAvatar } from "@/components/admin/directory/directory-avatar";
 import { SettingsCard } from "@/components/settings/settings-card";
 import { SettingsSection } from "@/components/settings/settings-section";
+import { PersonaFoto } from "@/components/shared/persona-foto";
 import type { AdminOverview } from "@/fetchers/admin/overview-types";
 import { formatDateMedium, formatDateTime } from "@/lib/format";
 
@@ -18,7 +18,7 @@ export function RecentUsers({
       action={
         <Link
           to="/dashboard/settings/admin/users"
-          className="text-xs text-muted-foreground hover:text-foreground"
+          className="inline-flex min-h-11 items-center text-xs text-muted-foreground hover:text-foreground xl:min-h-0"
         >
           {t("settings:adminOverview.viewUsers")}
         </Link>
@@ -29,7 +29,13 @@ export function RecentUsers({
           <ul className="divide-y divide-border">
             {users.map((user) => (
               <li key={user.id} className="flex items-center gap-3 px-4 py-3">
-                <DirectoryAvatar name={user.name} image={user.image} />
+                <PersonaFoto
+                  userId={user.id}
+                  name={user.name}
+                  image={user.image}
+                  size="md"
+                  className="size-7"
+                />
                 <div className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium">
                     {user.name}

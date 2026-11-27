@@ -73,7 +73,8 @@ export async function remindDelegatedTask({
 
   if (!isCreator && !canAssign) {
     throw new HTTPException(403, {
-      message: "Solo quien delegó la tarea o un coordinador puede enviar recordatorios",
+      message:
+        "Solo quien delegó la tarea o un coordinador puede enviar recordatorios",
     });
   }
 
@@ -113,7 +114,9 @@ export async function remindDelegatedTask({
     ? `${sender.grado} ${sender.name}`
     : (sender?.name ?? "Un coordinador");
   const code =
-    task.number != null ? `${task.projectSlug}-${task.number}` : task.projectSlug;
+    task.number != null
+      ? `${task.projectSlug}-${task.number}`
+      : task.projectSlug;
   const customNote = message?.trim();
   const content = customNote
     ? `${senderLabel} te recuerda "${task.title}" (${code}): ${customNote}`

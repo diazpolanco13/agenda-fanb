@@ -39,7 +39,7 @@ export function LeadTimeControls({
   return (
     <>
       <NumberField
-        className="w-28"
+        className="w-32 xl:w-28"
         disabled={disabled}
         id="due-date-reminder-lead-time"
         max={getLeadTimeMax(leadTime.unit)}
@@ -49,13 +49,14 @@ export function LeadTimeControls({
         step={1}
         value={leadTime.amount}
       >
-        <NumberFieldGroup>
-          <NumberFieldDecrement />
+        <NumberFieldGroup className="min-h-11 xl:min-h-8">
+          <NumberFieldDecrement className="min-h-11 min-w-10 xl:min-h-8 xl:min-w-0" />
           <NumberFieldInput
             aria-invalid={invalid || undefined}
             aria-label={t("settings:notificationsPage.reminderLeadTimeLabel")}
+            className="min-h-11 h-11 xl:min-h-8 xl:h-6.5"
           />
-          <NumberFieldIncrement />
+          <NumberFieldIncrement className="min-h-11 min-w-10 xl:min-h-8 xl:min-w-0" />
         </NumberFieldGroup>
       </NumberField>
       <Select
@@ -67,7 +68,7 @@ export function LeadTimeControls({
       >
         <SelectTrigger
           aria-label={t("settings:notificationsPage.reminderLeadTimeUnitLabel")}
-          className="w-36"
+          className="min-h-11 w-40 xl:min-h-8 xl:w-36"
           size="sm"
         >
           <SelectValue>

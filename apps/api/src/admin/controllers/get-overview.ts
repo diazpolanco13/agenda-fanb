@@ -2,7 +2,12 @@ import { and, count, desc, eq, exists, gte, sql } from "drizzle-orm";
 import db, { schema } from "../../database";
 import { getInstanceSettings } from "../../instance-settings/get-instance-settings";
 import { instanceAdminRoleSql } from "../../utils/instance-admin-role";
+import {
+  isLegacyCedulaInternalEmail,
+  maskLegacyCedulaEmailsInString,
+} from "../../utils/internal-email";
 import { notBannedCondition } from "../../utils/user-ban";
+import { sanitizeAuditTargetLabel } from "../audit/sanitize-audit-metadata";
 import { configurationWarnings } from "../overview/configuration-warnings";
 import { getServiceStatus } from "../system/get-service-status";
 
@@ -99,10 +104,18 @@ export default async function getOverview() {
     workspaces,
     recentUsers: recentUsers.map((row) => ({
       ...row,
+      email: isLegacyCedulaInternalEmail(row.email)
+        ? maskLegacyCedulaEmailsInString(row.email)
+        : row.email,
       createdAt: row.createdAt.toISOString(),
     })),
     recentActions: recentActions.map((row) => ({
       ...row,
+      actor: {
+        ...row.actor,
+        email: sanitizeAuditTargetLabel(row.actor.email),
+      },
+      targetLabel: sanitizeAuditTargetLabel(row.targetLabel),
       createdAt: row.createdAt.toISOString(),
     })),
     services: {

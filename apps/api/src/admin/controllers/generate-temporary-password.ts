@@ -82,7 +82,7 @@ async function generateTemporaryPassword(
 
     await tx
       .update(userTable)
-      .set({ emailVerified: true })
+      .set({ emailVerified: true, debeCambiarContrasena: true })
       .where(eq(userTable.id, userId));
 
     await tx

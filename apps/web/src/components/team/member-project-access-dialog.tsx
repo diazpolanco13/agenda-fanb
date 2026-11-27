@@ -111,13 +111,21 @@ function MemberProjectAccessDialog({
         </DialogPanel>
         <DialogFooter>
           <DialogClose
-            render={<Button variant="outline" size="sm" type="button" />}
+            render={
+              <Button
+                variant="outline"
+                size="sm"
+                type="button"
+                className="min-h-11 xl:min-h-8"
+              />
+            }
           >
             {t("common:actions.cancel")}
           </DialogClose>
           <Button
             size="sm"
             type="button"
+            className="min-h-11 xl:min-h-8"
             disabled={isPending || isLoadingProjects || myAccess.isPending}
             onClick={handleSave}
           >

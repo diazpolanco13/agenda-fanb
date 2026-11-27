@@ -24,11 +24,11 @@ export function SettingsHeader({ breadcrumb }: SettingsHeaderProps) {
   const { t } = useTranslation();
 
   return (
-    <header className="flex h-11 shrink-0 items-center gap-1 border-b border-border/60 bg-background px-3 py-2">
+    <header className="flex min-h-12 xl:h-11 shrink-0 items-center gap-1 border-b border-border/60 bg-background px-3 py-1.5 xl:py-2">
       <TooltipProvider>
         <Tooltip>
           <TooltipTrigger asChild>
-            <SidebarTrigger className="-ml-1 h-6 w-6" />
+            <SidebarTrigger className="-ml-1 size-11 xl:size-7" />
           </TooltipTrigger>
           <TooltipContent>
             <p className="flex items-center gap-2 text-[10px]">
@@ -42,7 +42,10 @@ export function SettingsHeader({ breadcrumb }: SettingsHeaderProps) {
       <Breadcrumb className="min-w-0 text-xs">
         <BreadcrumbList className="flex-nowrap text-xs">
           <BreadcrumbItem className="min-w-0">
-            <span className="truncate font-normal text-muted-foreground">
+            <span
+              title={breadcrumb?.section ?? t("navigation:page.settingsTitle")}
+              className="truncate font-normal text-muted-foreground"
+            >
               {breadcrumb?.section ?? t("navigation:page.settingsTitle")}
             </span>
           </BreadcrumbItem>
@@ -50,7 +53,10 @@ export function SettingsHeader({ breadcrumb }: SettingsHeaderProps) {
             <>
               <BreadcrumbSeparator />
               <BreadcrumbItem className="min-w-0">
-                <BreadcrumbPage className="truncate text-xs font-normal text-card-foreground">
+                <BreadcrumbPage
+                  title={breadcrumb.page}
+                  className="truncate text-xs font-normal text-card-foreground"
+                >
                   {breadcrumb.page}
                 </BreadcrumbPage>
               </BreadcrumbItem>

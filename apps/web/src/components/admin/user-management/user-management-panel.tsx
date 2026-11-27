@@ -1,5 +1,5 @@
-import { UserPlusIcon, UsersRoundIcon } from "lucide-react";
-import { useState } from "react";
+import { RefreshCwIcon, UserPlusIcon, UsersRoundIcon } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DirectoryErrorRow } from "@/components/admin/directory/directory-error-row";
 import { DirectoryHeading } from "@/components/admin/directory/directory-heading";
@@ -15,14 +15,16 @@ import { SettingsEmpty } from "@/components/settings/settings-empty";
 import { SettingsPage } from "@/components/settings/settings-page";
 import { SettingsSection } from "@/components/settings/settings-section";
 import { Button } from "@/components/ui/button";
+import useSyncAdminUsersSigefanb from "@/hooks/mutations/admin/use-sync-admin-users-sigefanb";
+import useAdminAccess from "@/hooks/queries/admin/use-admin-access";
+import useAdminRoles from "@/hooks/queries/admin/use-admin-roles";
 import useAdminUsers, {
   ADMIN_USERS_PAGE_SIZE,
   ADMIN_USERS_SEARCH_MAX_LENGTH,
   type AdminUser,
 } from "@/hooks/queries/admin/use-admin-users";
-import useAdminAccess from "@/hooks/queries/admin/use-admin-access";
-import useAdminRoles from "@/hooks/queries/admin/use-admin-roles";
 import useGetConfig from "@/hooks/queries/config/use-get-config";
+import { cn } from "@/lib/cn";
 import { canManageUser } from "./can-manage-user";
 import { CreateUserDialog } from "./create-user-dialog";
 import { EditUserDialog } from "./edit-user-dialog";
@@ -32,8 +34,8 @@ import {
   type TemporaryPasswordPayload,
 } from "./temporary-password-dialog";
 import { UserConfirmDialog } from "./user-confirm-dialog";
-import { UserDirectoryHead } from "./user-directory-head";
 import { UserDirectoryFilters } from "./user-directory-filters";
+import { UserDirectoryHead } from "./user-directory-head";
 import { UserDirectoryRow } from "./user-directory-row";
 import {
   hasUserFilters,
@@ -45,9 +47,20 @@ import {
 type UserManagementPanelProps = {
   /** Opens the directory filtered to one role, e.g. from the roles page. */
   initialRole?: string;
+  /** Opens the Create user dialog immediately (e.g. from ?crear=1). */
+  initialOpenCreate?: boolean;
+  /** Prefills and looks up a cédula inside CreateUserDialog (e.g. from ?cedula=...). */
+  initialCedula?: string;
+  /** Clears ?crear / ?cedula query params when the Create user dialog closes. */
+  onClearCreateSearch?: () => void;
 };
 
-function UserManagementPanel({ initialRole }: UserManagementPanelProps) {
+function UserManagementPanel({
+  initialRole,
+  initialOpenCreate = false,
+  initialCedula,
+  onClearCreateSearch,
+}: UserManagementPanelProps) {
   const { t } = useTranslation();
   const { user: currentUser } = useAuth();
   const { search, setSearch, debouncedSearch, page, setPage } =
@@ -55,6 +68,8 @@ function UserManagementPanel({ initialRole }: UserManagementPanelProps) {
   const { data: config } = useGetConfig();
   const { permissions } = useAdminAccess();
   const { data: roles = [] } = useAdminRoles();
+  const { mutate: syncSigefanb, isPending: isSyncing } =
+    useSyncAdminUsersSigefanb();
   const [filters, setFilters] = useState<UserFilterValues>({
     ...NO_USER_FILTERS,
     role: initialRole ?? "",
@@ -78,6 +93,7 @@ function UserManagementPanel({ initialRole }: UserManagementPanelProps) {
   const total = data?.total ?? 0;
   const pageCount = getPageCount(total, ADMIN_USERS_PAGE_SIZE);
   const users = data?.users ?? [];
+  const gradosDisponibles = data?.gradosDisponibles ?? [];
   const isSearchActive =
     debouncedSearch.trim().length > 0 || hasUserFilters(filters);
   const hasError = !isLoading && isError;
@@ -97,16 +113,53 @@ function UserManagementPanel({ initialRole }: UserManagementPanelProps) {
     setPage(0);
   };
 
+  const canSync = permissions.includes("users:update");
+  const canCreate = permissions.includes("users:create");
+
+  useEffect(() => {
+    if (canCreate && (initialOpenCreate || Boolean(initialCedula))) {
+      setIsCreating(true);
+    }
+  }, [canCreate, initialOpenCreate, initialCedula]);
+
   return (
     <SettingsPage
+      className="max-w-6xl"
       title={t("settings:adminUsers.title")}
       description={t("settings:adminUsers.subtitle")}
       actions={
-        permissions.includes("users:create") ? (
-          <Button type="button" size="sm" onClick={() => setIsCreating(true)}>
-            <UserPlusIcon aria-hidden="true" />
-            {t("settings:adminUsers.create.open")}
-          </Button>
+        canSync || canCreate ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {canSync ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="min-h-11 xl:min-h-8"
+                disabled={isSyncing}
+                onClick={() => syncSigefanb()}
+              >
+                <RefreshCwIcon
+                  className={cn(isSyncing && "animate-spin")}
+                  aria-hidden="true"
+                />
+                {isSyncing
+                  ? t("settings:adminUsers.sigefanb.syncing")
+                  : t("settings:adminUsers.sigefanb.syncButton")}
+              </Button>
+            ) : null}
+            {canCreate ? (
+              <Button
+                type="button"
+                size="sm"
+                className="min-h-11 xl:min-h-8"
+                onClick={() => setIsCreating(true)}
+              >
+                <UserPlusIcon aria-hidden="true" />
+                {t("settings:adminUsers.create.open")}
+              </Button>
+            ) : null}
+          </div>
         ) : null
       }
     >
@@ -135,6 +188,7 @@ function UserManagementPanel({ initialRole }: UserManagementPanelProps) {
         <UserDirectoryFilters
           values={filters}
           roles={roles}
+          gradosDisponibles={gradosDisponibles}
           onChange={changeFilters}
         />
         <SettingsCard>
@@ -155,6 +209,7 @@ function UserManagementPanel({ initialRole }: UserManagementPanelProps) {
                     type="button"
                     variant="ghost"
                     size="sm"
+                    className="min-h-11 xl:min-h-8"
                     onClick={() => {
                       setSearch("");
                       changeFilters(NO_USER_FILTERS);
@@ -169,7 +224,7 @@ function UserManagementPanel({ initialRole }: UserManagementPanelProps) {
             <div
               role="table"
               aria-label={t("settings:adminUsers.directoryTitle")}
-              className="divide-y divide-border"
+              className="min-w-0 w-full divide-y divide-border"
             >
               <UserDirectoryHead />
               {isLoading ? (
@@ -213,14 +268,25 @@ function UserManagementPanel({ initialRole }: UserManagementPanelProps) {
 
       <CreateUserDialog
         open={isCreating}
-        onOpenChange={setIsCreating}
+        initialCedula={initialCedula}
+        onOpenChange={(next) => {
+          setIsCreating(next);
+          if (!next) {
+            onClearCreateSearch?.();
+          }
+        }}
         onTemporaryPassword={setTemporaryPasswordPayload}
       />
 
       <EditUserDialog
         user={editingUser}
         currentUserId={currentUser?.id}
+        onUserUpdated={setEditingUser}
         onClose={() => setEditingUser(null)}
+        onResetPassword={(user) => {
+          setEditingUser(null);
+          setPendingAction({ type: "generateTemporaryPassword", user });
+        }}
       />
 
       <UserSecurityDialog

@@ -53,6 +53,7 @@ export function ProjectToolbar({
             type="button"
             variant="ghost"
             size="xs"
+            className="min-h-11 xl:min-h-6"
             disabled={!view.filters.hasIncludeSubtasksOverride}
             onClick={() => view.filters.setIncludeSubtasks(null)}
           >

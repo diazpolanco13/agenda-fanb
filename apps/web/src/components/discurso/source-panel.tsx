@@ -222,10 +222,10 @@ export function SourcePanel({
   };
 
   return (
-    <section className="space-y-4 rounded-xl border border-border/80 bg-card p-4 sm:p-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="grid min-w-0 flex-1 grid-cols-1 gap-3 sm:grid-cols-3">
-          <div className="min-w-0 space-y-1 sm:col-span-2">
+    <section className="@container/source space-y-4 rounded-xl border border-border/80 bg-card p-4 sm:p-5">
+      <div className="flex flex-col gap-3 @[43rem]/source:flex-row @[43rem]/source:items-end">
+        <div className="grid min-w-0 flex-1 grid-cols-1 gap-3 @[30rem]/source:grid-cols-[minmax(0,1fr)_11.5rem]">
+          <div className="min-w-0 space-y-1">
             <label
               htmlFor="discurso-titulo"
               className="block font-medium text-xs text-muted-foreground"
@@ -237,12 +237,13 @@ export function SourcePanel({
               value={titulo}
               onChange={(event) => setTitulo(event.target.value)}
               placeholder="Ej. Reunión de Estado Mayor Superior"
+              className="min-h-11 xl:min-h-9 [&_[data-slot=input]]:h-11 xl:[&_[data-slot=input]]:h-9"
             />
           </div>
           <div className="min-w-0 space-y-1">
             <label
               htmlFor="discurso-fecha"
-              className="block font-medium text-xs text-muted-foreground"
+              className="block whitespace-nowrap font-medium text-xs text-muted-foreground"
             >
               Fecha de referencia
             </label>
@@ -251,6 +252,7 @@ export function SourcePanel({
               type="date"
               value={fechaDiscurso}
               onChange={(event) => setFechaDiscurso(event.target.value)}
+              className="min-h-11 xl:min-h-9 [&_[data-slot=input]]:h-11 xl:[&_[data-slot=input]]:h-9"
             />
           </div>
         </div>
@@ -262,7 +264,7 @@ export function SourcePanel({
           loading={isLoadingExample}
           disabled={isExtracting}
           onClick={handleExample}
-          className="w-full shrink-0 sm:w-auto"
+          className="h-11 min-h-11 sm:h-11 sm:min-h-11 w-full shrink-0 @[30rem]/source:w-auto @[30rem]/source:self-start @[43rem]/source:self-auto xl:h-9 xl:min-h-9"
         >
           <Wand2 className="size-3.5" />
           Probar con ejemplo
@@ -270,20 +272,31 @@ export function SourcePanel({
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="w-full overflow-x-auto sm:w-fit">
-          <TabsTrigger value="texto">
-            <FileText className="size-3.5" />
-            Pegar texto
-          </TabsTrigger>
-          <TabsTrigger value="archivo">
-            <FileUp className="size-3.5" />
-            Subir archivo
-          </TabsTrigger>
-          <TabsTrigger value="plaud">
-            <Mic className="size-3.5" />
-            Plaud
-          </TabsTrigger>
-        </TabsList>
+        <div className="max-w-full overflow-x-auto pb-0.5">
+          <TabsList className="inline-flex w-max min-w-full @[26rem]/source:w-fit @[26rem]/source:min-w-0">
+            <TabsTrigger
+              value="texto"
+              className="h-11 min-h-11 sm:h-11 sm:min-h-11 shrink-0 whitespace-nowrap px-2.5 text-xs @[26rem]/source:px-3 @[26rem]/source:text-sm xl:h-8 xl:min-h-8"
+            >
+              <FileText className="size-3.5" />
+              Pegar texto
+            </TabsTrigger>
+            <TabsTrigger
+              value="archivo"
+              className="h-11 min-h-11 sm:h-11 sm:min-h-11 shrink-0 whitespace-nowrap px-2.5 text-xs @[26rem]/source:px-3 @[26rem]/source:text-sm xl:h-8 xl:min-h-8"
+            >
+              <FileUp className="size-3.5" />
+              Subir archivo
+            </TabsTrigger>
+            <TabsTrigger
+              value="plaud"
+              className="h-11 min-h-11 sm:h-11 sm:min-h-11 shrink-0 whitespace-nowrap px-2.5 text-xs @[26rem]/source:px-3 @[26rem]/source:text-sm xl:h-8 xl:min-h-8"
+            >
+              <Mic className="size-3.5" />
+              Plaud
+            </TabsTrigger>
+          </TabsList>
+        </div>
 
         <TabsContent value="texto" className="space-y-3 pt-2">
           <Textarea
@@ -302,7 +315,7 @@ export function SourcePanel({
               loading={isExtracting}
               disabled={contenido.trim().length < 10}
               onClick={() => submitManualOrFile("texto")}
-              className="w-full bg-[#1E3A5F] border-[#1E3A5F] text-white hover:bg-[#172D4B] sm:w-auto"
+              className="h-11 min-h-11 sm:h-11 sm:min-h-11 w-full bg-[#1E3A5F] border-[#1E3A5F] text-white hover:bg-[#172D4B] @[26rem]/source:w-auto xl:h-9 xl:min-h-9"
             >
               <Sparkles className="size-3.5" />
               Extraer órdenes
@@ -323,6 +336,7 @@ export function SourcePanel({
               type="file"
               accept=".txt,.md,.vtt,.srt,.json"
               onChange={handleFileChange}
+              className="min-h-11 xl:min-h-9 [&_[data-slot=input]]:h-11 xl:[&_[data-slot=input]]:h-9"
             />
             <p className="mt-2 text-xs text-muted-foreground">
               Formatos compatibles: <code>.txt</code>, <code>.md</code>,{" "}
@@ -347,7 +361,7 @@ export function SourcePanel({
               loading={isExtracting}
               disabled={contenido.trim().length < 10}
               onClick={() => submitManualOrFile("archivo")}
-              className="w-full bg-[#1E3A5F] border-[#1E3A5F] text-white hover:bg-[#172D4B] sm:w-auto"
+              className="h-11 min-h-11 sm:h-11 sm:min-h-11 w-full bg-[#1E3A5F] border-[#1E3A5F] text-white hover:bg-[#172D4B] @[26rem]/source:w-auto xl:h-9 xl:min-h-9"
             >
               <Sparkles className="size-3.5" />
               Procesar archivo y extraer
@@ -415,6 +429,7 @@ export function SourcePanel({
                       type="button"
                       size="xs"
                       variant="outline"
+                      className="h-11 min-h-11 xl:h-7 xl:min-h-7"
                       loading={importingId === rec.id}
                       disabled={isExtracting}
                       onClick={() =>
@@ -428,6 +443,7 @@ export function SourcePanel({
                         type="button"
                         size="xs"
                         variant="ghost"
+                        className="h-11 min-h-11 xl:h-7 xl:min-h-7"
                         loading={importingId === rec.id}
                         disabled={isExtracting}
                         onClick={() =>

@@ -101,6 +101,7 @@ function WorkspaceManagementPanel() {
                     type="button"
                     variant="ghost"
                     size="sm"
+                    className="min-h-11 xl:min-h-8"
                     onClick={() => setSearch("")}
                   >
                     {t("settings:adminWorkspaces.clearSearch")}
@@ -109,27 +110,29 @@ function WorkspaceManagementPanel() {
               }
             />
           ) : (
-            <div
-              role="table"
-              aria-label={t("settings:adminWorkspaces.directoryTitle")}
-              className="divide-y divide-border"
-            >
-              <WorkspaceDirectoryHead />
-              {isLoading ? (
-                <DirectorySkeletonRows />
-              ) : (
-                workspaces.map((workspace) => (
-                  <WorkspaceDirectoryRow
-                    key={workspace.id}
-                    workspace={workspace}
-                    onManage={() => {
-                      setSelectedWorkspace(workspace);
-                      setIsMembersOpen(true);
-                    }}
-                    onAction={(type) => setPendingAction({ type, workspace })}
-                  />
-                ))
-              )}
+            <div className="min-w-0 w-full overflow-x-auto">
+              <div
+                role="table"
+                aria-label={t("settings:adminWorkspaces.directoryTitle")}
+                className="min-w-0 divide-y divide-border sm:min-w-[640px]"
+              >
+                <WorkspaceDirectoryHead />
+                {isLoading ? (
+                  <DirectorySkeletonRows />
+                ) : (
+                  workspaces.map((workspace) => (
+                    <WorkspaceDirectoryRow
+                      key={workspace.id}
+                      workspace={workspace}
+                      onManage={() => {
+                        setSelectedWorkspace(workspace);
+                        setIsMembersOpen(true);
+                      }}
+                      onAction={(type) => setPendingAction({ type, workspace })}
+                    />
+                  ))
+                )}
+              </div>
             </div>
           )}
           {!isLoading && !isError && !isEmpty ? (

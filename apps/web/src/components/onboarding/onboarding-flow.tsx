@@ -12,6 +12,7 @@ import { getBilling } from "@/fetchers/billing/get-billing";
 import { useCreateCheckout } from "@/hooks/mutations/billing/use-billing-actions";
 import useSignOut from "@/hooks/mutations/use-sign-out";
 import useGetConfig from "@/hooks/queries/config/use-get-config";
+import { DEFAULT_INVITACIONES_POR_CORREO } from "@/hooks/use-alta-usuarios-access";
 import { prefetchBoard } from "@/hooks/queries/task/prefetch-board";
 import useCreateWorkspace from "@/hooks/queries/workspace/use-create-workspace";
 import useWorkspaceCreationAccess from "@/hooks/use-workspace-creation-access";
@@ -76,7 +77,10 @@ export function OnboardingFlow() {
   const [intent] = useState(readCheckoutIntent);
   const checkout = useCreateCheckout(created?.workspaceId);
 
-  const canInvite = isCloud || config?.hasSmtp === true;
+  const invitacionesPorCorreo =
+    config?.invitacionesPorCorreo ?? DEFAULT_INVITACIONES_POR_CORREO;
+  const canInvite =
+    invitacionesPorCorreo && (isCloud || config?.hasSmtp === true);
   const offersPlan = trial
     ? trial.kind !== "none"
     : isCloud && config?.billingEnabled === true;

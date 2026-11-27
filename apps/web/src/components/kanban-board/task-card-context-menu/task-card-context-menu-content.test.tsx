@@ -4,6 +4,7 @@ import type Task from "@/types/task";
 import TaskCardContextMenuContent from "./task-card-context-menu-content";
 
 const duplicateTask = vi.fn();
+const updateTaskAssignee = vi.fn();
 const canCreateTasks = vi.fn(() => true);
 vi.mock("@/hooks/mutations/task/use-duplicate-task", () => ({
   useDuplicateTask: () => ({ mutate: duplicateTask }),
@@ -50,9 +51,22 @@ vi.mock("@/components/ui/context-menu", () => ({
   }): React.JSX.Element => <div>{children}</div>,
   ContextMenuCheckboxItem: ({
     children,
+    checked,
+    onCheckedChange,
   }: {
     children: React.ReactNode;
-  }): React.JSX.Element => <div>{children}</div>,
+    checked?: boolean;
+    onCheckedChange?: () => void;
+  }): React.JSX.Element => (
+    <button
+      type="button"
+      role="menuitemcheckbox"
+      aria-checked={Boolean(checked)}
+      onClick={onCheckedChange}
+    >
+      {children}
+    </button>
+  ),
 }));
 
 vi.mock("@/hooks/queries/column/use-get-columns", () => ({
@@ -84,7 +98,7 @@ vi.mock("@/hooks/mutations/task/use-update-task", () => ({
 }));
 
 vi.mock("@/hooks/mutations/task/use-update-task-assignee", () => ({
-  useUpdateTaskAssignee: () => ({ mutateAsync: vi.fn() }),
+  useUpdateTaskAssignee: () => ({ mutateAsync: updateTaskAssignee }),
 }));
 
 vi.mock("@/hooks/mutations/task/use-update-task-description", () => ({
@@ -197,4 +211,44 @@ it("hides duplication without task-create permission", () => {
   canCreateTasks.mockReturnValue(false);
   renderTask(task);
   expect(screen.queryByText("tasks:actions.duplicate")).toBeNull();
+});
+
+it("does not mark unassigned checked when responsablePersonaId is set and clears it on unassign", () => {
+  renderTask({
+    ...task,
+    userId: null,
+    responsablePersonaId: "persona-1",
+    assigneeName: "Externo",
+  });
+  const unassignedItem = screen.getByRole("menuitemcheckbox", {
+    name: /tasks:assignee\.unassigned/,
+  });
+  expect(unassignedItem).toHaveAttribute("aria-checked", "false");
+  fireEvent.click(unassignedItem);
+  expect(updateTaskAssignee).toHaveBeenCalledWith(
+    expect.objectContaining({
+      id: task.id,
+      userId: null,
+      responsablePersonaId: null,
+    }),
+  );
+});
+
+it("muestra y dispara Mover a otro proyecto cuando onMoveClick está presente", () => {
+  vi.useFakeTimers();
+  const onMoveClick = vi.fn();
+  render(
+    <TaskCardContextMenuContent
+      task={task}
+      taskCardContext={taskCardContext}
+      onDeleteClick={vi.fn()}
+      onMoveClick={onMoveClick}
+    />,
+  );
+  fireEvent.click(
+    screen.getByRole("button", { name: "tasks:move.menuAction" }),
+  );
+  vi.runAllTimers();
+  expect(onMoveClick).toHaveBeenCalledOnce();
+  vi.useRealTimers();
 });

@@ -2,6 +2,7 @@ import {
   and,
   between,
   eq,
+  exists,
   gte,
   isNotNull,
   isNull,
@@ -15,6 +16,7 @@ import {
   agendaNtfySubscriptionTable,
   columnTable,
   projectTable,
+  pushSubscriptionTable,
   taskReminderSentTable,
   taskTable,
   userNotificationPreferenceTable,
@@ -25,6 +27,8 @@ import {
   persistNotification,
 } from "../notification/controllers/create-notification";
 import { workspaceIsActive } from "../workspace/archive/active-workspace-sql";
+import { getDayBoundsInTimeZone } from "../institucion/timezone";
+import { getDefaultTimeZone } from "../institucion/zona-horaria";
 import {
   DUE_DATE_DURATION_MS,
   REMINDER_WINDOW_MINUTES,
@@ -38,29 +42,16 @@ type ReminderType =
 
 const MINUTE_MS = 60 * 1000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
-// America/Caracas is fixed UTC-4 year-round.
-const CARACAS_OFFSET_MS = 4 * 60 * MINUTE_MS;
 
-function buildWindows(now: Date) {
+function buildWindows(now: Date, timeZone: string) {
   // Shift the window to stored day-start timestamps, preserving indexed lookups.
   const nowMs = now.getTime() - DUE_DATE_DURATION_MS;
   const windowEnd = new Date(nowMs);
 
-  const caracasShifted = new Date(now.getTime() - CARACAS_OFFSET_MS);
-  const caracasTodayStartMs =
-    Date.UTC(
-      caracasShifted.getUTCFullYear(),
-      caracasShifted.getUTCMonth(),
-      caracasShifted.getUTCDate(),
-      0,
-      0,
-      0,
-      0,
-    ) + CARACAS_OFFSET_MS;
-
-  const caracasTodayStart = new Date(caracasTodayStartMs);
-  const caracasTomorrowStart = new Date(caracasTodayStartMs + DAY_MS);
-  const caracasDayAfterStart = new Date(caracasTodayStartMs + 2 * DAY_MS);
+  const { startToday, endToday } = getDayBoundsInTimeZone(now, timeZone);
+  const localTodayStart = startToday;
+  const localTomorrowStart = endToday;
+  const localDayAfterStart = new Date(endToday.getTime() + DAY_MS);
 
   return {
     upcoming: {
@@ -71,15 +62,15 @@ function buildWindows(now: Date) {
       requireNtfySubscription: false,
     },
     dueTomorrow: {
-      start: caracasTomorrowStart,
-      end: caracasDayAfterStart,
+      start: localTomorrowStart,
+      end: localDayAfterStart,
       type: "due_tomorrow" as ReminderType,
       notificationType: "due_date_reminder" as const,
       requireNtfySubscription: true,
     },
     dueToday: {
-      start: caracasTodayStart,
-      end: caracasTomorrowStart,
+      start: localTodayStart,
+      end: localTomorrowStart,
       type: "due_today" as ReminderType,
       notificationType: "due_date_reminder" as const,
       requireNtfySubscription: true,
@@ -132,15 +123,27 @@ async function getTasksNeedingReminder(
       ),
     );
 
-  const joinedQuery = requireNtfySubscription
-    ? baseQuery.innerJoin(
-        agendaNtfySubscriptionTable,
-        and(
-          eq(agendaNtfySubscriptionTable.userId, taskTable.userId),
-          eq(agendaNtfySubscriptionTable.enabled, true),
+  const subscriptionCondition = requireNtfySubscription
+    ? or(
+        exists(
+          db
+            .select({ id: agendaNtfySubscriptionTable.id })
+            .from(agendaNtfySubscriptionTable)
+            .where(
+              and(
+                eq(agendaNtfySubscriptionTable.userId, taskTable.userId),
+                eq(agendaNtfySubscriptionTable.enabled, true),
+              ),
+            ),
+        ),
+        exists(
+          db
+            .select({ id: pushSubscriptionTable.id })
+            .from(pushSubscriptionTable)
+            .where(eq(pushSubscriptionTable.userId, taskTable.userId)),
         ),
       )
-    : baseQuery;
+    : undefined;
 
   const dateCondition =
     reminderType === "configured_before"
@@ -152,12 +155,13 @@ async function getTasksNeedingReminder(
             lt(taskTable.dueDate, windowEnd),
           );
 
-  return joinedQuery.where(
+  return baseQuery.where(
     and(
       isNotNull(taskTable.userId),
       isNotNull(taskTable.dueDate),
       dateCondition,
       isNull(taskReminderSentTable.id),
+      subscriptionCondition,
       or(
         isNull(userNotificationPreferenceTable.id),
         eq(userNotificationPreferenceTable.dueDateReminderEnabled, true),
@@ -234,7 +238,8 @@ async function processReminder(
 
 export async function checkDueDateReminders(): Promise<{ degraded: boolean }> {
   const now = new Date();
-  const windows = buildWindows(now);
+  const timeZone = await getDefaultTimeZone();
+  const windows = buildWindows(now, timeZone);
   let degraded = false;
 
   for (const window of Object.values(windows)) {

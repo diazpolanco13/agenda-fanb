@@ -2,6 +2,10 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import ProjectLayout from "@/components/common/project-layout";
+import {
+  UnitGroupedBoardView,
+  UnitGroupedListView,
+} from "@/components/grandes-unidades/unit-grouped-views";
 import KanbanBoard from "@/components/kanban-board";
 import ListView from "@/components/list-view";
 import PageTitle from "@/components/page-title";
@@ -17,8 +21,12 @@ import { LayoutSwitch } from "@/components/project/views/layout-switch";
 import CreateTaskModal from "@/components/shared/modals/create-task-modal";
 import TaskDetailsSheet from "@/components/task/task-details-sheet";
 import { Skeleton } from "@/components/ui/skeleton";
+import getCustomFieldsByProject from "@/fetchers/custom-field/get-custom-fields-by-project";
+import getLabelsByWorkspace from "@/fetchers/label/get-label-by-workspace";
+import { tasksQueryOptions } from "@/hooks/queries/task/tasks-query-options";
 import { useGetTasks } from "@/hooks/queries/task/use-get-tasks";
 import { useBoardSort } from "@/hooks/use-board-sort";
+import { useStoredState } from "@/hooks/use-stored-state";
 import { cn } from "@/lib/cn";
 import { sortTasks } from "@/lib/sort-tasks";
 import { countColumnTasks } from "@/lib/task-filters/count-tasks";
@@ -34,6 +42,26 @@ type BoardSearchParams = {
 export const Route = createFileRoute(
   "/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/board",
 )({
+  loader: ({ context, params }) => {
+    const { queryClient } = context;
+    const { workspaceId, projectId } = params;
+    void Promise.all([
+      queryClient.prefetchQuery({
+        ...tasksQueryOptions(queryClient, projectId),
+        staleTime: 15_000,
+      }),
+      queryClient.prefetchQuery({
+        queryKey: ["labels", workspaceId],
+        queryFn: () => getLabelsByWorkspace({ workspaceId }),
+        staleTime: 60_000,
+      }),
+      queryClient.prefetchQuery({
+        queryKey: ["custom-fields", projectId],
+        queryFn: () => getCustomFieldsByProject({ projectId }),
+        staleTime: 60_000,
+      }),
+    ]);
+  },
   component: RouteComponent,
   validateSearch: (search: Record<string, unknown>): BoardSearchParams => ({
     taskId: typeof search.taskId === "string" ? search.taskId : undefined,
@@ -99,6 +127,11 @@ function RouteComponent() {
   const viewMode = useUserPreferencesStore((state) => state.viewMode);
   const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
   const { sort, setSort } = useBoardSort(projectId);
+  const [groupBy, setGroupBy] = useStoredState<"status" | "granUnidad">(
+    `agenda:board-group-by:${projectId}`,
+    (raw) => (raw === "granUnidad" ? "granUnidad" : "status"),
+    "status",
+  );
   const { background } = useBackgroundStore();
   const view = useProjectTaskView({
     project,
@@ -160,6 +193,8 @@ function RouteComponent() {
                 showBackgroundSwitch={
                   viewMode === "board" && !!project?.backgroundVersion
                 }
+                groupBy={groupBy}
+                onGroupByChange={setGroupBy}
               />
             </>
           }
@@ -186,7 +221,7 @@ function RouteComponent() {
             : undefined
         }
       />
-      <div className="relative flex flex-col h-full min-h-0 overflow-hidden">
+      <div className="relative flex flex-col h-full min-h-0 min-w-0 max-w-full overflow-hidden">
         {descriptionSearch.isLoading && (
           <p role="status" className="px-4 py-2 text-sm text-muted-foreground">
             {t("tasks:descriptionSearchLoading")}
@@ -217,7 +252,13 @@ function RouteComponent() {
           })}
         >
           {sortedProject ? (
-            viewMode === "board" ? (
+            groupBy === "granUnidad" ? (
+              viewMode === "board" ? (
+                <UnitGroupedBoardView key={projectId} project={sortedProject} />
+              ) : (
+                <UnitGroupedListView key={projectId} project={sortedProject} />
+              )
+            ) : viewMode === "board" ? (
               <KanbanBoard
                 key={projectId}
                 project={sortedProject}

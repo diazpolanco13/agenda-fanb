@@ -1,36 +1,29 @@
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
-import { USER_DIRECTORY_COLUMNS } from "./user-directory-columns";
+import {
+  USER_DIRECTORY_COLUMNS,
+  USER_DIRECTORY_GRID_CLASS,
+} from "./user-directory-columns";
 
-const HEADER_CLASS = "shrink-0 text-xs text-muted-foreground";
+const HEADER_CLASS = "text-xs font-medium text-muted-foreground";
 
 export function UserDirectoryHead() {
   const { t } = useTranslation();
 
   return (
-    <div role="row" className="hidden h-8 items-center gap-4 px-4 sm:flex">
-      <div role="columnheader" className="flex-1 text-xs text-muted-foreground">
+    <div
+      role="row"
+      className={cn("hidden px-4 py-2.5", USER_DIRECTORY_GRID_CLASS)}
+    >
+      <div role="columnheader" className={HEADER_CLASS}>
         {t("settings:adminUsers.columns.user")}
       </div>
-      <div
-        role="columnheader"
-        className={cn(
-          HEADER_CLASS,
-          "hidden md:flex",
-          USER_DIRECTORY_COLUMNS.cedula,
-        )}
-      >
-        Cédula
+      <div role="columnheader" className={HEADER_CLASS}>
+        {t("settings:adminUsers.columns.grado")}
       </div>
-      <div
-        role="columnheader"
-        className={cn(
-          HEADER_CLASS,
-          "hidden lg:flex",
-          USER_DIRECTORY_COLUMNS.grado,
-        )}
-      >
-        Grado
+      <div role="columnheader" className={HEADER_CLASS}>
+        {t("settings:adminUsers.columns.unit")} /{" "}
+        {t("settings:adminUsers.columns.contact")}
       </div>
       <div
         role="columnheader"
@@ -48,15 +41,9 @@ export function UserDirectoryHead() {
         role="columnheader"
         className={cn(
           HEADER_CLASS,
-          "hidden xl:flex",
-          USER_DIRECTORY_COLUMNS.lastActive,
+          "flex justify-end",
+          USER_DIRECTORY_COLUMNS.actions,
         )}
-      >
-        {t("settings:adminUsers.columns.lastActive")}
-      </div>
-      <div
-        role="columnheader"
-        className={cn(HEADER_CLASS, USER_DIRECTORY_COLUMNS.actions)}
       >
         <span className="sr-only">
           {t("settings:adminUsers.columns.actions")}

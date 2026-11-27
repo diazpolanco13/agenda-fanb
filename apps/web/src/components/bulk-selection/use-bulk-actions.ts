@@ -97,7 +97,12 @@ export function useBulkActions(
     assign: (userId: string) =>
       run(
         () => operations.bulkAssign({ taskIds: taskIds(), userId }),
-        t("tasks:bulk.assignSuccess", { count }),
+        userId
+          ? t("tasks:bulk.assignSuccess", { count })
+          : t("tasks:bulk.unassignSuccess", {
+              count,
+              defaultValue: "Responsable quitado en {{count}} tareas",
+            }),
         UserRoundIcon,
         t("tasks:bulk.assignError"),
       ),

@@ -15,6 +15,7 @@ import {
   it,
   vi,
 } from "vite-plus/test";
+import { HttpError } from "@/lib/http-error";
 import useAdminUsers, {
   type AdminUser,
 } from "@/hooks/queries/admin/use-admin-users";
@@ -62,19 +63,39 @@ vi.mock("@/hooks/queries/admin/use-admin-users", async (importOriginal) => ({
   >()),
   default: vi.fn(),
 }));
-const { updateUserMock, toggleStatusMock, deleteUserMock } = vi.hoisted(() => ({
+const {
+  updateUserMock,
+  linkSigefanbMock,
+  toggleStatusMock,
+  deleteUserMock,
+  syncSigefanbMock,
+  obtenerPersonalSigefanbMock,
+} = vi.hoisted(() => ({
   updateUserMock: vi.fn(),
+  linkSigefanbMock: vi.fn(),
   toggleStatusMock: vi.fn(),
   deleteUserMock: vi.fn(),
+  syncSigefanbMock: vi.fn(),
+  obtenerPersonalSigefanbMock: vi.fn(),
+}));
+vi.mock("@/fetchers/sigefanb", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/fetchers/sigefanb")>()),
+  obtenerPersonalSigefanb: obtenerPersonalSigefanbMock,
 }));
 vi.mock("@/hooks/mutations/admin/use-update-admin-user", () => ({
   default: () => ({ mutateAsync: updateUserMock, isPending: false }),
+}));
+vi.mock("@/hooks/mutations/admin/use-link-admin-user-sigefanb", () => ({
+  default: () => ({ mutateAsync: linkSigefanbMock, isPending: false }),
 }));
 vi.mock("@/hooks/mutations/admin/use-toggle-admin-user-status", () => ({
   default: () => ({ mutateAsync: toggleStatusMock, isPending: false }),
 }));
 vi.mock("@/hooks/mutations/admin/use-delete-admin-user", () => ({
   default: () => ({ mutateAsync: deleteUserMock, isPending: false }),
+}));
+vi.mock("@/hooks/mutations/admin/use-sync-admin-users-sigefanb", () => ({
+  default: () => ({ mutate: syncSigefanbMock, isPending: false }),
 }));
 const { credentialMocks } = vi.hoisted(() => ({
   credentialMocks: {
@@ -124,13 +145,30 @@ vi.mock("@/hooks/mutations/admin/use-set-admin-user-avatar", () => ({
 vi.mock("@/hooks/mutations/admin/use-remove-admin-user-avatar", () => ({
   default: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
-const { configMock } = vi.hoisted(() => ({
+const { configMock, workspaceOptionsMock } = vi.hoisted(() => ({
   configMock: {
     data: { hasSmtp: true, disableLoginForm: false } as Record<string, unknown>,
+  },
+  workspaceOptionsMock: {
+    data: {
+      defaultWorkspaceId: null as string | null,
+      defaultWorkspaceRole: "member",
+      workspaces: [] as Array<{
+        id: string;
+        name: string;
+        slug: string;
+        roles: string[];
+      }>,
+    },
+    isLoading: false,
   },
 }));
 vi.mock("@/hooks/queries/config/use-get-config", () => ({
   default: () => configMock,
+}));
+vi.mock("@/hooks/queries/admin/use-admin-user-workspace-options", () => ({
+  default: () => workspaceOptionsMock,
+  useAdminUserWorkspaceOptions: () => workspaceOptionsMock,
 }));
 
 const useAdminUsersMock = vi.mocked(useAdminUsers);
@@ -154,17 +192,26 @@ function user(overrides: Partial<AdminUser> = {}): AdminUser {
     cedula: null,
     nacionalidad: null,
     grado: null,
+    categoria: null,
     componente: null,
     unidad: null,
+    cargo: null,
+    telefono: null,
+    correoContacto: null,
+    vinculadoSigefanb: false,
     pendiente: null,
     sincronizadoEn: null,
     ...overrides,
   };
 }
 
-function success(total: number, users: AdminUser[] = [user()]) {
+function success(
+  total: number,
+  users: AdminUser[] = [user()],
+  gradosDisponibles: string[] = [],
+) {
   return {
-    data: { users, total },
+    data: { users, total, gradosDisponibles },
     isLoading: false,
     isFetching: false,
     isError: false,
@@ -230,19 +277,37 @@ function submitEdit() {
 
 beforeEach(() => {
   vi.useFakeTimers();
+  workspaceOptionsMock.data = {
+    defaultWorkspaceId: null,
+    defaultWorkspaceRole: "member",
+    workspaces: [],
+  };
   useAdminUsersMock.mockReset();
   updateUserMock.mockReset();
   updateUserMock.mockResolvedValue(undefined);
+  linkSigefanbMock.mockReset();
   toggleStatusMock.mockReset();
   toggleStatusMock.mockResolvedValue(undefined);
   deleteUserMock.mockReset();
   deleteUserMock.mockResolvedValue(undefined);
+  syncSigefanbMock.mockReset();
+  obtenerPersonalSigefanbMock.mockReset();
   for (const mock of Object.values(credentialMocks)) {
     mock.mockReset();
     mock.mockResolvedValue(undefined);
   }
   credentialMocks.createUser.mockResolvedValue({
-    user: user(),
+    user: user({
+      id: "mil-new",
+      name: "Simón Bolívar",
+      email: "v12345678@agenda.mppd.local",
+      cedula: "12345678",
+      nacionalidad: "V",
+      grado: "Coronel",
+      componente: "EJB",
+      unidad: "Despacho del Ministro",
+      vinculadoSigefanb: true,
+    }),
     passwordSetupEmail: "sent",
   });
   credentialMocks.generateTemporaryPassword.mockResolvedValue({
@@ -358,6 +423,52 @@ describe("UserManagementPanel", () => {
       email: "ada@example.com",
       role: "admin",
     });
+  });
+
+  it("edits a SIGEFANB-linked user with read-only profile and never sends name", async () => {
+    vi.useRealTimers();
+    useAdminUsersMock.mockReturnValue(
+      success(1, [
+        user({
+          name: "Carlos Díaz",
+          email: "v12345678@agenda.mppd.local",
+          role: "responsable",
+          cedula: "12345678",
+          nacionalidad: "V",
+          grado: "Coronel",
+          categoria: "Oficial Superior",
+          componente: "EJB",
+          unidad: "Despacho del Ministro",
+          cargo: "Director",
+          telefono: "0414-0000000",
+          correoContacto: "cdiaz@mppd.gob.ve",
+          vinculadoSigefanb: true,
+        }),
+      ]),
+    );
+    render(<UserManagementPanel />);
+
+    openEditDialog();
+    const dialog = await screen.findByRole("dialog");
+    expect(
+      within(dialog).getByText("settings:adminUsers.edit.sigefanbReadonlyNote"),
+    ).toBeTruthy();
+    expect(
+      within(dialog).queryByLabelText("settings:adminUsers.edit.name"),
+    ).toBeNull();
+
+    fireEvent.change(
+      within(dialog).getByLabelText("settings:adminUsers.edit.telefono"),
+      { target: { value: "0412-5551122" } },
+    );
+    submitEdit();
+
+    await waitFor(() => expect(updateUserMock).toHaveBeenCalledTimes(1));
+    expect(updateUserMock).toHaveBeenCalledWith({
+      userId: "user-1",
+      telefono: "0412-5551122",
+    });
+    expect(updateUserMock.mock.calls[0]?.[0]).not.toHaveProperty("name");
   });
 
   it("shows the total next to the title and the match count while searching", () => {
@@ -598,8 +709,20 @@ describe("UserManagementPanel", () => {
     expect(credentialMocks.sendVerification).not.toHaveBeenCalled();
   });
 
-  it("passes filters to the query and returns to the first page", async () => {
-    useAdminUsersMock.mockReturnValue(success(60));
+  async function selectFilterOption(label: string, optionLabel: string) {
+    fireEvent.click(screen.getByRole("combobox", { name: label }), {
+      detail: 1,
+    });
+    const option = await screen.findByRole("option", { name: optionLabel });
+    fireEvent.pointerDown(option);
+    fireEvent.mouseDown(option);
+    fireEvent.pointerUp(option);
+    fireEvent.mouseUp(option);
+    fireEvent.click(option, { detail: 1 });
+  }
+
+  it("passes filters (status, componente, grado) to the query and returns to the first page", async () => {
+    useAdminUsersMock.mockReturnValue(success(60, [user()], ["Coronel"]));
     render(<UserManagementPanel />);
     act(() => {
       vi.advanceTimersByTime(300);
@@ -607,20 +730,10 @@ describe("UserManagementPanel", () => {
     goToThirdPage();
     vi.useRealTimers();
 
-    fireEvent.click(
-      screen.getByRole("combobox", {
-        name: "settings:adminUsers.filters.status",
-      }),
-      { detail: 1 },
+    await selectFilterOption(
+      "settings:adminUsers.filters.status",
+      "settings:adminUsers.status.deactivated",
     );
-    const option = await screen.findByRole("option", {
-      name: "settings:adminUsers.status.deactivated",
-    });
-    fireEvent.pointerDown(option);
-    fireEvent.mouseDown(option);
-    fireEvent.pointerUp(option);
-    fireEvent.mouseUp(option);
-    fireEvent.click(option, { detail: 1 });
 
     await waitFor(() =>
       expect(useAdminUsersMock.mock.calls.at(-1)?.[2]).toEqual({
@@ -628,26 +741,87 @@ describe("UserManagementPanel", () => {
       }),
     );
     expect(lastPageArgument()).toBe(0);
+
+    await selectFilterOption(
+      "settings:adminUsers.filters.component",
+      "Ejército (EJB)",
+    );
+    await selectFilterOption("settings:adminUsers.filters.rank", "Coronel");
+
+    await waitFor(() =>
+      expect(useAdminUsersMock.mock.calls.at(-1)?.[2]).toEqual({
+        status: "deactivated",
+        componente: "EJB",
+        grado: "Coronel",
+      }),
+    );
   });
 
-  it("creates a user without asking for a password", async () => {
+  it("creates a user from SIGEFANB in two steps and handles temporary password", async () => {
     vi.useRealTimers();
+    configMock.data = { hasSmtp: false, disableLoginForm: false };
     useAdminUsersMock.mockReturnValue(success(1));
+    obtenerPersonalSigefanbMock.mockResolvedValue({
+      cedula: "12345678",
+      nacionalidad: "V",
+      nombreCompleto: "Simón Bolívar",
+      grado: "Coronel",
+      categoria: "Oficial Superior",
+      componente: "EJB",
+      unidad: "Despacho del Ministro",
+      cargo: "Director General",
+      sexo: "M",
+      insignia: null,
+      fotoUrl: "/api/sigefanb/foto/t/opaque-token",
+      tieneCuentaAgenda: false,
+    });
+    credentialMocks.createUser.mockResolvedValue({
+      user: user({
+        id: "mil-1",
+        name: "Simón Bolívar",
+        email: "v12345678@agenda.mppd.local",
+        cedula: "12345678",
+        nacionalidad: "V",
+        vinculadoSigefanb: true,
+      }),
+      passwordSetupEmail: "not_configured",
+      temporaryPassword: "TempPassword12!",
+    });
+
     render(<UserManagementPanel />);
 
     fireEvent.click(
       screen.getByRole("button", { name: "settings:adminUsers.create.open" }),
     );
     const dialog = await screen.findByRole("dialog");
-    expect(dialog.querySelector('input[type="password"]')).toBeNull();
+
     fireEvent.change(
-      within(dialog).getByLabelText("settings:adminUsers.edit.name"),
-      { target: { value: " Nora New " } },
+      within(dialog).getByLabelText("settings:adminUsers.create.cedulaLabel"),
+      { target: { value: "12345678" } },
+    );
+    fireEvent.click(
+      within(dialog).getByRole("button", {
+        name: "settings:adminUsers.create.consultAction",
+      }),
+    );
+
+    await waitFor(() =>
+      expect(obtenerPersonalSigefanbMock).toHaveBeenCalledWith("12345678"),
+    );
+
+    expect(await within(dialog).findByText("Simón Bolívar")).toBeTruthy();
+    expect(within(dialog).getByText("Despacho del Ministro")).toBeTruthy();
+    expect(within(dialog).getByText("Director General")).toBeTruthy();
+
+    fireEvent.change(
+      within(dialog).getByLabelText("settings:adminUsers.edit.telefono"),
+      { target: { value: "0414-1234567" } },
     );
     fireEvent.change(
-      within(dialog).getByLabelText("settings:adminUsers.edit.email"),
-      { target: { value: "Nora@Example.com" } },
+      within(dialog).getByLabelText("settings:adminUsers.edit.correoContacto"),
+      { target: { value: "simon@mppd.gob.ve" } },
     );
+
     fireEvent.click(
       within(dialog).getByRole("button", {
         name: "settings:adminUsers.create.submit",
@@ -656,68 +830,141 @@ describe("UserManagementPanel", () => {
 
     await waitFor(() =>
       expect(credentialMocks.createUser).toHaveBeenCalledWith({
-        name: "Nora New",
-        email: "nora@example.com",
-        role: "user",
+        desdeSigefanb: true,
+        cedula: "12345678",
+        nacionalidad: "V",
+        role: "responsable",
+        telefono: "0414-1234567",
+        correo: "simon@mppd.gob.ve",
+        generarContrasenaTemporal: true,
       }),
     );
+
+    expect(
+      (await screen.findByTestId("temporary-password-value")).textContent,
+    ).toBe("TempPassword12!");
   });
 
-  it("shows an inline error for a whitespace-only name and clears it on correction", async () => {
+  it("shows 404, 503, and invalid cedula alerts during SIGEFANB lookup", async () => {
     vi.useRealTimers();
     useAdminUsersMock.mockReturnValue(success(1));
+    obtenerPersonalSigefanbMock
+      .mockResolvedValueOnce(null)
+      .mockRejectedValueOnce(new HttpError(503, "SIGEFANB offline"));
+
     render(<UserManagementPanel />);
     fireEvent.click(
       screen.getByRole("button", { name: "settings:adminUsers.create.open" }),
     );
     const dialog = await screen.findByRole("dialog");
-    const name = within(dialog).getByLabelText("settings:adminUsers.edit.name");
-    fireEvent.change(name, { target: { value: "   " } });
+
+    // Invalid cedula
     fireEvent.change(
-      within(dialog).getByLabelText("settings:adminUsers.edit.email"),
-      {
-        target: { value: "nora@example.com" },
-      },
+      within(dialog).getByLabelText("settings:adminUsers.create.cedulaLabel"),
+      { target: { value: "123" } },
     );
     fireEvent.click(
       within(dialog).getByRole("button", {
-        name: "settings:adminUsers.create.submit",
+        name: "settings:adminUsers.create.consultAction",
       }),
     );
     expect(
       await within(dialog).findByText(
-        "settings:adminUsers.create.nameRequired",
+        "settings:adminUsers.create.cedulaInvalid",
       ),
     ).toBeTruthy();
-    expect(name.getAttribute("aria-invalid")).toBe("true");
-    expect(credentialMocks.createUser).not.toHaveBeenCalled();
-    fireEvent.change(name, { target: { value: "Nora New" } });
-    expect(
-      within(dialog).queryByText("settings:adminUsers.create.nameRequired"),
-    ).toBeNull();
+    expect(obtenerPersonalSigefanbMock).not.toHaveBeenCalled();
+
+    // 404 Not Found
+    fireEvent.change(
+      within(dialog).getByLabelText("settings:adminUsers.create.cedulaLabel"),
+      { target: { value: "99999999" } },
+    );
     fireEvent.click(
       within(dialog).getByRole("button", {
-        name: "settings:adminUsers.create.submit",
+        name: "settings:adminUsers.create.consultAction",
       }),
     );
-    await waitFor(() =>
-      expect(credentialMocks.createUser).toHaveBeenCalledWith({
-        name: "Nora New",
-        email: "nora@example.com",
-        role: "user",
+    expect(
+      await within(dialog).findByText("settings:adminUsers.create.notFound"),
+    ).toBeTruthy();
+
+    // 503 Unavailable
+    fireEvent.click(
+      within(dialog).getByRole("button", {
+        name: "settings:adminUsers.create.consultAction",
       }),
     );
+    expect(
+      await within(dialog).findByText(
+        "settings:adminUsers.create.sigefanbUnavailable",
+      ),
+    ).toBeTruthy();
   });
 
-  it("displays institutional role labels and pending status", () => {
+  it("warns when the person already has an AGENDA account and blocks submission", async () => {
+    vi.useRealTimers();
+    useAdminUsersMock.mockReturnValue(success(1));
+    obtenerPersonalSigefanbMock.mockResolvedValue({
+      cedula: "12345678",
+      nacionalidad: "V",
+      nombreCompleto: "Simón Bolívar",
+      grado: "Coronel",
+      componente: "EJB",
+      unidad: "Despacho",
+      sexo: "M",
+      insignia: null,
+      fotoUrl: "/api/sigefanb/foto/u/existing-id",
+      tieneCuentaAgenda: true,
+      agendaUserId: "existing-id",
+    });
+
+    render(<UserManagementPanel />);
+    fireEvent.click(
+      screen.getByRole("button", { name: "settings:adminUsers.create.open" }),
+    );
+    const dialog = await screen.findByRole("dialog");
+
+    fireEvent.change(
+      within(dialog).getByLabelText("settings:adminUsers.create.cedulaLabel"),
+      { target: { value: "12345678" } },
+    );
+    fireEvent.click(
+      within(dialog).getByRole("button", {
+        name: "settings:adminUsers.create.consultAction",
+      }),
+    );
+
+    expect(
+      await within(dialog).findByText(
+        "settings:adminUsers.create.alreadyRegistered",
+      ),
+    ).toBeTruthy();
+    const submitButton = within(dialog).getByRole("button", {
+      name: "settings:adminUsers.create.submit",
+    }) as HTMLButtonElement;
+    expect(submitButton.disabled).toBe(true);
+  });
+
+  it("displays institutional role labels, pending status, and Sin vínculo SIGEFANB badge", () => {
     useAdminUsersMock.mockReturnValue(
-      success(1, [
+      success(2, [
         user({
+          id: "u-mil",
           role: "jefe_despacho",
-          cedula: "12345678",
+          cedula: "V-••••5678",
+          cedulaEnmascarada: "V-••••5678",
           nacionalidad: "V",
           grado: "Coronel",
+          unidad: "Despacho del Ministro",
+          vinculadoSigefanb: true,
           pendiente: true,
+        }),
+        user({
+          id: "u-ext",
+          name: "Usuario Local",
+          email: "local@ejemplo.com",
+          vinculadoSigefanb: false,
         }),
       ]),
     );
@@ -727,8 +974,25 @@ describe("UserManagementPanel", () => {
     expect(
       screen.getAllByText("settings:adminUsers.status.pending").length,
     ).toBeGreaterThan(0);
-    expect(screen.getAllByText("V-12345678").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("V-••••5678").length).toBeGreaterThan(0);
     expect(screen.getByText("Coronel")).toBeTruthy();
+    expect(screen.getByText("Despacho del Ministro")).toBeTruthy();
+    expect(
+      screen.getByText("settings:adminUsers.sigefanb.noLink"),
+    ).toBeTruthy();
+  });
+
+  it("triggers SIGEFANB sync when clicking Sincronizar con SIGEFANB", () => {
+    useAdminUsersMock.mockReturnValue(success(1));
+    render(<UserManagementPanel />);
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "settings:adminUsers.sigefanb.syncButton",
+      }),
+    );
+
+    expect(syncSigefanbMock).toHaveBeenCalledTimes(1);
   });
 
   it("generates a temporary password after confirmation and shows it once", async () => {
@@ -759,5 +1023,238 @@ describe("UserManagementPanel", () => {
     expect(
       (await screen.findByTestId("temporary-password-value")).textContent,
     ).toBe("TempPassword12!");
+  });
+
+  it("preselects the configured default workspace and allows multi-workspace selection with per-workspace roles", async () => {
+    vi.useRealTimers();
+    configMock.data = { hasSmtp: false, disableLoginForm: false };
+    workspaceOptionsMock.data = {
+      defaultWorkspaceId: "ws-default",
+      defaultWorkspaceRole: "member",
+      workspaces: [
+        {
+          id: "ws-default",
+          name: "Despacho Ministerial",
+          slug: "despacho",
+          roles: ["viewer", "member", "admin", "responsable"],
+        },
+        {
+          id: "ws-ops",
+          name: "Operaciones",
+          slug: "operaciones",
+          roles: ["viewer", "member", "responsable"],
+        },
+      ],
+    };
+    useAdminUsersMock.mockReturnValue(success(1));
+    obtenerPersonalSigefanbMock.mockResolvedValue({
+      cedula: "15987654",
+      nacionalidad: "V",
+      nombreCompleto: "Antonio José de Sucre",
+      grado: "General en Jefe",
+      componente: "EJB",
+      unidad: "Estado Mayor",
+      sexo: "M",
+      insignia: null,
+      fotoUrl: "/api/sigefanb/foto/t/opaque-token",
+      tieneCuentaAgenda: false,
+    });
+    credentialMocks.createUser.mockResolvedValue({
+      user: user({
+        id: "mil-2",
+        name: "Antonio José de Sucre",
+        email: "u-opaque123@agenda.mppd.local",
+        esCorreoInterno: true,
+        cedula: "V-••••7654",
+        cedulaEnmascarada: "V-••••7654",
+        nacionalidad: "V",
+        vinculadoSigefanb: true,
+      }),
+      passwordSetupEmail: "not_configured",
+      temporaryPassword: "TempPassword12!",
+    });
+
+    render(<UserManagementPanel />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "settings:adminUsers.create.open" }),
+    );
+    const dialog = await screen.findByRole("dialog");
+
+    fireEvent.change(
+      within(dialog).getByLabelText("settings:adminUsers.create.cedulaLabel"),
+      { target: { value: "15987654" } },
+    );
+    fireEvent.click(
+      within(dialog).getByRole("button", {
+        name: "settings:adminUsers.create.consultAction",
+      }),
+    );
+
+    expect(
+      await within(dialog).findByText("Antonio José de Sucre"),
+    ).toBeTruthy();
+
+    const defaultCheckbox = within(dialog).getByRole("checkbox", {
+      name: /Despacho Ministerial/i,
+    });
+    const opsCheckbox = within(dialog).getByRole("checkbox", {
+      name: /Operaciones/i,
+    });
+    expect(defaultCheckbox.getAttribute("aria-checked")).toBe("true");
+    expect(opsCheckbox.getAttribute("aria-checked")).toBe("false");
+
+    fireEvent.click(opsCheckbox);
+    expect(opsCheckbox.getAttribute("aria-checked")).toBe("true");
+
+    fireEvent.click(
+      within(dialog).getByRole("button", {
+        name: "settings:adminUsers.create.submit",
+      }),
+    );
+
+    await waitFor(() =>
+      expect(credentialMocks.createUser).toHaveBeenCalledWith({
+        desdeSigefanb: true,
+        cedula: "15987654",
+        nacionalidad: "V",
+        role: "responsable",
+        generarContrasenaTemporal: true,
+        workspaces: [
+          { workspaceId: "ws-default", role: "member" },
+          { workspaceId: "ws-ops", role: "member" },
+        ],
+      }),
+    );
+  });
+
+  it("links a SIGEFANB cedula to an existing unlinked user inside EditUserDialog", async () => {
+    vi.useRealTimers();
+    const unlinkedAdmin = user({
+      id: "current-user",
+      name: "Carlos Diaz",
+      email: "diazpolanco13@gmail.com",
+      role: "admin",
+      vinculadoSigefanb: false,
+    });
+    const linkedAdmin = user({
+      id: "current-user",
+      name: "Andrés Felipe Rivas Mendoza",
+      email: "diazpolanco13@gmail.com",
+      role: "admin",
+      cedula: "V-••••5666",
+      cedulaEnmascarada: "V-••••5666",
+      nacionalidad: "V",
+      grado: "Coronel",
+      categoria: "Oficial Superior",
+      componente: "EJB",
+      unidad: "Despacho del Ministro",
+      cargo: "Director",
+      vinculadoSigefanb: true,
+    });
+    useAdminUsersMock.mockReturnValue(success(1, [unlinkedAdmin]));
+    obtenerPersonalSigefanbMock.mockResolvedValue({
+      cedula: "14555666",
+      nacionalidad: "V",
+      nombreCompleto: "Andrés Felipe Rivas Mendoza",
+      grado: "Coronel",
+      categoria: "Oficial Superior",
+      componente: "EJB",
+      unidad: "Despacho del Ministro",
+      cargo: "Director",
+      sexo: "M",
+      insignia: null,
+      fotoUrl: "/api/sigefanb/foto/t/opaque-token",
+      tieneCuentaAgenda: false,
+    });
+    linkSigefanbMock.mockResolvedValue(linkedAdmin);
+
+    render(<UserManagementPanel />);
+    openEditDialog();
+    const dialog = await screen.findByRole("dialog");
+
+    expect(
+      within(dialog).getByText("settings:adminUsers.linkSigefanb.sectionTitle"),
+    ).toBeTruthy();
+
+    fireEvent.change(
+      within(dialog).getByLabelText("settings:adminUsers.create.cedulaLabel"),
+      { target: { value: "14555666" } },
+    );
+    fireEvent.click(
+      within(dialog).getByRole("button", {
+        name: "settings:adminUsers.create.consultAction",
+      }),
+    );
+
+    await waitFor(() =>
+      expect(obtenerPersonalSigefanbMock).toHaveBeenCalledWith("14555666"),
+    );
+    expect(
+      await within(dialog).findByText("Andrés Felipe Rivas Mendoza"),
+    ).toBeTruthy();
+
+    fireEvent.click(
+      within(dialog).getByRole("button", {
+        name: "settings:adminUsers.linkSigefanb.linkAction",
+      }),
+    );
+
+    await waitFor(() =>
+      expect(linkSigefanbMock).toHaveBeenCalledWith({
+        userId: "current-user",
+        nacionalidad: "V",
+        cedula: "14555666",
+      }),
+    );
+    expect(
+      await within(dialog).findByText(
+        "settings:adminUsers.edit.sigefanbReadonlyNote",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("blocks linking in EditUserDialog when the consulted cedula belongs to another account", async () => {
+    vi.useRealTimers();
+    useAdminUsersMock.mockReturnValue(
+      success(1, [user({ id: "user-1", vinculadoSigefanb: false })]),
+    );
+    obtenerPersonalSigefanbMock.mockResolvedValue({
+      cedula: "14555666",
+      nacionalidad: "V",
+      nombreCompleto: "Otro Oficial",
+      grado: "Mayor",
+      componente: "EJB",
+      unidad: "Estado Mayor",
+      sexo: "M",
+      insignia: null,
+      fotoUrl: "/api/sigefanb/foto/u/other-user",
+      tieneCuentaAgenda: true,
+      agendaUserId: "other-user",
+    });
+
+    render(<UserManagementPanel />);
+    openEditDialog();
+    const dialog = await screen.findByRole("dialog");
+
+    fireEvent.change(
+      within(dialog).getByLabelText("settings:adminUsers.create.cedulaLabel"),
+      { target: { value: "14555666" } },
+    );
+    fireEvent.click(
+      within(dialog).getByRole("button", {
+        name: "settings:adminUsers.create.consultAction",
+      }),
+    );
+
+    expect(
+      await within(dialog).findByText(
+        "settings:adminUsers.linkSigefanb.alreadyLinkedOther",
+      ),
+    ).toBeTruthy();
+    const linkButton = within(dialog).getByRole("button", {
+      name: "settings:adminUsers.linkSigefanb.linkAction",
+    }) as HTMLButtonElement;
+    expect(linkButton.disabled).toBe(true);
   });
 });

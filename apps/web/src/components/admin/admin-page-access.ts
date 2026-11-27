@@ -12,6 +12,7 @@ export const ADMIN_PAGE_PERMISSIONS = {
   "/dashboard/settings/admin/workspaces": ["workspaces:read"],
   "/dashboard/settings/admin/audit-log": ["audit:read"],
   "/dashboard/settings/admin/system": ["system:read"],
+  "/dashboard/settings/admin/institucion": ["instance:settings"],
   "/dashboard/settings/admin/settings": ["instance:settings"],
   "/dashboard/settings/admin/webhooks": ["instance:settings"],
 } as const satisfies Record<string, readonly InstancePermission[]>;
@@ -27,16 +28,29 @@ export function canAccessAdminPage(
   );
 }
 
+export type AdminPageAccessResult =
+  | { status: "allowed" }
+  | { status: "redirect"; to: AdminPage }
+  | { status: "denied" };
+
+export function resolveAdminPageAccess(
+  pathname: string,
+  permissions: readonly InstancePermission[],
+): AdminPageAccessResult {
+  const page = pathname.replace(/\/$/, "") as AdminPage;
+  if (page in ADMIN_PAGE_PERMISSIONS && canAccessAdminPage(page, permissions)) {
+    return { status: "allowed" };
+  }
+  const fallback = (Object.keys(ADMIN_PAGE_PERMISSIONS) as AdminPage[]).find(
+    (candidate) => canAccessAdminPage(candidate, permissions),
+  );
+  return fallback ? { status: "redirect", to: fallback } : { status: "denied" };
+}
+
 export function getAdminPageRedirect(
   pathname: string,
   permissions: readonly InstancePermission[],
-) {
-  const page = pathname.replace(/\/$/, "") as AdminPage;
-  if (page in ADMIN_PAGE_PERMISSIONS && canAccessAdminPage(page, permissions))
-    return null;
-  return (
-    (Object.keys(ADMIN_PAGE_PERMISSIONS) as AdminPage[]).find((candidate) =>
-      canAccessAdminPage(candidate, permissions),
-    ) ?? "/dashboard/settings/account/information"
-  );
+): AdminPage | null {
+  const result = resolveAdminPageAccess(pathname, permissions);
+  return result.status === "redirect" ? result.to : null;
 }

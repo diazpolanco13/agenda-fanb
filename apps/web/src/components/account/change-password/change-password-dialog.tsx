@@ -146,6 +146,7 @@ export function ChangePasswordDialog({
                   <Button
                     type="button"
                     variant="outline"
+                    className="min-h-11 xl:min-h-8"
                     disabled={isPending}
                   />
                 }
@@ -154,6 +155,7 @@ export function ChangePasswordDialog({
               </DialogClose>
               <Button
                 type="submit"
+                className="min-h-11 xl:min-h-8"
                 disabled={!form.formState.isValid || isPending}
               >
                 {isPending

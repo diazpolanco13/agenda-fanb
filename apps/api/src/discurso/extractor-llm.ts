@@ -1,4 +1,17 @@
+import { and, asc, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
+import db from "../database";
+import {
+  componenteCatalogoTable,
+  gradoCatalogoTable,
+  granUnidadTable,
+} from "../database/schema";
+import {
+  DEFAULT_DISCURSO_EJEMPLOS,
+  DEFAULT_DISCURSO_PROMPT_SISTEMA,
+} from "../institucion/defaults";
+import { getDiscursoPromptConfig } from "../institucion/service";
+import { getDefaultTimeZone } from "../institucion/zona-horaria";
 import { extraerOrdenesPorReglas } from "./extractor-reglas";
 import { parsePlazoEspanol } from "./plazo-parser";
 import type {
@@ -17,7 +30,10 @@ const llmOrderSchema = z.object({
   responsable_mencionado: z.string().trim().optional().default(""),
   grado: z.string().trim().nullable().optional().default(null),
   componente: z
-    .enum(["EJB", "ARB", "AMB", "GNB", "MIL"])
+    .string()
+    .trim()
+    .min(1)
+    .max(32)
     .nullable()
     .optional()
     .default(null),
@@ -64,10 +80,7 @@ const OLLAMA_JSON_SCHEMA = {
           descripcion: { type: "string" },
           responsable_mencionado: { type: "string" },
           grado: { type: ["string", "null"] },
-          componente: {
-            type: ["string", "null"],
-            enum: ["EJB", "ARB", "AMB", "GNB", "MIL", null],
-          },
+          componente: { type: ["string", "null"] },
           nombre: { type: ["string", "null"] },
           apellido: { type: ["string", "null"] },
           plazo_texto: { type: ["string", "null"] },
@@ -83,24 +96,155 @@ const OLLAMA_JSON_SCHEMA = {
   },
 } as const;
 
-const SYSTEM_PROMPT = `Eres un asistente institucional del Despacho Ministerial de la Fuerza Armada Nacional Bolivariana (FANB, Venezuela).
-Tu tarea es extraer TODAS las órdenes, instrucciones, asignaciones o compromisos concretos de un discurso o minuta de reunión.
+export type DiscursoCatalogContext = {
+  grandesUnidades: Array<{ sigla: string; nombre: string }>;
+  componentes: Array<{ codigo: string; nombre: string }>;
+  grados: Array<{ nombre: string; abreviatura: string }>;
+};
 
-Reglas estrictas:
-1. Devuelve únicamente JSON válido que cumpla el esquema solicitado.
-2. No inventes cédulas ni personas que no figuren en el texto.
-3. Normaliza el componente cuando aparezca: EJB (Ejército), ARB (Armada), AMB (Aviación), GNB (Guardia Nacional), MIL (Milicia), o null si no se menciona.
-4. En "titulo", redacta una acción breve y clara (máx. 100 caracteres).
-5. En "plazo_texto", copia literalmente la expresión de fecha/plazo del discurso (ej. "de inmediato", "para el viernes", "en 15 días", "antes de fin de mes") o null si no hay plazo.
-6. En "cita_textual", copia el fragmento exacto del texto original que respalda la orden.
+export function composeDiscursoSystemPrompt(input: {
+  promptSistema?: string | null;
+  ejemplos?: string | null;
+  catalogos?: Partial<DiscursoCatalogContext>;
+}): string {
+  const sections: string[] = [];
+  const basePrompt =
+    input.promptSistema?.trim() || DEFAULT_DISCURSO_PROMPT_SISTEMA;
+  sections.push(basePrompt);
 
-Ejemplo 1:
-Texto: "Instruyo al General de Brigada Rodríguez del Ejército Bolivariano que verifique de inmediato el parque automotor en la frontera."
-Salida: {"ordenes":[{"titulo":"Verificar estado del parque automotor en frontera","descripcion":"Verificar e informar el estado del parque automotor en unidades de frontera.","responsable_mencionado":"General de Brigada Rodríguez (EJB)","grado":"General de Brigada","componente":"EJB","nombre":null,"apellido":"Rodríguez","plazo_texto":"de inmediato","prioridad":"urgent","cita_textual":"Instruyo al General de Brigada Rodríguez del Ejército Bolivariano que verifique de inmediato el parque automotor en la frontera.","confianza":0.95}]}
+  const catalogLines: string[] = [];
+  const unidades = (input.catalogos?.grandesUnidades ?? []).filter(
+    (u) => u.sigla.trim().length > 0,
+  );
+  if (unidades.length > 0) {
+    const formatted = unidades
+      .map((u) =>
+        u.nombre.trim()
+          ? `${u.sigla.trim()} (${u.nombre.trim()})`
+          : u.sigla.trim(),
+      )
+      .join(", ");
+    catalogLines.push(`Siglas de grandes unidades activas: ${formatted}.`);
+  }
 
-Ejemplo 2:
-Texto: "Quiero que el Contralmirante González de la Armada presente el plan de mantenimiento para el viernes."
-Salida: {"ordenes":[{"titulo":"Presentar plan de mantenimiento de la Armada","descripcion":"Presentar el plan de mantenimiento preventivo correspondiente a la Armada Bolivariana.","responsable_mencionado":"Contralmirante González (ARB)","grado":"Contralmirante","componente":"ARB","nombre":null,"apellido":"González","plazo_texto":"para el viernes","prioridad":"high","cita_textual":"Quiero que el Contralmirante González de la Armada presente el plan de mantenimiento para el viernes.","confianza":0.92}]}`;
+  const componentes = (input.catalogos?.componentes ?? []).filter(
+    (c) => c.codigo.trim().length > 0,
+  );
+  if (componentes.length > 0) {
+    const formatted = componentes
+      .map((c) =>
+        c.nombre.trim()
+          ? `${c.codigo.trim()} (${c.nombre.trim()})`
+          : c.codigo.trim(),
+      )
+      .join(", ");
+    catalogLines.push(`Códigos de componentes/dependencias: ${formatted}.`);
+  }
+
+  const grados = (input.catalogos?.grados ?? []).filter(
+    (g) => g.nombre.trim().length > 0,
+  );
+  if (grados.length > 0) {
+    const formatted = grados
+      .map((g) =>
+        g.abreviatura.trim()
+          ? `${g.nombre.trim()} (${g.abreviatura.trim()})`
+          : g.nombre.trim(),
+      )
+      .join(", ");
+    catalogLines.push(`Catálogo de grados/cargos registrados: ${formatted}.`);
+  }
+
+  if (catalogLines.length > 0) {
+    sections.push(
+      `Catálogos institucionales vigentes:\n${catalogLines.join("\n")}`,
+    );
+  }
+
+  const ejemplos = input.ejemplos?.trim() || DEFAULT_DISCURSO_EJEMPLOS;
+  if (ejemplos) {
+    sections.push(ejemplos);
+  }
+
+  return sections.join("\n\n");
+}
+
+async function loadDiscursoCatalogContext(
+  workspaceId?: string | null,
+): Promise<DiscursoCatalogContext> {
+  try {
+    const [unidadesRows, componentesRows, gradosRows] = await Promise.all([
+      db
+        .select({
+          sigla: granUnidadTable.sigla,
+          nombre: granUnidadTable.nombre,
+        })
+        .from(granUnidadTable)
+        .where(
+          workspaceId
+            ? and(
+                eq(granUnidadTable.workspaceId, workspaceId),
+                isNull(granUnidadTable.archivadaEn),
+              )
+            : isNull(granUnidadTable.archivadaEn),
+        )
+        .orderBy(asc(granUnidadTable.orden), asc(granUnidadTable.sigla)),
+      db
+        .select({
+          codigo: componenteCatalogoTable.codigo,
+          nombre: componenteCatalogoTable.nombre,
+        })
+        .from(componenteCatalogoTable)
+        .where(eq(componenteCatalogoTable.activo, true))
+        .orderBy(
+          asc(componenteCatalogoTable.orden),
+          asc(componenteCatalogoTable.codigo),
+        ),
+      db
+        .select({
+          nombre: gradoCatalogoTable.nombre,
+          abreviatura: gradoCatalogoTable.abreviatura,
+        })
+        .from(gradoCatalogoTable)
+        .where(eq(gradoCatalogoTable.activo, true))
+        .orderBy(asc(gradoCatalogoTable.orden), asc(gradoCatalogoTable.nombre)),
+    ]);
+
+    const seenSiglas = new Set<string>();
+    const grandesUnidades: Array<{ sigla: string; nombre: string }> = [];
+    for (const row of unidadesRows) {
+      const key = row.sigla.trim().toUpperCase();
+      if (!key || seenSiglas.has(key)) continue;
+      seenSiglas.add(key);
+      grandesUnidades.push({
+        sigla: row.sigla.trim(),
+        nombre: row.nombre.trim(),
+      });
+    }
+
+    return {
+      grandesUnidades,
+      componentes: componentesRows,
+      grados: gradosRows,
+    };
+  } catch {
+    return { grandesUnidades: [], componentes: [], grados: [] };
+  }
+}
+
+export async function buildDiscursoSystemPrompt(
+  workspaceId?: string | null,
+): Promise<string> {
+  const [promptConfig, catalogos] = await Promise.all([
+    getDiscursoPromptConfig(workspaceId),
+    loadDiscursoCatalogContext(workspaceId),
+  ]);
+  return composeDiscursoSystemPrompt({
+    promptSistema: promptConfig.promptSistema,
+    ejemplos: promptConfig.ejemplos,
+    catalogos,
+  });
+}
 
 export type ExtraccionOrdenesResultado = {
   ordenes: DiscursoOrdenBorrador[];
@@ -196,9 +340,10 @@ function mapLlmOrder(
   raw: z.infer<typeof llmOrderSchema>,
   index: number,
   fechaBase: Date,
+  timeZone?: string | null,
 ): DiscursoOrdenBorrador {
   const plazoSource = raw.plazo_texto || raw.cita_textual;
-  const parsedPlazo = parsePlazoEspanol(plazoSource, fechaBase);
+  const parsedPlazo = parsePlazoEspanol(plazoSource, fechaBase, timeZone);
   const prioridad: DiscursoPrioridad =
     raw.prioridad !== "medium"
       ? raw.prioridad
@@ -236,6 +381,7 @@ async function callOllamaChunk(
   chunk: string,
   baseUrl: string,
   model: string,
+  systemPrompt: string,
 ): Promise<z.infer<typeof llmOrderSchema>[]> {
   const endpoint = `${baseUrl.replace(/\/+$/, "")}/api/chat`;
   const response = await fetch(endpoint, {
@@ -248,7 +394,7 @@ async function callOllamaChunk(
       think: false,
       format: OLLAMA_JSON_SCHEMA,
       messages: [
-        { role: "system", content: SYSTEM_PROMPT },
+        { role: "system", content: systemPrompt },
         {
           role: "user",
           content: `Extrae las órdenes e instrucciones del siguiente texto:\n\n"""\n${chunk}\n"""`,
@@ -281,17 +427,24 @@ async function callOllamaChunk(
 export async function extraerOrdenesConLlm(
   texto: string,
   fechaBase: Date = new Date(),
+  options?: { workspaceId?: string | null },
 ): Promise<ExtraccionOrdenesResultado> {
   const baseUrl = process.env.AGENDA_LLM_URL || "http://127.0.0.1:11434";
   const model = process.env.AGENDA_LLM_MODEL || "qwen3:8b";
   const chunks = chunkText(texto);
+  const [systemPrompt, timeZone] = await Promise.all([
+    buildDiscursoSystemPrompt(options?.workspaceId),
+    getDefaultTimeZone(options?.workspaceId),
+  ]);
 
   try {
     const collected: DiscursoOrdenBorrador[] = [];
     for (const chunk of chunks) {
-      const items = await callOllamaChunk(chunk, baseUrl, model);
+      const items = await callOllamaChunk(chunk, baseUrl, model, systemPrompt);
       for (const item of items) {
-        collected.push(mapLlmOrder(item, collected.length, fechaBase));
+        collected.push(
+          mapLlmOrder(item, collected.length, fechaBase, timeZone),
+        );
       }
     }
 

@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, ne } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import createActivity from "../activity/controllers/create-activity";
 import {
@@ -12,6 +12,7 @@ import {
   assetTable,
   columnTable,
   militarPerfilTable,
+  personaSigefanbTable,
   projectTable,
   taskTable,
   userTable,
@@ -23,6 +24,11 @@ import {
   abreviarGrado,
   resolveMilitarySummaryMeta,
 } from "../executive/rank-abbrev";
+import { calcularPorcentajeOrden } from "../grandes-unidades/calculo";
+import {
+  getTaskUnidadesMap,
+  taskUnidadSummarySchema,
+} from "../grandes-unidades/helpers";
 import assignLabelToTask from "../label/controllers/assign-label-to-task";
 import createLabel from "../label/controllers/create-label";
 import createNotification from "../notification/controllers/create-notification";
@@ -38,6 +44,15 @@ import {
 } from "../openapi";
 import { projectAccessCondition } from "../project-access/project-access-condition";
 import { getSubtaskCounts } from "../task/get-subtask-counts";
+import {
+  getDailyBriefSchedule,
+  getYellowThresholdHours,
+} from "../institucion/service";
+import { getDayBoundsInTimeZone } from "../institucion/timezone";
+import {
+  getRoleCapabilitiesMap,
+  resolveRolesHaveCapability,
+} from "../roles/capabilities";
 import { isRestrictedResponsable } from "../utils/is-restricted-responsable";
 import { requireUserSession } from "../utils/require-user-session";
 import { requireWorkspacePermission } from "../utils/require-workspace-permission";
@@ -48,10 +63,7 @@ import { uploadEvidenceFile } from "./upload-evidence";
 
 const ORDEN_LABEL_COLOR = "#4B5D3A";
 const ORDEN_LABEL_NAME = "ORDEN";
-const CARACAS_TIMEZONE = "America/Caracas";
-const CARACAS_OFFSET = "-04:00";
-const DAY_MS = 24 * 60 * 60 * 1000;
-const FORTY_EIGHT_HOURS_MS = 48 * 60 * 60 * 1000;
+const DEFAULT_YELLOW_HOURS = 48;
 
 const PRIORITY_WEIGHT: Record<string, number> = {
   urgent: 4,
@@ -60,13 +72,6 @@ const PRIORITY_WEIGHT: Record<string, number> = {
   low: 1,
   "no-priority": 0,
 };
-
-const caracasDateFormatter = new Intl.DateTimeFormat("en-CA", {
-  timeZone: CARACAS_TIMEZONE,
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
 
 export type OrderSemaforo = "completada" | "rojo" | "amarillo" | "verde";
 
@@ -78,6 +83,7 @@ export function computeOrderSemaforo(params: {
   isFinalColumn: boolean;
   orderClosureStatus: string;
   now?: Date;
+  yellowThresholdHours?: number;
 }): OrderSemaforo {
   if (params.isFinalColumn || params.orderClosureStatus === "aprobada") {
     return "completada";
@@ -90,7 +96,11 @@ export function computeOrderSemaforo(params: {
   if (diffMs < 0) {
     return "rojo";
   }
-  if (diffMs <= FORTY_EIGHT_HOURS_MS) {
+  const thresholdHours =
+    params.yellowThresholdHours && params.yellowThresholdHours > 0
+      ? params.yellowThresholdHours
+      : DEFAULT_YELLOW_HOURS;
+  if (diffMs <= thresholdHours * 60 * 60 * 1000) {
     return "amarillo";
   }
   return "verde";
@@ -126,20 +136,17 @@ export function computeOrderAvancePct(params: {
   }
 }
 
-function getCaracasDayBounds(now = new Date()) {
-  const todayKey = caracasDateFormatter.format(now);
-  const startToday = new Date(`${todayKey}T00:00:00${CARACAS_OFFSET}`);
-  const endToday = new Date(startToday.getTime() + DAY_MS);
-  return { startToday, endToday };
-}
-
 function priorityScore(priority: string | null | undefined): number {
   return PRIORITY_WEIGHT[priority ?? "no-priority"] ?? 0;
 }
 
 const responsableSchema = z.object({
-  userId: z.string(),
+  userId: z.string().nullable(),
+  personaId: z.string().nullable().optional(),
+  esExterno: z.boolean().optional(),
   name: z.string(),
+  nombres: z.string().nullable().optional(),
+  apellidos: z.string().nullable().optional(),
   fotoUrl: z.string().nullable(),
   grado: z.string().nullable(),
   gradoCorto: z.string().nullable(),
@@ -147,6 +154,12 @@ const responsableSchema = z.object({
   componente: z.string().nullable(),
   unidad: z.string().nullable(),
   cedula: z.string().nullable(),
+  cedulaEnmascarada: z.string().nullable().optional(),
+  categoria: z.string().nullable().optional(),
+  cargo: z.string().nullable().optional(),
+  telefono: z.string().nullable().optional(),
+  correo: z.string().nullable().optional(),
+  nacionalidad: z.string().nullable().optional(),
 });
 
 const orderItemSchema = z
@@ -189,6 +202,12 @@ const orderItemSchema = z
     semaforo: z.enum(["completada", "rojo", "amarillo", "verde"]),
     avancePct: z.number().int(),
     responsable: responsableSchema.nullable(),
+    ejeId: z.string().nullable(),
+    objetivoId: z.string().nullable(),
+    ejeAccion: z.string().nullable(),
+    objetivoEstrategico: z.string().nullable(),
+    unidades: z.array(taskUnidadSummarySchema),
+    unidadesCompletadoPct: z.number().int().nullable(),
   })
   .openapi("OrderItem");
 
@@ -217,6 +236,7 @@ const despachoResponseSchema = z
       componente: z.string().nullable(),
       unidad: z.string().nullable(),
       cedula: z.string().nullable(),
+      cedulaEnmascarada: z.string().nullable().optional(),
       insignia: z.string().nullable(),
       fotoUrl: z.string().nullable(),
       restrictedResponsable: z.boolean(),
@@ -325,15 +345,26 @@ async function getActorName(userId: string): Promise<string> {
 
 function buildResponsableMeta(row: {
   assigneeId: string | null;
+  responsablePersonaId: string | null;
   assigneeName: string | null;
+  assigneeNombres: string | null;
+  assigneeApellidos: string | null;
   assigneeImage: string | null;
   assigneeCedula: string | null;
   assigneeGrado: string | null;
+  assigneeCategoria: string | null;
   assigneeComponente: string | null;
   assigneeUnidad: string | null;
+  assigneeCargo: string | null;
+  assigneeTelefono: string | null;
+  assigneeCorreo: string | null;
+  assigneeNacionalidad: string | null;
 }) {
-  if (!row.assigneeId) return null;
+  if (!row.assigneeId && !row.responsablePersonaId) return null;
   const meta = resolveMilitarySummaryMeta({
+    userId: row.assigneeId,
+    personaId: row.responsablePersonaId,
+    nacionalidad: row.assigneeNacionalidad,
     grado: row.assigneeGrado,
     componente: row.assigneeComponente,
     unidad: row.assigneeUnidad,
@@ -341,8 +372,12 @@ function buildResponsableMeta(row: {
     image: row.assigneeImage,
   });
   return {
-    userId: row.assigneeId,
+    userId: row.assigneeId ?? null,
+    personaId: row.responsablePersonaId ?? null,
+    esExterno: Boolean(!row.assigneeId && row.responsablePersonaId),
     name: row.assigneeName ?? "Responsable",
+    nombres: row.assigneeNombres ?? null,
+    apellidos: row.assigneeApellidos ?? null,
     fotoUrl: meta.fotoUrl,
     grado: meta.grado,
     gradoCorto: abreviarGrado(
@@ -351,9 +386,15 @@ function buildResponsableMeta(row: {
       row.assigneeUnidad,
     ),
     insignia: meta.insignia,
+    categoria: row.assigneeCategoria ?? null,
     componente: row.assigneeComponente ?? null,
     unidad: row.assigneeUnidad ?? null,
-    cedula: row.assigneeCedula ?? null,
+    cedula: meta.cedulaEnmascarada,
+    cedulaEnmascarada: meta.cedulaEnmascarada,
+    cargo: row.assigneeCargo ?? null,
+    telefono: row.assigneeTelefono ?? null,
+    correo: row.assigneeCorreo ?? null,
+    nacionalidad: row.assigneeNacionalidad ?? null,
   };
 }
 
@@ -423,13 +464,49 @@ async function fetchEnrichedWorkspaceTasks(params: {
       orderReviewedBy: taskTable.orderReviewedBy,
       orderReviewComment: taskTable.orderReviewComment,
       orderSealHash: taskTable.orderSealHash,
+      ejeId: taskTable.ejeId,
+      objetivoId: taskTable.objetivoId,
+      ejeAccion: taskTable.ejeAccion,
+      objetivoEstrategico: taskTable.objetivoEstrategico,
       assigneeId: taskTable.userId,
-      assigneeName: userTable.name,
+      responsablePersonaId: taskTable.responsablePersonaId,
+      assigneeName: sql<
+        string | null
+      >`coalesce(${userTable.name}, ${personaSigefanbTable.nombreCompleto})`,
+      assigneeNombres: sql<
+        string | null
+      >`coalesce(${militarPerfilTable.nombres}, ${personaSigefanbTable.nombres})`,
+      assigneeApellidos: sql<
+        string | null
+      >`coalesce(${militarPerfilTable.apellidos}, ${personaSigefanbTable.apellidos})`,
       assigneeImage: userTable.image,
-      assigneeCedula: militarPerfilTable.cedula,
-      assigneeGrado: militarPerfilTable.grado,
-      assigneeComponente: militarPerfilTable.componente,
-      assigneeUnidad: militarPerfilTable.unidad,
+      assigneeCedula: sql<
+        string | null
+      >`coalesce(${militarPerfilTable.cedula}, ${personaSigefanbTable.cedula})`,
+      assigneeGrado: sql<
+        string | null
+      >`coalesce(${militarPerfilTable.grado}, ${personaSigefanbTable.grado})`,
+      assigneeCategoria: sql<
+        string | null
+      >`coalesce(${militarPerfilTable.categoria}, ${personaSigefanbTable.categoria})`,
+      assigneeComponente: sql<
+        string | null
+      >`coalesce(${militarPerfilTable.componente}, ${personaSigefanbTable.componente})`,
+      assigneeUnidad: sql<
+        string | null
+      >`coalesce(${militarPerfilTable.unidad}, ${personaSigefanbTable.unidad})`,
+      assigneeCargo: sql<
+        string | null
+      >`coalesce(${militarPerfilTable.cargo}, ${personaSigefanbTable.cargo})`,
+      assigneeTelefono: sql<
+        string | null
+      >`coalesce(${militarPerfilTable.telefono}, ${personaSigefanbTable.telefono})`,
+      assigneeCorreo: sql<
+        string | null
+      >`coalesce(${militarPerfilTable.correo}, ${personaSigefanbTable.correo})`,
+      assigneeNacionalidad: sql<
+        string | null
+      >`coalesce(${militarPerfilTable.nacionalidad}, ${personaSigefanbTable.nacionalidad})`,
     })
     .from(taskTable)
     .innerJoin(projectTable, eq(taskTable.projectId, projectTable.id))
@@ -437,6 +514,10 @@ async function fetchEnrichedWorkspaceTasks(params: {
     .leftJoin(
       militarPerfilTable,
       eq(taskTable.userId, militarPerfilTable.userId),
+    )
+    .leftJoin(
+      personaSigefanbTable,
+      eq(taskTable.responsablePersonaId, personaSigefanbTable.id),
     )
     .where(and(...conditions));
 
@@ -447,25 +528,28 @@ async function fetchEnrichedWorkspaceTasks(params: {
   const projectIds = [...new Set(rawRows.map((row) => row.projectId))];
   const taskIds = rawRows.map((row) => row.id);
 
-  const [columns, subtaskCountsMap] = await Promise.all([
-    db
-      .select({
-        id: columnTable.id,
-        projectId: columnTable.projectId,
-        slug: columnTable.slug,
-        name: columnTable.name,
-        isFinal: columnTable.isFinal,
-      })
-      .from(columnTable)
-      .where(inArray(columnTable.projectId, projectIds)),
-    getSubtaskCounts(
-      db as unknown as Parameters<typeof getSubtaskCounts>[0],
-      taskIds,
-      workspaceId,
-      false,
-      userId,
-    ),
-  ]);
+  const [columns, subtaskCountsMap, unidadesMap, yellowThresholdHours] =
+    await Promise.all([
+      db
+        .select({
+          id: columnTable.id,
+          projectId: columnTable.projectId,
+          slug: columnTable.slug,
+          name: columnTable.name,
+          isFinal: columnTable.isFinal,
+        })
+        .from(columnTable)
+        .where(inArray(columnTable.projectId, projectIds)),
+      getSubtaskCounts(
+        db as unknown as Parameters<typeof getSubtaskCounts>[0],
+        taskIds,
+        workspaceId,
+        false,
+        userId,
+      ),
+      getTaskUnidadesMap(taskIds),
+      getYellowThresholdHours(workspaceId),
+    ]);
 
   const columnById = new Map(columns.map((col) => [col.id, col]));
   const columnByProjectSlug = new Map<string, (typeof columns)[number]>();
@@ -492,12 +576,18 @@ async function fetchEnrichedWorkspaceTasks(params: {
       isFinalColumn,
       orderClosureStatus: row.orderClosureStatus,
       now,
+      yellowThresholdHours,
     });
-    const avancePct = computeOrderAvancePct({
-      subtaskCounts,
-      orderClosureStatus: row.orderClosureStatus,
-      isFinalColumn,
-    });
+    const unidades = unidadesMap.get(row.id) ?? [];
+    const unidadesPct = calcularPorcentajeOrden(unidades);
+    const avancePct =
+      unidadesPct.completadoPct !== null
+        ? unidadesPct.completadoPct
+        : computeOrderAvancePct({
+            subtaskCounts,
+            orderClosureStatus: row.orderClosureStatus,
+            isFinalColumn,
+          });
 
     return {
       id: row.id,
@@ -535,6 +625,12 @@ async function fetchEnrichedWorkspaceTasks(params: {
       semaforo,
       avancePct,
       responsable: buildResponsableMeta(row),
+      ejeId: row.ejeId ?? null,
+      objetivoId: row.objetivoId ?? null,
+      ejeAccion: row.ejeAccion ?? null,
+      objetivoEstrategico: row.objetivoEstrategico ?? null,
+      unidades,
+      unidadesCompletadoPct: unidadesPct.completadoPct,
     };
   });
 }
@@ -556,9 +652,8 @@ const listOrdersRoute = createRoute({
       closureStatus: z
         .enum(["abierta", "en_revision", "aprobada", "devuelta"])
         .optional(),
-      origin: z
-        .enum(["discurso", "audiencia", "verbal", "escrita"])
-        .optional(),
+      origin: z.enum(["discurso", "audiencia", "verbal", "escrita"]).optional(),
+      granUnidadId: z.string().optional(),
       search: z.string().optional(),
     }),
   },
@@ -640,7 +735,10 @@ const subirEvidenciaArchivoRoute = createRoute({
     params: z.object({ taskId: z.string().min(1) }),
   },
   responses: {
-    200: jsonResponse("Archivo de evidencia subido", evidenceUploadResponseSchema),
+    200: jsonResponse(
+      "Archivo de evidencia subido",
+      evidenceUploadResponseSchema,
+    ),
     400: errorResponse("Archivo inválido o ausente"),
     403: errorResponse("Permisos insuficientes"),
     404: errorResponse("Tarea no encontrada"),
@@ -674,8 +772,13 @@ const enviarEvidenciaRoute = createRoute({
     },
   },
   responses: {
-    200: jsonResponse("Evidencia registrada y enviada a revisión", orderMutationResponseSchema),
-    400: errorResponse("Datos de evidencia inválidos o la tarea no es una orden"),
+    200: jsonResponse(
+      "Evidencia registrada y enviada a revisión",
+      orderMutationResponseSchema,
+    ),
+    400: errorResponse(
+      "Datos de evidencia inválidos o la tarea no es una orden",
+    ),
     403: errorResponse("Permisos insuficientes"),
     404: errorResponse("Tarea no encontrada"),
   },
@@ -706,7 +809,10 @@ const vistoBuenoRoute = createRoute({
     },
   },
   responses: {
-    200: jsonResponse("Orden aprobada con visto bueno", orderMutationResponseSchema),
+    200: jsonResponse(
+      "Orden aprobada con visto bueno",
+      orderMutationResponseSchema,
+    ),
     400: errorResponse("La tarea no es una orden"),
     403: errorResponse("No autorizado para otorgar visto bueno"),
     404: errorResponse("Tarea no encontrada"),
@@ -738,7 +844,10 @@ const devolverOrdenRoute = createRoute({
     },
   },
   responses: {
-    200: jsonResponse("Orden devuelta para corrección", orderMutationResponseSchema),
+    200: jsonResponse(
+      "Orden devuelta para corrección",
+      orderMutationResponseSchema,
+    ),
     400: errorResponse("Comentario inválido o la tarea no es una orden"),
     403: errorResponse("No autorizado para devolver órdenes"),
     404: errorResponse("Tarea no encontrada"),
@@ -747,7 +856,8 @@ const devolverOrdenRoute = createRoute({
 
 export const ordenes = apiRouter<BaseVariables & { workspaceId: string }>()
   .openapi(listOrdersRoute, async (c) => {
-    const { workspaceId, closureStatus, origin, search } = c.req.valid("query");
+    const { workspaceId, closureStatus, origin, granUnidadId, search } =
+      c.req.valid("query");
     const userId = c.get("userId");
     const now = new Date();
 
@@ -776,8 +886,7 @@ export const ordenes = apiRouter<BaseVariables & { workspaceId: string }>()
 
     for (const order of allOrders) {
       if (order.orderClosureStatus === "abierta") kpis.abiertas += 1;
-      else if (order.orderClosureStatus === "en_revision")
-        kpis.enRevision += 1;
+      else if (order.orderClosureStatus === "en_revision") kpis.enRevision += 1;
       else if (order.orderClosureStatus === "aprobada") kpis.aprobadas += 1;
       else if (order.orderClosureStatus === "devuelta") kpis.devueltas += 1;
 
@@ -793,6 +902,12 @@ export const ordenes = apiRouter<BaseVariables & { workspaceId: string }>()
           return false;
         }
         if (origin && order.orderOrigin !== origin) {
+          return false;
+        }
+        if (
+          granUnidadId &&
+          !order.unidades.some((u) => u.granUnidadId === granUnidadId)
+        ) {
           return false;
         }
         if (searchTerm) {
@@ -856,6 +971,7 @@ export const ordenes = apiRouter<BaseVariables & { workspaceId: string }>()
           name: userTable.name,
           image: userTable.image,
           cedula: militarPerfilTable.cedula,
+          nacionalidad: militarPerfilTable.nacionalidad,
           grado: militarPerfilTable.grado,
           componente: militarPerfilTable.componente,
           unidad: militarPerfilTable.unidad,
@@ -875,6 +991,8 @@ export const ordenes = apiRouter<BaseVariables & { workspaceId: string }>()
     ]);
 
     const userMeta = resolveMilitarySummaryMeta({
+      userId,
+      nacionalidad: currentUserRow?.nacionalidad,
       grado: currentUserRow?.grado,
       componente: currentUserRow?.componente,
       unidad: currentUserRow?.unidad,
@@ -893,28 +1011,36 @@ export const ordenes = apiRouter<BaseVariables & { workspaceId: string }>()
       ),
       componente: currentUserRow?.componente ?? null,
       unidad: currentUserRow?.unidad ?? null,
-      cedula: currentUserRow?.cedula ?? null,
+      cedula: userMeta.cedulaEnmascarada,
+      cedulaEnmascarada: userMeta.cedulaEnmascarada,
       insignia: userMeta.insignia,
       fotoUrl: userMeta.fotoUrl,
       restrictedResponsable,
     };
 
-    const tasks = await fetchEnrichedWorkspaceTasks({
-      workspaceId,
-      userId,
-      onlyOrders: false,
-      hasRoleAccess: canApprove,
-      restrictedResponsable,
-      now,
-    });
+    const [tasks, dailySchedule] = await Promise.all([
+      fetchEnrichedWorkspaceTasks({
+        workspaceId,
+        userId,
+        onlyOrders: false,
+        hasRoleAccess: canApprove,
+        restrictedResponsable,
+        now,
+      }),
+      getDailyBriefSchedule(),
+    ]);
 
-    const { startToday, endToday } = getCaracasDayBounds(now);
-    const isTodayCaracas = (date: Date | null) =>
+    const { startToday, endToday } = getDayBoundsInTimeZone(
+      now,
+      dailySchedule.zonaHoraria,
+    );
+    const isTodayInTimeZone = (date: Date | null) =>
       date !== null && date >= startToday && date < endToday;
 
     const hoy = tasks
       .filter(
-        (task) => isTodayCaracas(task.dueDate) || isTodayCaracas(task.startDate),
+        (task) =>
+          isTodayInTimeZone(task.dueDate) || isTodayInTimeZone(task.startDate),
       )
       .sort((a, b) => {
         const aDone = a.isFinal || a.orderClosureStatus === "aprobada";
@@ -1111,7 +1237,8 @@ export const ordenes = apiRouter<BaseVariables & { workspaceId: string }>()
 
     if (!existingTask.isOrder) {
       throw new HTTPException(400, {
-        message: "La tarea debe estar marcada como orden para enviar evidencia.",
+        message:
+          "La tarea debe estar marcada como orden para enviar evidencia.",
       });
     }
 
@@ -1195,19 +1322,24 @@ export const ordenes = apiRouter<BaseVariables & { workspaceId: string }>()
       },
     );
 
-    const workspaceMembers = await db
-      .select({
-        userId: workspaceUserTable.userId,
-        role: workspaceUserTable.role,
-      })
-      .from(workspaceUserTable)
-      .where(eq(workspaceUserTable.workspaceId, workspaceId));
+    const [workspaceMembers, capabilitiesMap] = await Promise.all([
+      db
+        .select({
+          userId: workspaceUserTable.userId,
+          role: workspaceUserTable.role,
+        })
+        .from(workspaceUserTable)
+        .where(eq(workspaceUserTable.workspaceId, workspaceId)),
+      getRoleCapabilitiesMap(),
+    ]);
 
     const reviewerIds = new Set<string>();
     for (const member of workspaceMembers) {
       if (member.userId === userId) continue;
       const roles = splitRoles(member.role);
-      if (roles.includes("ministro") || roles.includes("jefe_despacho")) {
+      if (
+        resolveRolesHaveCapability(roles, "apruebaOrdenes", capabilitiesMap)
+      ) {
         reviewerIds.add(member.userId);
       }
     }
@@ -1274,8 +1406,7 @@ export const ordenes = apiRouter<BaseVariables & { workspaceId: string }>()
     const allowed = await canApproveOrdersInWorkspace(userId, workspaceId);
     if (!allowed) {
       throw new HTTPException(403, {
-        message:
-          "Solo el Ministro, Jefe de Despacho o Administrador puede otorgar el visto bueno.",
+        message: "Tu rol no tiene permiso para otorgar el visto bueno.",
       });
     }
 
@@ -1289,7 +1420,9 @@ export const ordenes = apiRouter<BaseVariables & { workspaceId: string }>()
       comment?: string | null;
     };
     const cleanComment =
-      typeof rawBody?.comment === "string" ? rawBody.comment.trim() || null : null;
+      typeof rawBody?.comment === "string"
+        ? rawBody.comment.trim() || null
+        : null;
 
     const reviewedAt = new Date();
     const sealHash = computeOrderSealHash({
@@ -1428,8 +1561,7 @@ export const ordenes = apiRouter<BaseVariables & { workspaceId: string }>()
     const allowed = await canApproveOrdersInWorkspace(userId, workspaceId);
     if (!allowed) {
       throw new HTTPException(403, {
-        message:
-          "Solo el Ministro, Jefe de Despacho o Administrador puede devolver una orden.",
+        message: "Tu rol no tiene permiso para devolver una orden.",
       });
     }
 

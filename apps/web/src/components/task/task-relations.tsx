@@ -239,24 +239,32 @@ export default function TaskRelations({
 
   const buildTaskObject = (item: {
     task: NonNullable<(typeof nonSubtaskRelations)[number]["sourceTask"]>;
-  }): Task => ({
-    id: item.task.id,
-    title: item.task.title,
-    number: item.task.number,
-    description: null,
-    status: item.task.status,
-    priority: item.task.priority,
-    startDate: null,
-    dueDate: null,
-    position: null,
-    createdAt: "",
-    updatedAt: "",
-    userId: item.task.userId,
-    assigneeId: item.task.userId,
-    assigneeName: item.task.assigneeName,
-    assigneeImage: "",
-    projectId: item.task.projectId,
-  });
+  }): Task => {
+    const raw = item.task as typeof item.task & {
+      responsablePersonaId?: string | null;
+      assigneeEsExterno?: boolean;
+    };
+    return {
+      id: item.task.id,
+      title: item.task.title,
+      number: item.task.number,
+      description: null,
+      status: item.task.status,
+      priority: item.task.priority,
+      startDate: null,
+      dueDate: null,
+      position: null,
+      createdAt: "",
+      updatedAt: "",
+      userId: item.task.userId,
+      responsablePersonaId: raw.responsablePersonaId ?? null,
+      assigneeEsExterno: raw.assigneeEsExterno,
+      assigneeId: item.task.userId,
+      assigneeName: item.task.assigneeName,
+      assigneeImage: "",
+      projectId: item.task.projectId,
+    };
+  };
 
   const totalCount = nonSubtaskRelations.length;
 
@@ -413,13 +421,13 @@ export default function TaskRelations({
                 )}
               </CommandList>
             </CommandPanel>
-            <CommandFooter>
+            <CommandFooter className="flex-wrap gap-2">
               <div
-                className={`flex items-center gap-3 ${selectedRelationType === "parent" ? "hidden" : ""}`}
+                className={`flex flex-wrap items-center gap-2 ${selectedRelationType === "parent" ? "hidden" : ""}`}
               >
                 <button
                   type="button"
-                  className={`flex items-center gap-1.5 text-xs px-2 py-1 rounded-md transition-colors ${selectedRelationType === "related" ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                  className={`flex min-h-11 xl:min-h-7 items-center gap-1.5 rounded-md px-2.5 py-1 text-xs transition-colors ${selectedRelationType === "related" ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground"}`}
                   onClick={() => setSelectedRelationType("related")}
                 >
                   <Link2 className="size-3" />
@@ -427,7 +435,7 @@ export default function TaskRelations({
                 </button>
                 <button
                   type="button"
-                  className={`flex items-center gap-1.5 text-xs px-2 py-1 rounded-md transition-colors ${selectedRelationType === "blocks" ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                  className={`flex min-h-11 xl:min-h-7 items-center gap-1.5 rounded-md px-2.5 py-1 text-xs transition-colors ${selectedRelationType === "blocks" ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground"}`}
                   onClick={() => setSelectedRelationType("blocks")}
                 >
                   <X className="size-3" />
@@ -435,7 +443,7 @@ export default function TaskRelations({
                 </button>
                 <button
                   type="button"
-                  className={`flex items-center gap-1.5 text-xs px-2 py-1 rounded-md transition-colors ${selectedRelationType === "blockedBy" ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                  className={`flex min-h-11 xl:min-h-7 items-center gap-1.5 rounded-md px-2.5 py-1 text-xs transition-colors ${selectedRelationType === "blockedBy" ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground"}`}
                   onClick={() => setSelectedRelationType("blockedBy")}
                 >
                   <Ban className="size-3" />

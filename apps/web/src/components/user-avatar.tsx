@@ -3,7 +3,7 @@ import { LogOut, Settings, LogOutIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useShortcut } from "@/lib/shortcuts/use-shortcut";
 import { useAuth } from "@/components/providers/auth-provider/hooks/use-auth";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { PersonaFoto } from "@/components/shared/persona-foto";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -15,7 +15,6 @@ import {
 import { Separator } from "@/components/ui/separator";
 import useSignOut from "@/hooks/mutations/use-sign-out";
 import useGetConfig from "@/hooks/queries/config/use-get-config";
-import { getInitials } from "@/lib/get-initials";
 import { toast } from "@/lib/toast";
 import useProjectStore from "@/store/project";
 
@@ -55,7 +54,7 @@ export function UserAvatar() {
     navigate({ to: "/dashboard/settings/account/information" });
   };
 
-  const initials = getInitials(user.name || user.email, "UN");
+  const displayName = user.name || user.email || "";
 
   return (
     <DropdownMenu>
@@ -63,25 +62,26 @@ export function UserAvatar() {
         <Button
           variant="ghost"
           size="icon"
-          className="h-8 w-8 rounded-full p-0 hover:bg-sidebar-accent/70"
+          className="h-8 w-8 rounded-md p-0 hover:bg-sidebar-accent/70"
         >
-          <Avatar className="h-8 w-8">
-            <AvatarImage src={user.image ?? ""} alt={user.name || ""} />
-            <AvatarFallback className="text-xs font-medium border border-border/30">
-              {initials}
-            </AvatarFallback>
-          </Avatar>
+          <PersonaFoto
+            userId={user.id}
+            name={displayName}
+            image={user.image}
+            size="md"
+          />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-52 p-0" side="bottom" align="start">
         <div className="px-2.5 py-2">
           <div className="flex items-center gap-2 text-left text-sm">
-            <Avatar className="h-7 w-7 rounded-full">
-              <AvatarImage src={user.image ?? ""} alt={user.name || ""} />
-              <AvatarFallback className="rounded-full border border-border/30">
-                {initials}
-              </AvatarFallback>
-            </Avatar>
+            <PersonaFoto
+              userId={user.id}
+              name={displayName}
+              image={user.image}
+              size="sm"
+              className="size-7"
+            />
             <div className="grid flex-1 text-left text-sm leading-tight">
               <span className="truncate font-medium">
                 {user.name || t("navigation:userMenu.unnamedUser")}

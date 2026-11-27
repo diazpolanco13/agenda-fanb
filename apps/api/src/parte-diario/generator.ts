@@ -13,11 +13,17 @@ import {
   userTable,
 } from "../database/schema";
 import { abreviarGrado, shortDisplayName } from "../executive/rank-abbrev";
+import { getDailyBriefSchedule } from "../institucion/service";
+import {
+  formatLongDateInTimeZone,
+  getDateKeyInTimeZone,
+  getDayBoundsInTimeZone,
+  getLocalHourMinuteInTimeZone,
+  resolveSafeTimeZone,
+} from "../institucion/timezone";
 import { projectAccessCondition } from "../project-access/project-access-condition";
 import { isRestrictedResponsable } from "../utils/is-restricted-responsable";
 
-const CARACAS_TIMEZONE = "America/Caracas";
-const CARACAS_OFFSET = "-04:00";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const CACHE_TTL_MS = 5 * 60 * 1000;
 const MAX_ITEMS_PER_CATEGORY = 8;
@@ -88,38 +94,25 @@ type CacheEntry = {
 
 const briefCache = new Map<string, CacheEntry>();
 
-const caracasDateFormatter = new Intl.DateTimeFormat("en-CA", {
-  timeZone: CARACAS_TIMEZONE,
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
-
-const caracasLongFormatter = new Intl.DateTimeFormat("es-VE", {
-  timeZone: CARACAS_TIMEZONE,
-  weekday: "long",
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-});
-
-const caracasHourFormatter = new Intl.DateTimeFormat("en-US", {
-  timeZone: CARACAS_TIMEZONE,
-  hour: "numeric",
-  hour12: false,
-});
-
-export function getCaracasDateKey(date: Date = new Date()): string {
-  return caracasDateFormatter.format(date);
+export function getCaracasDateKey(
+  date: Date = new Date(),
+  timeZone?: string | null,
+): string {
+  return getDateKeyInTimeZone(date, timeZone);
 }
 
-export function formatCaracasLong(date: Date = new Date()): string {
-  const formatted = caracasLongFormatter.format(date);
-  return formatted.charAt(0).toLocaleUpperCase("es-VE") + formatted.slice(1);
+export function formatCaracasLong(
+  date: Date = new Date(),
+  timeZone?: string | null,
+): string {
+  return formatLongDateInTimeZone(date, timeZone);
 }
 
-function getCaracasGreeting(date: Date = new Date()): string {
-  const hour = Number.parseInt(caracasHourFormatter.format(date), 10);
+function getGreetingInTimeZone(
+  date: Date = new Date(),
+  timeZone?: string | null,
+): string {
+  const { hour } = getLocalHourMinuteInTimeZone(date, timeZone);
   if (hour >= 5 && hour < 12) return "Buenos días";
   if (hour >= 12 && hour < 18) return "Buenas tardes";
   return "Buenas noches";
@@ -325,13 +318,21 @@ export async function generateExecutiveParagraphWithLlm(
 export async function generateDailyBriefForUser(
   workspaceId: string,
   userId: string,
-  options?: { useLlm?: boolean; refresh?: boolean; now?: Date },
+  options?: {
+    useLlm?: boolean;
+    refresh?: boolean;
+    now?: Date;
+    timeZone?: string | null;
+  },
 ): Promise<DailyBrief> {
   const now = options?.now ?? new Date();
   const useLlm = options?.useLlm ?? false;
   const refresh = options?.refresh ?? false;
-  const dateKey = getCaracasDateKey(now);
-  const cacheKey = `${workspaceId}:${userId}:${dateKey}:${useLlm ? 1 : 0}`;
+  const timeZone = resolveSafeTimeZone(
+    options?.timeZone ?? (await getDailyBriefSchedule()).zonaHoraria,
+  );
+  const dateKey = getDateKeyInTimeZone(now, timeZone);
+  const cacheKey = `${workspaceId}:${userId}:${dateKey}:${timeZone}:${useLlm ? 1 : 0}`;
   const nowMs = Date.now();
 
   if (!refresh) {
@@ -378,7 +379,7 @@ export async function generateDailyBriefForUser(
       ),
   ]);
 
-  const greetingPrefix = getCaracasGreeting(now);
+  const greetingPrefix = getGreetingInTimeZone(now, timeZone);
   const shortName = shortDisplayName(userRow?.name);
   const shortRank = abreviarGrado(
     userRow?.grado,
@@ -389,7 +390,7 @@ export async function generateDailyBriefForUser(
   const saludo = displayPerson
     ? `${greetingPrefix}, ${displayPerson}`
     : greetingPrefix;
-  const fechaLarga = formatCaracasLong(now);
+  const fechaLarga = formatLongDateInTimeZone(now, timeZone);
 
   const emptyItems: DailyBriefItems = {
     venceHoy: [],
@@ -496,12 +497,14 @@ export async function generateDailyBriefForUser(
     }
   }
 
-  const inicioHoyCaracas = new Date(`${dateKey}T00:00:00${CARACAS_OFFSET}`);
-  const finHoyCaracas = new Date(inicioHoyCaracas.getTime() + DAY_MS);
+  const { startToday: inicioHoy, endToday: finHoy } = getDayBoundsInTimeZone(
+    now,
+    timeZone,
+  );
   const hace24h = new Date(now.getTime() - DAY_MS);
 
-  const isTodayCaracas = (date: Date | null) =>
-    date !== null && date >= inicioHoyCaracas && date < finHoyCaracas;
+  const isTodayInZone = (date: Date | null) =>
+    date !== null && date >= inicioHoy && date < finHoy;
 
   const venceHoyAll: DailyBriefItem[] = [];
   const vencidasAll: DailyBriefItem[] = [];
@@ -536,9 +539,9 @@ export async function generateDailyBriefForUser(
     };
 
     if (task.dueDate) {
-      if (task.dueDate < inicioHoyCaracas) {
+      if (task.dueDate < inicioHoy) {
         vencidasAll.push(item);
-      } else if (task.dueDate < finHoyCaracas) {
+      } else if (task.dueDate < finHoy) {
         venceHoyAll.push(item);
       }
     }
@@ -547,7 +550,7 @@ export async function generateDailyBriefForUser(
       ordenesNuevasAll.push({ item, createdAt: task.createdAt });
     }
 
-    if (isTodayCaracas(task.dueDate) || isTodayCaracas(task.startDate)) {
+    if (isTodayInZone(task.dueDate) || isTodayInZone(task.startDate)) {
       agendaDiaAll.push(item);
     }
 

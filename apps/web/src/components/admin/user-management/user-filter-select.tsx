@@ -40,7 +40,12 @@ export function UserFilterSelect<Value extends string>({
         if (option) onValueChange(option.value);
       }}
     >
-      <SelectTrigger size="sm" aria-label={label} className="w-full sm:w-36">
+      <SelectTrigger
+        size="sm"
+        aria-label={label}
+        title={selected?.label}
+        className="min-h-11 w-full sm:w-auto sm:min-w-[11.5rem] xl:min-h-8"
+      >
         <SelectValue>{selected?.label}</SelectValue>
       </SelectTrigger>
       <SelectPopup>

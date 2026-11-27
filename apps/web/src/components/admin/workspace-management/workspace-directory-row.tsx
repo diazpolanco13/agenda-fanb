@@ -64,7 +64,7 @@ export function WorkspaceDirectoryRow({
 
   return (
     <div role="row" className="flex items-center gap-4 px-4 py-3">
-      <div role="cell" className="min-w-0 flex-1">
+      <div role="cell" className="min-w-0 flex-1 sm:min-w-[160px]">
         <span className="block truncate text-sm font-medium">
           {workspace.name}
         </span>
@@ -121,6 +121,7 @@ export function WorkspaceDirectoryRow({
           type="button"
           variant="outline"
           size="sm"
+          className="min-h-11 xl:min-h-8"
           aria-label={t("settings:adminWorkspaces.manageLabel", {
             name: workspace.name,
           })}

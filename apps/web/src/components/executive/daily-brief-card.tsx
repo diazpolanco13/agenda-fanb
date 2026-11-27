@@ -98,9 +98,7 @@ export function DailyBriefCard({ workspaceId }: DailyBriefCardProps) {
       if (updated.motorUsado === "ollama") {
         toast.success("Síntesis actualizada con IA local.");
       } else {
-        toast.info(
-          "IA local no disponible; se mantuvo la síntesis determinista.",
-        );
+        toast.info("IA local no disponible; se mantuvo el resumen automático.");
       }
     } catch (error) {
       toast.error(
@@ -145,7 +143,7 @@ export function DailyBriefCard({ workspaceId }: DailyBriefCardProps) {
                 size="sm"
                 variant={brief.motorUsado === "ollama" ? "info" : "outline"}
               >
-                {brief.motorUsado === "ollama" ? "IA local" : "Determinista"}
+                {brief.motorUsado === "ollama" ? "IA local" : "Automático"}
               </Badge>
               <span className="hidden text-muted-foreground text-xs sm:inline">
                 · {brief.fechaLarga}
@@ -154,10 +152,11 @@ export function DailyBriefCard({ workspaceId }: DailyBriefCardProps) {
           ) : null}
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           <Button
-            size="xs"
+            size="sm"
             variant="outline"
+            className="min-h-11 whitespace-nowrap xl:min-h-8"
             loading={synthesizeMutation.isPending}
             disabled={briefQuery.isLoading || !workspaceId}
             onClick={() => void handleSynthesize()}
@@ -166,8 +165,9 @@ export function DailyBriefCard({ workspaceId }: DailyBriefCardProps) {
             <span>Síntesis IA</span>
           </Button>
           <Button
-            size="xs"
+            size="sm"
             variant="outline"
+            className="min-h-11 whitespace-nowrap xl:min-h-8"
             loading={sendMobileMutation.isPending}
             disabled={briefQuery.isLoading || !workspaceId}
             onClick={() => void handleSendToMobile()}
@@ -203,43 +203,45 @@ export function DailyBriefCard({ workspaceId }: DailyBriefCardProps) {
               {brief.parrafoEjecutivo}
             </p>
 
-            <div
-              role="tablist"
-              aria-label="Categorías del parte diario"
-              className="flex flex-wrap items-center gap-2"
-            >
-              {FILTER_TABS.map((tab) => {
-                const count = brief.contadores[tab.key];
-                const isSelected = activeTab === tab.key;
-                return (
-                  <button
-                    key={tab.key}
-                    type="button"
-                    role="tab"
-                    aria-selected={isSelected}
-                    onClick={() => setSelectedTab(tab.key)}
-                    className={cn(
-                      "inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 font-medium text-xs transition-colors",
-                      isSelected
-                        ? tab.activeClass
-                        : "border-border/80 bg-muted/40 text-muted-foreground hover:bg-accent/50 hover:text-foreground",
-                    )}
-                  >
-                    <span
-                      aria-hidden="true"
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div
+                role="tablist"
+                aria-label="Categorías del parte diario"
+                className="flex min-w-0 items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              >
+                {FILTER_TABS.map((tab) => {
+                  const count = brief.contadores[tab.key];
+                  const isSelected = activeTab === tab.key;
+                  return (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      role="tab"
+                      aria-selected={isSelected}
+                      onClick={() => setSelectedTab(tab.key)}
                       className={cn(
-                        "size-1.5 rounded-full",
-                        count > 0 ? tab.dotClass : "bg-muted-foreground/40",
+                        "inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 font-medium text-xs transition-colors xl:min-h-7 xl:px-2.5",
+                        isSelected
+                          ? tab.activeClass
+                          : "border-border/80 bg-muted/40 text-muted-foreground hover:bg-accent/50 hover:text-foreground",
                       )}
-                    />
-                    <span>{tab.label}</span>
-                    <span className="tabular-nums opacity-85">{count}</span>
-                  </button>
-                );
-              })}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "size-1.5 shrink-0 rounded-full",
+                          count > 0 ? tab.dotClass : "bg-muted-foreground/40",
+                        )}
+                      />
+                      <span>{tab.label}</span>
+                      <span className="tabular-nums opacity-85">{count}</span>
+                    </button>
+                  );
+                })}
+              </div>
 
               {brief.contadores.pendientesVistoBueno > 0 ? (
-                <span className="ml-auto text-muted-foreground text-xs tabular-nums">
+                <span className="shrink-0 whitespace-nowrap text-muted-foreground text-xs tabular-nums">
                   {brief.contadores.pendientesVistoBueno} por visto bueno
                 </span>
               ) : null}
@@ -270,7 +272,7 @@ export function DailyBriefCard({ workspaceId }: DailyBriefCardProps) {
                           projectId: item.projectId,
                           taskId: item.id,
                         }}
-                        className="flex min-w-0 items-center gap-2.5 px-4 py-2.5 outline-none transition-colors hover:bg-accent/40 focus-visible:bg-accent/40 sm:px-5"
+                        className="flex min-h-11 min-w-0 items-center gap-2.5 px-4 py-2.5 outline-none transition-colors hover:bg-accent/40 focus-visible:bg-accent/40 sm:px-5 xl:min-h-10"
                       >
                         <span className="flex w-4 shrink-0 justify-center [&_svg]:size-3.5">
                           {getPriorityIcon(item.priority)}

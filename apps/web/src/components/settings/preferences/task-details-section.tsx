@@ -64,7 +64,7 @@ export function TaskDetailsSection() {
           type="button"
           variant="ghost"
           size="sm"
-          className="text-muted-foreground"
+          className="min-h-11 text-muted-foreground xl:min-h-8"
           onClick={resetDisplayPreferences}
         >
           <RotateCcw aria-hidden="true" />

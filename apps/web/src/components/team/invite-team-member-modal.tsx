@@ -9,6 +9,7 @@ import useInviteWorkspaceUser from "@/hooks/mutations/workspace-user/use-invite-
 import useGetProjects from "@/hooks/queries/project/use-get-projects";
 import useGetMyProjectAccess from "@/hooks/queries/workspace-users/use-get-my-project-access";
 import useActiveWorkspace from "@/hooks/queries/workspace/use-active-workspace";
+import { useInvitacionesPorCorreo } from "@/hooks/use-alta-usuarios-access";
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 import { toast } from "@/lib/toast";
 import { Button } from "../ui/button";
@@ -53,6 +54,7 @@ type TeamMemberFormValues = z.infer<typeof teamMemberSchema>;
 
 function InviteTeamMemberModal({ open, onClose }: Props) {
   const { t } = useTranslation();
+  const invitacionesPorCorreo = useInvitacionesPorCorreo();
   const { mutateAsync } = useInviteWorkspaceUser();
   const queryClient = useQueryClient();
   const { data: workspace } = useActiveWorkspace();
@@ -155,6 +157,10 @@ function InviteTeamMemberModal({ open, onClose }: Props) {
     setShowProjectAccessError(false);
   };
 
+  if (!invitacionesPorCorreo) {
+    return null;
+  }
+
   return (
     <Dialog
       open={open}
@@ -183,7 +189,11 @@ function InviteTeamMemberModal({ open, onClose }: Props) {
               <InvitationLinkField invitationId={createdInvitation.id} />
             </DialogPanel>
             <DialogFooter>
-              <Button size="sm" onClick={closeModal}>
+              <Button
+                size="sm"
+                className="min-h-11 xl:min-h-8"
+                onClick={closeModal}
+              >
                 {t("team:inviteModal.done")}
               </Button>
             </DialogFooter>
@@ -229,13 +239,21 @@ function InviteTeamMemberModal({ open, onClose }: Props) {
 
               <DialogFooter>
                 <DialogClose
-                  render={<Button variant="outline" size="sm" type="button" />}
+                  render={
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      type="button"
+                      className="min-h-11 xl:min-h-8"
+                    />
+                  }
                 >
                   {t("common:actions.cancel")}
                 </DialogClose>
                 <Button
                   type="submit"
                   size="sm"
+                  className="min-h-11 xl:min-h-8"
                   disabled={!workspaceId || !canInvite || isMyAccessPending}
                 >
                   {t("team:inviteModal.sendInvitation")}

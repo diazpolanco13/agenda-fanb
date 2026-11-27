@@ -130,10 +130,17 @@ function SortableProjectItem({
 export function NavProjects() {
   const { t } = useTranslation();
   const { isMobile } = useSidebar();
+  const { workspaceId: currentWorkspaceId, projectId: currentProjectId } =
+    useParams({
+      strict: false,
+    });
   const { data: workspace } = useActiveWorkspace();
+  const workspaceId =
+    (typeof currentWorkspaceId === "string" ? currentWorkspaceId : undefined) ??
+    workspace?.id;
   const { data: projects } = useGetProjects(
     {
-      workspaceId: workspace?.id || "",
+      workspaceId: workspaceId || "",
     },
     true,
   );
@@ -148,11 +155,7 @@ export function NavProjects() {
   // alone — not the create+update+delete bundle.
   const canReorder = canUpdateProjects();
   const navigate = useNavigate();
-  const boardHoverPrefetch = useBoardHoverPrefetch(workspace?.id ?? "");
-  const { workspaceId: currentWorkspaceId, projectId: currentProjectId } =
-    useParams({
-      strict: false,
-    });
+  const boardHoverPrefetch = useBoardHoverPrefetch(workspaceId ?? "");
 
   const [isCreateProjectModalOpen, setIsCreateProjectModalOpen] =
     useState(false);
@@ -170,9 +173,7 @@ export function NavProjects() {
   );
 
   const isCurrentProject = (projectId: string) => {
-    return (
-      currentProjectId === projectId && currentWorkspaceId === workspace?.id
-    );
+    return currentProjectId === projectId && currentWorkspaceId === workspaceId;
   };
 
   const setViewMode = useUserPreferencesStore((state) => state.setViewMode);
@@ -186,7 +187,7 @@ export function NavProjects() {
     navigate({
       to: PROJECT_ROUTE_PATHS[route],
       params: {
-        workspaceId: workspace?.id || "",
+        workspaceId: workspaceId || "",
         projectId: project.id,
       },
     });
@@ -218,7 +219,7 @@ export function NavProjects() {
 
     endDrag();
 
-    if (!over || active.id === over.id || !projects || !workspace) return;
+    if (!over || active.id === over.id || !projects || !workspaceId) return;
 
     const oldIndex = projects.findIndex((project) => project.id === active.id);
     const newIndex = projects.findIndex((project) => project.id === over.id);
@@ -227,14 +228,14 @@ export function NavProjects() {
 
     const reordered = arrayMove(projects, oldIndex, newIndex);
 
-    reorderProjects(workspace.id, reordered, {
+    reorderProjects(workspaceId, reordered, {
       onError: () => {
         toast.error(t("workspace:projects.reorderError"));
       },
     });
   };
 
-  if (!workspace) return null;
+  if (!workspaceId) return null;
 
   return (
     <>
@@ -293,12 +294,19 @@ export function NavProjects() {
                           <SidebarMenuButton
                             isActive={isCurrentProject(project.id)}
                             size="default"
-                            className="h-8.5 px-2.5 text-sm"
+                            title={project.name}
+                            className="min-h-11 h-auto py-2 px-2.5 pr-12 xl:min-h-8.5 xl:h-auto xl:py-1.5 xl:pr-2.5 lg:group-hover/menu-item:pr-11 xl:group-hover/menu-item:pr-9 lg:group-focus-within/menu-item:pr-11 xl:group-focus-within/menu-item:pr-9 text-sm"
                             onClick={() => handleProjectClick(project)}
                             {...boardHoverPrefetch(project.id)}
                           >
-                            <ProjectIcon className="stroke-[1.75]" aria-hidden="true" />
-                            <span className="min-w-0 flex-1 truncate">
+                            <ProjectIcon
+                              className="stroke-[1.75]"
+                              aria-hidden="true"
+                            />
+                            <span
+                              title={project.name}
+                              className="line-clamp-2 min-w-0 flex-1 break-words leading-snug"
+                            >
                               {project.name}
                             </span>
                             {/* Gives way to the row menu, which sits here on hover. */}
@@ -306,7 +314,7 @@ export function NavProjects() {
                               percentage={
                                 project.statistics.completionPercentage
                               }
-                              className="text-muted-foreground max-md:hidden group-focus-within/menu-item:opacity-0 group-hover/menu-item:opacity-0 group-has-data-popup-open/menu-item:opacity-0"
+                              className="text-muted-foreground max-lg:hidden group-focus-within/menu-item:opacity-0 group-hover/menu-item:opacity-0 group-has-data-popup-open/menu-item:opacity-0"
                             />
                           </SidebarMenuButton>
 
@@ -320,7 +328,7 @@ export function NavProjects() {
                                   onPointerDown={(event) =>
                                     event.stopPropagation()
                                   }
-                                  className="absolute top-1 right-1 flex size-6 items-center justify-center rounded-md p-0 text-sidebar-foreground outline-hidden ring-sidebar-ring transition-transform hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 peer-hover/menu-button:text-sidebar-accent-foreground after:-inset-2 after:absolute md:after:hidden [&>svg]:size-4 group-data-[collapsible=icon]:hidden group-focus-within/menu-item:opacity-100 group-hover/menu-item:opacity-100 data-popup-open:opacity-100 peer-data-[active=true]/menu-button:text-sidebar-accent-foreground md:opacity-0"
+                                  className="absolute top-1/2 -translate-y-1/2 right-1 flex size-11 xl:size-6 items-center justify-center rounded-md p-0 text-sidebar-foreground outline-hidden ring-sidebar-ring transition-transform hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 peer-hover/menu-button:text-sidebar-accent-foreground [&>svg]:size-4 group-data-[collapsible=icon]:hidden group-focus-within/menu-item:opacity-100 group-hover/menu-item:opacity-100 data-popup-open:opacity-100 peer-data-[active=true]/menu-button:text-sidebar-accent-foreground lg:opacity-0"
                                 />
                               }
                             >
@@ -347,7 +355,7 @@ export function NavProjects() {
                                 className="h-7 items-start cursor-pointer text-sm"
                                 onClick={() => {
                                   navigator.clipboard.writeText(
-                                    `${window.location.origin}/dashboard/workspace/${workspace?.id}/project/${project.id}`,
+                                    `${window.location.origin}/dashboard/workspace/${workspaceId}/project/${project.id}`,
                                   );
                                   toast.success(
                                     t("navigation:projectList.linkCopied"),
@@ -405,7 +413,7 @@ export function NavProjects() {
                 {createPortal(
                   <DragOverlay dropAnimation={null}>
                     {draggingProject ? (
-                      <div className="flex h-8 w-(--sidebar-width) max-w-64 items-center rounded-lg border bg-sidebar not-dark:bg-clip-padding px-2 text-sm text-sidebar-accent-foreground shadow-lg/5">
+                      <div className="flex h-8 w-(--sidebar-width) max-w-72 items-center rounded-lg border bg-sidebar not-dark:bg-clip-padding px-2 text-sm text-sidebar-accent-foreground shadow-lg/5">
                         <span className="truncate">{draggingProject.name}</span>
                       </div>
                     ) : null}
@@ -458,7 +466,7 @@ export function NavProjects() {
                     navigate({
                       to: "/dashboard/workspace/$workspaceId",
                       params: {
-                        workspaceId: workspace?.id || "",
+                        workspaceId: workspaceId || "",
                       },
                     });
                   }}

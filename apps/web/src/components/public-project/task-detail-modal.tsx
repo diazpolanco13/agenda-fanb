@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { PersonaFoto } from "@/components/shared/persona-foto";
 import { Dialog, DialogClose, DialogPopup } from "@/components/ui/dialog";
 import { usePublicTaskDescription } from "@/hooks/queries/task/use-public-task-description";
 import {
@@ -19,7 +19,6 @@ import {
   isTaskCompleted,
 } from "@/lib/due-date-status";
 import { formatDateMedium, formatDateShort } from "@/lib/format";
-import { getInitials } from "@/lib/get-initials";
 import { getPriorityIcon } from "@/lib/priority";
 import type { ExternalLink } from "@/types/external-link";
 import type Task from "@/types/task";
@@ -160,15 +159,12 @@ export function PublicTaskDetailModal({
 
                 {task.assigneeName && (
                   <div className="flex items-center gap-2 px-2.5 py-1 text-xs bg-muted text-muted-foreground rounded-md">
-                    <Avatar className="h-4 w-4">
-                      <AvatarImage
-                        src={task.assigneeImage ?? ""}
-                        alt={task.assigneeName ?? ""}
-                      />
-                      <AvatarFallback className="text-[10px]">
-                        {getInitials(task.assigneeName)}
-                      </AvatarFallback>
-                    </Avatar>
+                    <PersonaFoto
+                      name={task.assigneeName}
+                      image={task.assigneeImage}
+                      size="xs"
+                      className="size-4"
+                    />
                     <span>{task.assigneeName}</span>
                   </div>
                 )}

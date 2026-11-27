@@ -1,6 +1,10 @@
 import { and, asc, eq, isNotNull, notInArray } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import createActivities from "../../activity/controllers/create-activities";
+import {
+  canAccessConfidentialTask,
+  canViewConfidentialInWorkspace,
+} from "../../confidentiality/access";
 import db from "../../database";
 import {
   assetTable,
@@ -13,6 +17,7 @@ import {
 import { publishEvent } from "../../events";
 import { assertProjectAccess } from "../../project-access/assert-project-access";
 import { filterUsersWithProjectAccess } from "../../project-access/filter-users-with-project-access";
+import { resolveMoveDestinationColumn } from "../resolve-move-destination-column";
 import { claimTaskNumber } from "./claim-task-numbers";
 import { nextTaskPosition } from "./next-task-position";
 
@@ -26,41 +31,42 @@ function isSameProjectMove(
 async function resolveDestinationStatus(
   destinationProjectId: string,
   currentStatus: string,
+  sourceColumnId: string | null,
   requestedStatus?: string,
 ) {
-  const destinationColumns = await db
-    .select({
-      id: columnTable.id,
-      slug: columnTable.slug,
-      position: columnTable.position,
-    })
-    .from(columnTable)
-    .where(eq(columnTable.projectId, destinationProjectId))
-    .orderBy(asc(columnTable.position));
+  const [destinationColumns, sourceColumn] = await Promise.all([
+    db
+      .select({
+        id: columnTable.id,
+        slug: columnTable.slug,
+        name: columnTable.name,
+        position: columnTable.position,
+      })
+      .from(columnTable)
+      .where(eq(columnTable.projectId, destinationProjectId))
+      .orderBy(asc(columnTable.position)),
+    sourceColumnId
+      ? db.query.columnTable.findFirst({
+          columns: { name: true },
+          where: eq(columnTable.id, sourceColumnId),
+        })
+      : Promise.resolve(undefined),
+  ]);
 
-  const [firstColumn] = destinationColumns;
+  const resolved = resolveMoveDestinationColumn({
+    destinationColumns,
+    sourceStatus: currentStatus,
+    sourceColumnName: sourceColumn?.name ?? null,
+    requestedStatus,
+  });
 
-  if (!firstColumn) {
+  if ("error" in resolved) {
     throw new HTTPException(400, {
-      message: "Destination project does not have a workflow",
+      message: resolved.error,
     });
   }
 
-  const requestedColumn = requestedStatus
-    ? destinationColumns.find((column) => column.slug === requestedStatus)
-    : null;
-
-  if (requestedStatus && !requestedColumn) {
-    throw new HTTPException(400, {
-      message: "Selected status is not valid for the destination project",
-    });
-  }
-
-  const matchingCurrentColumn = destinationColumns.find(
-    (column) => column.slug === currentStatus,
-  );
-
-  return requestedColumn ?? matchingCurrentColumn ?? firstColumn;
+  return resolved.column;
 }
 
 async function moveTask({
@@ -111,11 +117,56 @@ async function moveTask({
     });
   }
 
+  if (destinationProject.archivedAt) {
+    throw new HTTPException(400, {
+      message: "No se puede mover una tarea a un proyecto archivado",
+    });
+  }
+
   await assertProjectAccess(currentUserId, destinationProjectId);
+
+  const hasConfidentialAccess = await canViewConfidentialInWorkspace(
+    currentUserId,
+    sourceProject.workspaceId,
+  );
+
+  if (
+    !canAccessConfidentialTask({
+      userId: currentUserId,
+      taskConfidentiality: existingTask.confidentialityLevel,
+      projectConfidentiality: sourceProject.confidentialityLevel,
+      assigneeId: existingTask.userId,
+      createdBy: existingTask.createdBy,
+      hasRoleAccess: hasConfidentialAccess,
+    })
+  ) {
+    throw new HTTPException(403, {
+      message: "No tienes acceso a esta tarea confidencial",
+    });
+  }
+
+  if (
+    destinationProject.confidentialityLevel === "confidencial" &&
+    !hasConfidentialAccess
+  ) {
+    throw new HTTPException(403, {
+      message: "No tienes acceso al proyecto de destino confidencial",
+    });
+  }
+
+  // Preservar confidencialidad si la tarea sale de un proyecto confidencial
+  // hacia uno que no lo es, evitando desclasificación silenciosa.
+  const preservedConfidentiality =
+    sourceProject.confidentialityLevel === "confidencial" &&
+    destinationProject.confidentialityLevel !== "confidencial" &&
+    existingTask.confidentialityLevel !== "confidencial"
+      ? "confidencial"
+      : existingTask.confidentialityLevel;
 
   const resolvedColumn = await resolveDestinationStatus(
     destinationProjectId,
     existingTask.status,
+    existingTask.columnId ?? null,
     destinationStatus,
   );
 
@@ -152,6 +203,7 @@ async function moveTask({
         columnId: resolvedColumn.id,
         number: nextTaskNumber,
         position: nextPosition,
+        confidentialityLevel: preservedConfidentiality,
       })
       .where(
         and(
@@ -220,6 +272,27 @@ async function moveTask({
       .set({ projectId: destinationProjectId })
       .where(eq(assetTable.taskId, taskId));
 
+    // Registrar actividad de movimiento de forma atómica dentro de la transacción.
+    await createActivities(
+      [
+        {
+          taskId,
+          type: "moved",
+          userId: currentUserId,
+          content: null,
+          eventData: {
+            fromProjectId: sourceProject.id,
+            fromProjectName: sourceProject.name,
+            toProjectId: destinationProject.id,
+            toProjectName: destinationProject.name,
+            oldStatus: existingTask.status,
+            newStatus: resolvedColumn.slug,
+          },
+        },
+      ],
+      tx,
+    );
+
     return movedTask;
   });
 
@@ -233,6 +306,7 @@ async function moveTask({
     toProjectName: destinationProject.name,
     oldStatus: existingTask.status,
     newStatus: resolvedColumn.slug,
+    activityRecorded: true,
   });
 
   return {

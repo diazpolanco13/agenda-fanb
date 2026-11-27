@@ -7,6 +7,7 @@ import {
   Mail,
   Mic,
   ScrollText,
+  Shield,
   Users,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -38,13 +39,22 @@ export function NavMain() {
   const pathname = useLocation({
     select: (location) => location.pathname.replace(/\/+$/, ""),
   });
+  const routeWorkspaceId = pathname.match(
+    /^\/dashboard\/workspace\/([^/]+)/,
+  )?.[1];
+  const workspaceId = routeWorkspaceId ?? workspace?.id;
+  const homeUrl = workspaceId ? `/dashboard/workspace/${workspaceId}` : "";
+  const isOnMyTasks = Boolean(homeUrl && pathname === `${homeUrl}/my-tasks`);
   const { data: invitations = [] } = usePendingInvitations();
-  const { data: notifications = [] } = useGetNotifications(workspace?.id);
-  const { data: assignedTasks } = useGetAssignedTasks(workspace?.id, true);
+  const { data: notifications = [] } = useGetNotifications(workspaceId);
+  const { data: assignedTasks } = useGetAssignedTasks(
+    workspaceId,
+    true,
+    undefined,
+    !isOnMyTasks,
+  );
 
-  if (!workspace) return null;
-
-  const homeUrl = `/dashboard/workspace/${workspace.id}`;
+  if (!workspaceId) return null;
   const unreadCount = notifications.filter(
     (notification) => !notification.isRead,
   ).length;
@@ -68,6 +78,11 @@ export function NavMain() {
       title: t("navigation:sidebar.orders", { defaultValue: "Órdenes" }),
       icon: ScrollText,
       url: `${homeUrl}/ordenes`,
+    },
+    {
+      title: t("navigation:sidebar.byUnit", { defaultValue: "Por unidad" }),
+      icon: Shield,
+      url: `${homeUrl}/unidades`,
     },
     {
       title: t("navigation:sidebar.fromSpeech"),
@@ -102,7 +117,7 @@ export function NavMain() {
                 tooltip={item.title}
                 isActive={pathname === item.url}
                 size="default"
-                className="h-8.5 px-2.5 text-sm"
+                className="min-h-11 h-auto py-2 px-2.5 xl:min-h-8.5 xl:h-8.5 xl:py-1.5 text-sm"
                 onClick={() => navigate({ to: item.url })}
               >
                 <item.icon className="stroke-[1.75]" aria-hidden="true" />

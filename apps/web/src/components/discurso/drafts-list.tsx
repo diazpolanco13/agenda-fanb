@@ -52,7 +52,7 @@ export function DraftsList({
               <button
                 type="button"
                 onClick={() => onSelect(draft)}
-                className="min-w-0 flex-1 text-left outline-none"
+                className="min-h-11 min-w-0 flex-1 text-left outline-none"
               >
                 <div className="flex items-center gap-1.5">
                   {isApproved ? (
@@ -85,9 +85,9 @@ export function DraftsList({
                 size="icon-xs"
                 aria-label={`Eliminar borrador ${draft.titulo}`}
                 onClick={() => onDelete(draft.id)}
-                className="shrink-0 text-muted-foreground hover:text-destructive"
+                className="size-11 sm:size-11 shrink-0 text-muted-foreground hover:text-destructive xl:size-7"
               >
-                <Trash2 className="size-3" />
+                <Trash2 className="size-3.5 xl:size-3" />
               </Button>
             </div>
           );
@@ -97,17 +97,17 @@ export function DraftsList({
   );
 
   return (
-    <aside className="w-full shrink-0 lg:w-72">
-      <div className="hidden rounded-xl border border-border/80 bg-card p-3.5 lg:block">
+    <aside className="w-full shrink-0 @[54rem]/discurso:w-64 @[62rem]/discurso:w-72">
+      <div className="hidden rounded-xl border border-border/80 bg-card p-3.5 @[54rem]/discurso:block">
         <h2 className="mb-3 font-semibold text-xs uppercase tracking-wider text-muted-foreground">
           Borradores guardados ({drafts.length})
         </h2>
         {content}
       </div>
 
-      <div className="rounded-xl border border-border/80 bg-card p-3 lg:hidden">
+      <div className="rounded-xl border border-border/80 bg-card p-3 @[54rem]/discurso:hidden">
         <Collapsible>
-          <CollapsibleTrigger className="flex w-full items-center justify-between font-semibold text-xs uppercase tracking-wider text-muted-foreground">
+          <CollapsibleTrigger className="flex min-h-11 w-full items-center justify-between font-semibold text-xs uppercase tracking-wider text-muted-foreground">
             <span>Borradores guardados ({drafts.length})</span>
             <ChevronDown className="size-3.5" />
           </CollapsibleTrigger>

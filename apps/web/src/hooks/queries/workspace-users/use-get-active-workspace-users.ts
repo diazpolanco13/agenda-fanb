@@ -6,5 +6,6 @@ export function useGetActiveWorkspaceUsers(workspaceId: string) {
     queryKey: ["active-workspace-users", workspaceId],
     queryFn: () => getActiveWorkspaceUsers({ workspaceId }),
     enabled: !!workspaceId,
+    staleTime: 60_000,
   });
 }

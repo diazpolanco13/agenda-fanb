@@ -60,7 +60,7 @@ export function ColumnRow({
       ref={rowRef}
       style={rowStyle}
       className={cn(
-        "group/row flex h-12 items-center gap-2.5 bg-card px-4",
+        "group/row flex min-h-12 items-center gap-2.5 bg-card px-4 py-1 xl:h-12 xl:min-h-0 xl:py-0",
         isDragging && "relative z-10 shadow-sm",
       )}
     >
@@ -93,7 +93,7 @@ export function ColumnRow({
           })}
         />
       </div>
-      <div className="flex w-7 shrink-0 justify-center">
+      <div className="flex w-11 shrink-0 justify-center xl:w-7">
         {canEdit ? (
           <Button
             type="button"
@@ -103,7 +103,7 @@ export function ColumnRow({
               name: column.name,
             })}
             onClick={onDelete}
-            className="text-muted-foreground opacity-0 transition-opacity hover:text-destructive focus-visible:opacity-100 group-hover/row:opacity-100 group-focus-within/row:opacity-100 pointer-coarse:opacity-100"
+            className="size-11 text-muted-foreground opacity-0 transition-opacity hover:text-destructive focus-visible:opacity-100 group-hover/row:opacity-100 group-focus-within/row:opacity-100 pointer-coarse:opacity-100 xl:size-7"
           >
             <Trash2 aria-hidden="true" className="size-3.5" />
           </Button>

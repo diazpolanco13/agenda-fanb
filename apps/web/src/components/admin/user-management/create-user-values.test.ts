@@ -3,9 +3,10 @@ import { buildCreateUserRequest } from "./create-user-values";
 import { getAccountSetupMode } from "./get-account-setup-mode";
 
 describe("buildCreateUserRequest", () => {
-  it("trims the name and normalizes the email", () => {
+  it("trims the name and normalizes the email in manual mode", () => {
     expect(
       buildCreateUserRequest({
+        desdeSigefanb: false,
         name: "  Nora New ",
         email: " Nora@Example.COM ",
         role: "admin",
@@ -13,13 +14,86 @@ describe("buildCreateUserRequest", () => {
     ).toEqual({ name: "Nora New", email: "nora@example.com", role: "admin" });
   });
 
-  it("needs a name and an email", () => {
+  it("needs a name and an email in manual mode", () => {
     expect(
-      buildCreateUserRequest({ name: " ", email: "a@b.c", role: "user" }),
+      buildCreateUserRequest({
+        desdeSigefanb: false,
+        name: " ",
+        email: "a@b.c",
+        role: "user",
+      }),
     ).toBeNull();
     expect(
-      buildCreateUserRequest({ name: "A", email: " ", role: "user" }),
+      buildCreateUserRequest({
+        desdeSigefanb: false,
+        name: "A",
+        email: " ",
+        role: "user",
+      }),
     ).toBeNull();
+  });
+
+  it("builds a SIGEFANB request with optional contact and temporary password", () => {
+    expect(
+      buildCreateUserRequest({
+        desdeSigefanb: true,
+        name: "IGNORED",
+        email: "",
+        cedula: "V-12.345.678",
+        nacionalidad: "v",
+        role: "responsable",
+        telefono: " 0414-1234567 ",
+        correo: " Oficial@MPPD.gob.ve ",
+        generarContrasenaTemporal: true,
+      }),
+    ).toEqual({
+      desdeSigefanb: true,
+      cedula: "12345678",
+      nacionalidad: "V",
+      role: "responsable",
+      telefono: "0414-1234567",
+      correo: "oficial@mppd.gob.ve",
+      generarContrasenaTemporal: true,
+    });
+  });
+
+  it("returns null when SIGEFANB cedula is invalid or missing", () => {
+    expect(
+      buildCreateUserRequest({
+        desdeSigefanb: true,
+        name: "",
+        email: "",
+        cedula: "123",
+        role: "responsable",
+      }),
+    ).toBeNull();
+  });
+
+  it("includes deduplicated workspace assignments when provided", () => {
+    expect(
+      buildCreateUserRequest({
+        desdeSigefanb: true,
+        name: "",
+        email: "",
+        cedula: "12345678",
+        nacionalidad: "V",
+        role: "responsable",
+        workspaces: [
+          { workspaceId: "ws-1", role: "member" },
+          { workspaceId: "ws-2", role: "viewer" },
+          { workspaceId: "ws-1", role: "responsable" },
+        ],
+      }),
+    ).toEqual({
+      desdeSigefanb: true,
+      cedula: "12345678",
+      nacionalidad: "V",
+      role: "responsable",
+      workspaces: [
+        { workspaceId: "ws-1", role: "responsable" },
+        { workspaceId: "ws-2", role: "viewer" },
+      ],
+    });
   });
 });
 

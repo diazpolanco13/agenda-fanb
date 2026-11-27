@@ -35,6 +35,9 @@ export default function useDetachLabelFromTask() {
       void queryClient.invalidateQueries({
         queryKey: ["labels", detachedLabel.taskId],
       });
+      void queryClient.invalidateQueries({
+        queryKey: ["task-detail", detachedLabel.taskId],
+      });
 
       if (detachedLabel.workspaceId) {
         void queryClient.invalidateQueries({

@@ -3,7 +3,7 @@ import { alias } from "drizzle-orm/pg-core";
 import { boardDescription, descriptionDeferred } from "../description-pages";
 import { isSubtask } from "../is-subtask";
 import { getSubtaskCounts } from "../get-subtask-counts";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import {
   canAccessConfidentialTask,
@@ -12,12 +12,16 @@ import {
 import db from "../../database";
 import {
   militarPerfilTable,
+  personaSigefanbTable,
   taskTable,
   userTable,
   projectTable,
   taskRelationTable,
 } from "../../database/schema";
 import { isRestrictedResponsable } from "../../utils/is-restricted-responsable";
+import { calcularPorcentajeOrden } from "../../grandes-unidades/calculo";
+import { getTaskUnidadesMap } from "../../grandes-unidades/helpers";
+import { maskTaskAssigneeFields } from "../mask-assignee-fields";
 
 async function getTask(taskId: string, board = false, userId?: string) {
   const task = await db
@@ -41,13 +45,46 @@ async function getTask(taskId: string, board = false, userId?: string) {
       position: taskTable.position,
       createdAt: taskTable.createdAt,
       userId: taskTable.userId,
+      responsablePersonaId: taskTable.responsablePersonaId,
       createdBy: taskTable.createdBy,
-      assigneeName: userTable.name,
+      assigneeName: sql<
+        string | null
+      >`coalesce(${userTable.name}, ${personaSigefanbTable.nombreCompleto})`,
+      assigneeNombres: sql<
+        string | null
+      >`coalesce(${militarPerfilTable.nombres}, ${personaSigefanbTable.nombres})`,
+      assigneeApellidos: sql<
+        string | null
+      >`coalesce(${militarPerfilTable.apellidos}, ${personaSigefanbTable.apellidos})`,
       assigneeId: userTable.id,
-      assigneeCedula: militarPerfilTable.cedula,
-      assigneeGrado: militarPerfilTable.grado,
-      assigneeComponente: militarPerfilTable.componente,
-      assigneeUnidad: militarPerfilTable.unidad,
+      assigneeCedula: sql<
+        string | null
+      >`coalesce(${militarPerfilTable.cedula}, ${personaSigefanbTable.cedula})`,
+      assigneeGrado: sql<
+        string | null
+      >`coalesce(${militarPerfilTable.grado}, ${personaSigefanbTable.grado})`,
+      assigneeComponente: sql<
+        string | null
+      >`coalesce(${militarPerfilTable.componente}, ${personaSigefanbTable.componente})`,
+      assigneeUnidad: sql<
+        string | null
+      >`coalesce(${militarPerfilTable.unidad}, ${personaSigefanbTable.unidad})`,
+      assigneeCargo: sql<
+        string | null
+      >`coalesce(${militarPerfilTable.cargo}, ${personaSigefanbTable.cargo})`,
+      assigneeCategoria: sql<
+        string | null
+      >`coalesce(${militarPerfilTable.categoria}, ${personaSigefanbTable.categoria})`,
+      assigneeNacionalidad: sql<
+        string | null
+      >`coalesce(${militarPerfilTable.nacionalidad}, ${personaSigefanbTable.nacionalidad})`,
+      assigneeTelefono: sql<
+        string | null
+      >`coalesce(${militarPerfilTable.telefono}, ${personaSigefanbTable.telefono})`,
+      assigneeCorreo: sql<
+        string | null
+      >`coalesce(${militarPerfilTable.correo}, ${personaSigefanbTable.correo})`,
+      assigneeEsExterno: sql<boolean>`(${taskTable.userId} IS NULL AND ${taskTable.responsablePersonaId} IS NOT NULL)`,
       projectId: taskTable.projectId,
       workspaceId: projectTable.workspaceId,
       projectConfidentialityLevel: projectTable.confidentialityLevel,
@@ -65,6 +102,10 @@ async function getTask(taskId: string, board = false, userId?: string) {
       orderReviewedBy: taskTable.orderReviewedBy,
       orderReviewComment: taskTable.orderReviewComment,
       orderSealHash: taskTable.orderSealHash,
+      ejeId: taskTable.ejeId,
+      objetivoId: taskTable.objetivoId,
+      ejeAccion: taskTable.ejeAccion,
+      objetivoEstrategico: taskTable.objetivoEstrategico,
     })
     .from(taskTable)
     .innerJoin(projectTable, eq(taskTable.projectId, projectTable.id))
@@ -72,6 +113,10 @@ async function getTask(taskId: string, board = false, userId?: string) {
     .leftJoin(
       militarPerfilTable,
       eq(taskTable.userId, militarPerfilTable.userId),
+    )
+    .leftJoin(
+      personaSigefanbTable,
+      eq(taskTable.responsablePersonaId, personaSigefanbTable.id),
     )
     .where(eq(taskTable.id, taskId))
     .limit(1);
@@ -115,9 +160,17 @@ async function getTask(taskId: string, board = false, userId?: string) {
   }
 
   const { createdBy: _createdBy, ...taskRow } = task[0];
+  const unidadesMap = await getTaskUnidadesMap([taskId]);
+  const unidades = unidadesMap.get(taskId) ?? [];
+  const taskWithUnidades = {
+    ...taskRow,
+    ...maskTaskAssigneeFields(taskRow),
+    unidades,
+    unidadesCompletadoPct: calcularPorcentajeOrden(unidades).completadoPct,
+  };
 
-  if (!board) return taskRow;
-  const { workspaceId, ...result } = taskRow;
+  if (!board) return taskWithUnidades;
+  const { workspaceId, ...result } = taskWithUnidades;
   if (!workspaceId) return result;
   const parent = alias(taskTable, "parent");
   const parents = await db

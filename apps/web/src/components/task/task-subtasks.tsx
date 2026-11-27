@@ -105,22 +105,30 @@ export default function TaskSubtasks({
     setFocusedIndex(-1);
   }, []);
 
-  const buildTaskObject = (subtask: (typeof subtasks)[number]): Task => ({
-    id: subtask.task.id,
-    title: subtask.task.title,
-    number: subtask.task.number,
-    description: null,
-    status: subtask.task.status,
-    priority: subtask.task.priority,
-    startDate: null,
-    dueDate: null,
-    position: null,
-    createdAt: "",
-    userId: subtask.task.userId,
-    assigneeId: subtask.task.userId,
-    assigneeName: subtask.task.assigneeName,
-    projectId: subtask.task.projectId,
-  });
+  const buildTaskObject = (subtask: (typeof subtasks)[number]): Task => {
+    const raw = subtask.task as typeof subtask.task & {
+      responsablePersonaId?: string | null;
+      assigneeEsExterno?: boolean;
+    };
+    return {
+      id: subtask.task.id,
+      title: subtask.task.title,
+      number: subtask.task.number,
+      description: null,
+      status: subtask.task.status,
+      priority: subtask.task.priority,
+      startDate: null,
+      dueDate: null,
+      position: null,
+      createdAt: "",
+      userId: subtask.task.userId,
+      responsablePersonaId: raw.responsablePersonaId ?? null,
+      assigneeEsExterno: raw.assigneeEsExterno,
+      assigneeId: subtask.task.userId,
+      assigneeName: subtask.task.assigneeName,
+      projectId: subtask.task.projectId,
+    };
+  };
 
   const getTargetTasks = (currentTask: Task): Task[] => {
     if (hasSelection && selectedIds.has(currentTask.id)) {
@@ -373,9 +381,10 @@ export default function TaskSubtasks({
         </div>
 
         {isAdding && canEdit && canCreate && (
-          <div className="flex items-center gap-2 px-1 pt-1">
+          <div className="flex flex-wrap items-center gap-2 px-1 pt-1 sm:flex-nowrap">
             <Input
               size="sm"
+              className="min-h-11 xl:min-h-8 min-w-[180px] flex-1"
               placeholder={t("tasks:subtasks.inputPlaceholder")}
               value={newTitle}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
@@ -393,6 +402,7 @@ export default function TaskSubtasks({
             />
             <Button
               size="xs"
+              className="min-h-11 xl:min-h-7 px-3"
               onClick={handleAddSubtask}
               disabled={
                 !newTitle.trim() || createTask.isPending || !canCreateSubtask
@@ -403,6 +413,7 @@ export default function TaskSubtasks({
             <Button
               variant="ghost"
               size="xs"
+              className="min-h-11 xl:min-h-7 px-3"
               onClick={() => {
                 setIsAdding(false);
                 setNewTitle("");

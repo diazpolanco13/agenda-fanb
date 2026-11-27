@@ -51,6 +51,7 @@ export function ProjectSearch({ value, onChange }: ProjectSearchProps) {
           <Button
             variant="ghost"
             size="icon-sm"
+            className="size-11 xl:size-7"
             aria-label={label}
             onClick={() => setOpen(true)}
           />

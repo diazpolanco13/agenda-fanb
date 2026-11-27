@@ -3,7 +3,7 @@
 
 <head>
   <meta charset="UTF-8" />
-  <title>AGENDA · MPPD</title>
+  <title>Agenda</title>
   <meta name="robots" content="noindex, nofollow, noarchive" />
   <meta name="googlebot" content="noindex, nofollow, noarchive" />
   <meta name="referrer" content="no-referrer" />
@@ -11,11 +11,11 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="title" content="AGENDA · MPPD" />
+  <meta name="title" content="Agenda" />
   <meta name="description"
-    content="Sistema de Gestión de Agenda Ministerial, Reuniones, Acuerdos y Tareas — Ministerio del Poder Popular para la Defensa." />
-  <meta name="application-name" content="AGENDA" />
-  <meta name="apple-mobile-web-app-title" content="AGENDA" />
+    content="Sistema de gestión de agenda, reuniones, acuerdos y tareas." />
+  <meta name="application-name" content="Agenda" />
+  <meta name="apple-mobile-web-app-title" content="Agenda" />
 
   <link rel="icon" type="image/png" href="/favicon.png" />
   <link rel="shortcut icon" href="/favicon.png" />
@@ -33,7 +33,10 @@
         var root = document.documentElement;
         root.style.setProperty("--agenda-font-scale", String(factors[scaleKey]));
         root.dataset.fontScale = scaleKey;
-        if (prefs && prefs.highContrast) root.classList.add("high-contrast");
+        var hc = prefs && typeof prefs.highContrast === "boolean"
+          ? prefs.highContrast
+          : window.localStorage.getItem("agenda-alto-contraste-defecto") === "1";
+        if (hc) root.classList.add("high-contrast");
         var rm = prefs && prefs.reduceMotion ? prefs.reduceMotion : "system";
         var sysReduce =
           typeof window.matchMedia === "function" &&

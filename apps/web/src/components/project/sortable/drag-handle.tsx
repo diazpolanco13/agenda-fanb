@@ -26,7 +26,7 @@ export function DragHandle({
       type="button"
       aria-label={label}
       className={cn(
-        "-mx-1 flex shrink-0 cursor-grab touch-none items-center justify-center rounded-sm px-1 py-1 text-muted-foreground/40 outline-none transition-colors hover:text-muted-foreground focus-visible:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing group-hover/row:text-muted-foreground/70",
+        "-mx-1 flex min-h-11 min-w-11 shrink-0 cursor-grab touch-none items-center justify-center rounded-sm px-1 py-1 text-muted-foreground/40 outline-none transition-colors hover:text-muted-foreground focus-visible:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing group-hover/row:text-muted-foreground/70 xl:min-h-0 xl:min-w-0",
         className,
       )}
       {...handleProps}

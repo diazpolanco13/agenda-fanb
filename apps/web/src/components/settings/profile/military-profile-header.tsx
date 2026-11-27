@@ -75,7 +75,7 @@ export function MilitaryProfileHeader({
     return (
       <div className="rounded-xl border border-border/80 bg-card p-5 sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6">
-          <div className="size-20 shrink-0 animate-pulse rounded-full bg-muted sm:size-24" />
+          <div className="w-20 aspect-[3/4] shrink-0 animate-pulse rounded-xl bg-muted sm:w-24" />
           <div className="flex-1 space-y-2.5">
             <div className="h-5 w-48 animate-pulse rounded bg-muted" />
             <div className="h-4 w-72 max-w-full animate-pulse rounded bg-muted/80" />
@@ -95,14 +95,15 @@ export function MilitaryProfileHeader({
         <ResponsableAvatar
           userId={user?.id}
           name={user?.name}
+          fotoUrl={militar?.fotoUrl}
           image={user?.image}
           cedula={militar?.cedula ?? null}
           nacionalidad={militar?.nacionalidad ?? null}
           grado={effectiveRank}
           componente={effectiveComponent}
           unidad={effectiveUnit}
-          size="lg"
-          className="size-20 text-xl sm:size-24 sm:text-2xl"
+          size="ficha"
+          formato="retrato"
         />
 
         <div className="min-w-0 flex-1 space-y-2.5">
@@ -140,7 +141,10 @@ export function MilitaryProfileHeader({
           </div>
 
           <div className="space-y-1">
-            <h2 className="truncate text-lg font-semibold tracking-tight text-foreground sm:text-xl">
+            <h2
+              className="line-clamp-2 break-words text-lg font-semibold tracking-tight text-foreground sm:text-xl"
+              title={user?.name || "Usuario institucional"}
+            >
               {user?.name || "Usuario institucional"}
             </h2>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
@@ -160,7 +164,9 @@ export function MilitaryProfileHeader({
                   {maskedCedula}
                 </span>
               ) : user?.email ? (
-                <span className="truncate">{user.email}</span>
+                <span className="truncate" title={user.email}>
+                  {user.email}
+                </span>
               ) : null}
             </div>
           </div>
@@ -180,7 +186,10 @@ export function MilitaryProfileHeader({
                 </span>
               ) : null}
               {effectiveUnit ? (
-                <span className="min-w-0 truncate text-muted-foreground">
+                <span
+                  className="min-w-0 line-clamp-2 break-words text-muted-foreground"
+                  title={effectiveUnit}
+                >
                   {effectiveUnit}
                 </span>
               ) : null}

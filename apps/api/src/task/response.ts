@@ -1,6 +1,7 @@
 import { activityListSchema } from "../activity/response";
 import { customFieldValueListSchema } from "../custom-field/response";
 import { externalLinkListSchema } from "../external-link/response";
+import { taskUnidadSummarySchema } from "../grandes-unidades/helpers";
 import { labelListSchema } from "../label/response";
 import { nullableResponseTimestamp, responseTimestamp, z } from "../openapi";
 import { taskRelationWithTasksListSchema } from "../task-relation/response";
@@ -25,6 +26,29 @@ const orderAndConfidentialityFields = {
   orderReviewComment: z.string().nullable().optional(),
   orderSealHash: z.string().nullable().optional(),
   projectConfidentialityLevel: z.string().nullable().optional(),
+};
+
+const responsablePersonaFields = {
+  responsablePersonaId: z.string().nullable().optional(),
+  assigneeEsExterno: z.boolean().optional(),
+  assigneeCedulaEnmascarada: z.string().nullable().optional(),
+  assigneeFotoUrl: z.string().nullable().optional(),
+  assigneeNombres: z.string().nullable().optional(),
+  assigneeApellidos: z.string().nullable().optional(),
+  assigneeTelefono: z.string().nullable().optional(),
+  assigneeCorreo: z.string().nullable().optional(),
+  assigneeCargo: z.string().nullable().optional(),
+  assigneeCategoria: z.string().nullable().optional(),
+  assigneeNacionalidad: z.string().nullable().optional(),
+};
+
+const granUnidadAndObjetivoFields = {
+  ejeId: z.string().nullable().optional(),
+  objetivoId: z.string().nullable().optional(),
+  ejeAccion: z.string().nullable().optional(),
+  objetivoEstrategico: z.string().nullable().optional(),
+  unidades: z.array(taskUnidadSummarySchema).optional(),
+  unidadesCompletadoPct: z.number().int().nullable().optional(),
 };
 
 export const taskSchema = z
@@ -59,6 +83,8 @@ export const taskSchema = z
       .array(z.object({ fieldId: z.string(), value: z.string() }))
       .optional(),
     ...orderAndConfidentialityFields,
+    ...responsablePersonaFields,
+    ...granUnidadAndObjetivoFields,
   })
   .openapi("Task");
 
@@ -163,6 +189,8 @@ export const boardTaskSchema = z
     labels: z.array(taskLabelSchema),
     externalLinks: z.array(taskExternalLinkSchema),
     ...orderAndConfidentialityFields,
+    ...responsablePersonaFields,
+    ...granUnidadAndObjetivoFields,
   })
   .openapi("BoardTask");
 
@@ -380,6 +408,8 @@ export const assignedTasksSchema = z
           assigneeUnidad: z.string().nullable().optional(),
           labels: z.array(taskLabelSchema),
           ...orderAndConfidentialityFields,
+          ...responsablePersonaFields,
+          ...granUnidadAndObjetivoFields,
         })
         .openapi("AssignedTask"),
     ),
@@ -425,7 +455,6 @@ export const delegatedTasksSchema = z
         assigneeComponente: z.string().nullable(),
         assigneeUnidad: z.string().nullable(),
         assigneeInsignia: z.string().nullable(),
-        assigneeFotoUrl: z.string().nullable(),
         overdueDays: z.number(),
         lastActivityAt: responseTimestamp,
         lastActivityType: z.string().nullable(),
@@ -436,6 +465,8 @@ export const delegatedTasksSchema = z
         }),
         labels: z.array(taskLabelSchema),
         ...orderAndConfidentialityFields,
+        ...responsablePersonaFields,
+        ...granUnidadAndObjetivoFields,
       }),
     ),
     total: z.number(),

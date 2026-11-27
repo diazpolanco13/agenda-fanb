@@ -18,7 +18,7 @@ export const userSessionParam = z.object({
 
 export const uiPreferencesBody = z.object({
   fontScale: z.enum(["normal", "large", "xlarge", "xxlarge"]).optional(),
-  highContrast: z.boolean().optional(),
+  highContrast: z.boolean().nullable().optional(),
   reduceMotion: z.enum(["system", "always", "never"]).optional(),
 });
 

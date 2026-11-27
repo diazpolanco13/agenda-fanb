@@ -9,7 +9,10 @@ export function AuditLogHead() {
 
   return (
     <div role="row" className="hidden h-8 items-center gap-4 px-4 md:flex">
-      <div role="columnheader" className="flex-1 text-xs text-muted-foreground">
+      <div
+        role="columnheader"
+        className="min-w-[200px] flex-1 text-xs text-muted-foreground"
+      >
         {t("settings:adminAuditLog.columns.action")}
       </div>
       <div

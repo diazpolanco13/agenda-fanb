@@ -6,6 +6,7 @@ function useGetNotifications(workspaceId?: string) {
     queryKey: ["notifications", workspaceId],
     queryFn: () => getNotifications(workspaceId),
     enabled: Boolean(workspaceId),
+    staleTime: 60_000,
   });
 }
 

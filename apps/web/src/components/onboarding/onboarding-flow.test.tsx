@@ -150,10 +150,21 @@ const trialBilling = {
 async function walkToProject({
   cloud = false,
   smtp = false,
+  invitacionesPorCorreo = false,
   usage = "team",
-}: { cloud?: boolean; smtp?: boolean; usage?: "solo" | "team" } = {}) {
+}: {
+  cloud?: boolean;
+  smtp?: boolean;
+  invitacionesPorCorreo?: boolean;
+  usage?: "solo" | "team";
+} = {}) {
   m.config.mockReturnValue({
-    data: { isCloud: cloud, billingEnabled: cloud, hasSmtp: smtp },
+    data: {
+      isCloud: cloud,
+      billingEnabled: cloud,
+      hasSmtp: smtp,
+      invitacionesPorCorreo,
+    },
     isPending: false,
   });
   render(<OnboardingFlow />);
@@ -294,8 +305,17 @@ describe("OnboardingFlow invites", () => {
   const sendButton = () =>
     screen.getByRole("button", { name: "auth:onboarding.invite.send" });
 
+  it("skips invites even with SMTP when invitacionesPorCorreo is false", async () => {
+    await createWorkspace({ smtp: true, invitacionesPorCorreo: false });
+
+    expect(
+      await screen.findByText("auth:onboarding.ready.title"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("auth:onboarding.invite.title")).toBeNull();
+  });
+
   it("invites each filled address once and moves on", async () => {
-    await createWorkspace({ smtp: true });
+    await createWorkspace({ smtp: true, invitacionesPorCorreo: true });
     const [first, second] = await screen.findAllByPlaceholderText(
       "auth:onboarding.cloud.invite.emailPlaceholder",
     );
@@ -320,7 +340,7 @@ describe("OnboardingFlow invites", () => {
         ? Promise.reject(new Error("already a member"))
         : Promise.resolve({ id: "invite-1" }),
     );
-    await createWorkspace({ smtp: true });
+    await createWorkspace({ smtp: true, invitacionesPorCorreo: true });
     const [first, second] = await screen.findAllByPlaceholderText(
       "auth:onboarding.cloud.invite.emailPlaceholder",
     );
@@ -353,7 +373,7 @@ describe("OnboardingFlow invites", () => {
   });
 
   it("holds the invite step on a malformed address", async () => {
-    await createWorkspace({ smtp: true });
+    await createWorkspace({ smtp: true, invitacionesPorCorreo: true });
     const [first] = await screen.findAllByPlaceholderText(
       "auth:onboarding.cloud.invite.emailPlaceholder",
     );
@@ -368,7 +388,7 @@ describe("OnboardingFlow invites", () => {
   });
 
   it("can skip invites", async () => {
-    await createWorkspace({ smtp: true });
+    await createWorkspace({ smtp: true, invitacionesPorCorreo: true });
     fireEvent.click(
       await screen.findByRole("button", {
         name: "auth:onboarding.cloud.invite.skip",
@@ -489,7 +509,7 @@ describe("OnboardingFlow access", () => {
 
   it("explains the restriction instead of offering a flow that would fail", async () => {
     m.config.mockReturnValue({
-      data: { disableWorkspaceCreation: true },
+      data: { disableWorkspaceCreation: true, invitacionesPorCorreo: false },
       isPending: false,
     });
     render(<OnboardingFlow />);
@@ -498,8 +518,8 @@ describe("OnboardingFlow access", () => {
     expect(restricted()).toBeInTheDocument();
     expect(creationForm()).not.toBeInTheDocument();
     expect(
-      screen.getByText("auth:onboarding.restrictedCheckInvitations"),
-    ).toBeInTheDocument();
+      screen.queryByText("auth:onboarding.restrictedCheckInvitations"),
+    ).toBeNull();
   });
 
   it("still offers the flow to an instance admin when creation is restricted", async () => {

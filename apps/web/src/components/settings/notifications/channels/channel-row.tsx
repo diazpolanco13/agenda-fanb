@@ -78,7 +78,7 @@ export function ChannelRow({
           className={buttonVariants({
             variant: "outline",
             size: "sm",
-            className: "w-24",
+            className: "min-h-11 w-28 xl:min-h-8 xl:w-24",
           })}
         >
           {triggerLabel}

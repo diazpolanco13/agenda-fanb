@@ -35,7 +35,8 @@ export function AuditLogCategorySelect({
       <SelectTrigger
         size="sm"
         aria-label={t("settings:adminAuditLog.categoryLabel")}
-        className="w-full sm:w-44"
+        title={selected?.label}
+        className="min-h-11 w-full sm:w-48 xl:min-h-8 xl:w-44"
       >
         <SelectValue>{selected?.label}</SelectValue>
       </SelectTrigger>

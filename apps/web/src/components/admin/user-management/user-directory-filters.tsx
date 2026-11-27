@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { UserFilterSelect } from "./user-filter-select";
 import {
+  getGradoFilterOptions,
   getRoleFilterOptions,
   hasUserFilters,
   NO_USER_FILTERS,
@@ -12,12 +13,14 @@ import {
 type UserDirectoryFiltersProps = {
   values: UserFilterValues;
   roles: readonly { name: string }[];
+  gradosDisponibles?: readonly string[];
   onChange: (values: UserFilterValues) => void;
 };
 
 export function UserDirectoryFilters({
   values,
   roles,
+  gradosDisponibles = [],
   onChange,
 }: UserDirectoryFiltersProps) {
   const { t } = useTranslation();
@@ -30,19 +33,31 @@ export function UserDirectoryFilters({
     <div
       role="group"
       aria-label={t("settings:adminUsers.filters.label")}
-      className="flex flex-col gap-2 sm:flex-row sm:items-center"
+      className="flex flex-wrap items-center gap-2"
     >
       <UserFilterSelect
-        label={t("settings:adminUsers.filters.status")}
-        value={values.status}
-        options={USER_FILTER_OPTIONS.status}
-        onValueChange={set("status")}
+        label={t("settings:adminUsers.filters.component")}
+        value={values.componente}
+        options={USER_FILTER_OPTIONS.componente}
+        onValueChange={set("componente")}
+      />
+      <UserFilterSelect
+        label={t("settings:adminUsers.filters.rank")}
+        value={values.grado}
+        options={getGradoFilterOptions(gradosDisponibles, values.grado)}
+        onValueChange={set("grado")}
       />
       <UserFilterSelect
         label={t("settings:adminUsers.filters.role")}
         value={values.role}
         options={getRoleFilterOptions(roles)}
         onValueChange={set("role")}
+      />
+      <UserFilterSelect
+        label={t("settings:adminUsers.filters.status")}
+        value={values.status}
+        options={USER_FILTER_OPTIONS.status}
+        onValueChange={set("status")}
       />
       <UserFilterSelect
         label={t("settings:adminUsers.filters.email")}
@@ -55,7 +70,7 @@ export function UserDirectoryFilters({
           type="button"
           variant="ghost"
           size="sm"
-          className="text-muted-foreground"
+          className="min-h-11 text-muted-foreground xl:min-h-8"
           onClick={() => onChange(NO_USER_FILTERS)}
         >
           {t("settings:adminUsers.filters.clear")}

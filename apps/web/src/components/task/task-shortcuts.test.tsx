@@ -73,7 +73,9 @@ vi.mock("@/hooks/queries/workspace/use-active-workspace", () => ({
   default: () => ({ data: undefined }),
 }));
 vi.mock("@/hooks/queries/config/use-get-config", () => ({
-  default: () => ({ data: { disabledIntegrations: ["github", "gitea", "gitlab"] } }),
+  default: () => ({
+    data: { disabledIntegrations: ["github", "gitea", "gitlab"] },
+  }),
 }));
 vi.mock(
   "@/hooks/queries/github-integration/use-get-github-integration",

@@ -27,6 +27,7 @@ import { toast } from "@/lib/toast";
 import useBacklogBulkSelectionStore from "@/store/backlog-bulk-selection";
 import useProjectStore from "@/store/project";
 import type Task from "@/types/task";
+import { MoveTaskDialog } from "@/components/task/move-task-dialog";
 import TaskCardContextMenuContent from "../kanban-board/task-card-context-menu/task-card-context-menu-content";
 import { ContextMenu, ContextMenuTrigger } from "../ui/context-menu";
 import { TaskRowBody } from "../list-view/task-row-body";
@@ -59,6 +60,7 @@ const BacklogTaskRow = memo(function BacklogTaskRow({
   const taskIsCompleted = isTaskCompleted(task.status, projectColumns);
   const { data: workspace } = useActiveWorkspace();
   const [isDeleteTaskModalOpen, setIsDeleteTaskModalOpen] = useState(false);
+  const [isMoveTaskModalOpen, setIsMoveTaskModalOpen] = useState(false);
   const { mutateAsync: deleteTask } = useDeleteTask();
   const toggleSelection = useBacklogBulkSelectionStore(
     (state) => state.toggleSelection,
@@ -188,7 +190,7 @@ const BacklogTaskRow = memo(function BacklogTaskRow({
               workspaceId={workspace?.id ?? ""}
               isCompleted={taskIsCompleted}
               assigneeName={assignee?.user?.name ?? task.assigneeName}
-              assigneeImage={assignee?.user?.image}
+              assigneeImage={assignee?.user?.image ?? task.assigneeImage}
               showPullRequests={false}
             />
           </div>
@@ -203,9 +205,19 @@ const BacklogTaskRow = memo(function BacklogTaskRow({
               workspaceSlug: workspace.slug,
             }}
             onDeleteClick={() => setIsDeleteTaskModalOpen(true)}
+            onMoveClick={() => setIsMoveTaskModalOpen(true)}
           />
         )}
       </ContextMenu>
+
+      {isMoveTaskModalOpen && workspace && (
+        <MoveTaskDialog
+          open={isMoveTaskModalOpen}
+          onOpenChange={setIsMoveTaskModalOpen}
+          task={task}
+          workspaceId={workspace.id}
+        />
+      )}
 
       <AlertDialog
         open={isDeleteTaskModalOpen}

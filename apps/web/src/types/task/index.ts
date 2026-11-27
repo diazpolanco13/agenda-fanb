@@ -1,3 +1,4 @@
+import type { TaskUnidadSummary } from "@/fetchers/grandes-unidades";
 import type { TaskRecurrence } from "./recurrence";
 
 type TaskLabel = {
@@ -37,13 +38,24 @@ type Task = {
   createdAt: string;
   updatedAt?: string;
   userId: string | null;
+  responsablePersonaId?: string | null;
   assigneeId: string | null;
   assigneeName: string | null;
+  assigneeNombres?: string | null;
+  assigneeApellidos?: string | null;
   assigneeImage?: string | null;
   assigneeCedula?: string | null;
+  assigneeCedulaEnmascarada?: string | null;
+  assigneeFotoUrl?: string | null;
   assigneeGrado?: string | null;
   assigneeComponente?: string | null;
   assigneeUnidad?: string | null;
+  assigneeEsExterno?: boolean;
+  assigneeTelefono?: string | null;
+  assigneeCorreo?: string | null;
+  assigneeCargo?: string | null;
+  assigneeCategoria?: string | null;
+  assigneeNacionalidad?: string | null;
   projectId: string;
   columnId?: string | null;
   isSubtask?: boolean;
@@ -66,6 +78,12 @@ type Task = {
   orderReviewedBy?: string | null;
   orderReviewComment?: string | null;
   orderSealHash?: string | null;
+  ejeId?: string | null;
+  objetivoId?: string | null;
+  ejeAccion?: string | null;
+  objetivoEstrategico?: string | null;
+  unidades?: TaskUnidadSummary[];
+  unidadesCompletadoPct?: number | null;
 };
 
 export default Task;

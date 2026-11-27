@@ -43,6 +43,9 @@ export default function useAttachLabelToTask() {
       void queryClient.invalidateQueries({
         queryKey: ["labels", attachedLabel.taskId],
       });
+      void queryClient.invalidateQueries({
+        queryKey: ["task-detail", attachedLabel.taskId],
+      });
 
       if (attachedLabel.workspaceId) {
         void queryClient.invalidateQueries({

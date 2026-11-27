@@ -31,6 +31,7 @@ export function ImportTasksRow({ project }: ImportTasksRowProps) {
       </Button>
       <ImportTasksDialog
         projectId={project.id}
+        workspaceId={project.workspaceId}
         open={open}
         onOpenChange={setOpen}
       />

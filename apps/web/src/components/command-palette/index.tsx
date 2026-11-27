@@ -26,6 +26,10 @@ import {
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import useGetConfig from "@/hooks/queries/config/use-get-config";
 import useActiveWorkspace from "@/hooks/queries/workspace/use-active-workspace";
+import {
+  useCanAltaPorCedula,
+  useInvitacionesPorCorreo,
+} from "@/hooks/use-alta-usuarios-access";
 import { useShortcut } from "@/lib/shortcuts/use-shortcut";
 import type { ShortcutId } from "@/lib/shortcuts/catalog";
 import { authClient } from "@/lib/auth-client";
@@ -55,6 +59,8 @@ function CommandPalette() {
   const { data: session } = authClient.useSession();
   const { data: config } = useGetConfig();
   const isAdmin = hasInstanceAdminRole(session?.user?.role);
+  const invitacionesPorCorreo = useInvitacionesPorCorreo();
+  const canAltaPorCedula = useCanAltaPorCedula();
   const canCreateWorkspace =
     isAdmin || (config !== undefined && !config.disableWorkspaceCreation);
   const [open, setOpen] = useState(false);
@@ -141,6 +147,21 @@ function CommandPalette() {
                 },
               ]
             : []),
+          ...(!invitacionesPorCorreo && canAltaPorCedula
+            ? [
+                {
+                  value: "register-by-cedula",
+                  label: t("navigation:commandPalette.registerByCedula", {
+                    defaultValue: "Dar de alta usuario por cédula",
+                  }),
+                  onRun: () =>
+                    navigate({
+                      to: "/dashboard/settings/admin/users",
+                      search: { crear: "1" },
+                    }),
+                },
+              ]
+            : []),
           {
             value: "theme-light",
             label: t("navigation:commandPalette.lightTheme"),
@@ -171,6 +192,8 @@ function CommandPalette() {
       t,
       workspace?.id,
       canCreateWorkspace,
+      invitacionesPorCorreo,
+      canAltaPorCedula,
       openShortcutsPanel,
     ],
   );

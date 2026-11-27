@@ -8,29 +8,57 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
+import {
+  useCanAltaPorCedula,
+  useInvitacionesPorCorreo,
+} from "@/hooks/use-alta-usuarios-access";
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 
 export function NavSecondary() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { canInviteUsers } = useWorkspacePermission();
+  const invitacionesPorCorreo = useInvitacionesPorCorreo();
+  const canAltaPorCedula = useCanAltaPorCedula();
   const [isInviteOpen, setIsInviteOpen] = useState(false);
 
   return (
     <>
       <SidebarMenu className="gap-0.5">
-        {canInviteUsers() && (
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              size="default"
-              className="h-8 text-sm"
-              onClick={() => setIsInviteOpen(true)}
-            >
-              <UserPlus aria-hidden="true" />
-              <span>{t("navigation:sidebar.invitePeople")}</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        )}
+        {invitacionesPorCorreo
+          ? canInviteUsers() && (
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  size="default"
+                  className="h-8 text-sm"
+                  onClick={() => setIsInviteOpen(true)}
+                >
+                  <UserPlus aria-hidden="true" />
+                  <span>{t("navigation:sidebar.invitePeople")}</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            )
+          : canAltaPorCedula && (
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  size="default"
+                  className="h-8 text-sm"
+                  onClick={() =>
+                    navigate({
+                      to: "/dashboard/settings/admin/users",
+                      search: { crear: "1" },
+                    })
+                  }
+                >
+                  <UserPlus aria-hidden="true" />
+                  <span>
+                    {t("navigation:sidebar.registerByCedula", {
+                      defaultValue: "Dar de alta por cédula",
+                    })}
+                  </span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            )}
         <SidebarMenuItem>
           <SidebarMenuButton
             size="default"
@@ -45,10 +73,12 @@ export function NavSecondary() {
         </SidebarMenuItem>
       </SidebarMenu>
 
-      <InviteTeamMemberModal
-        open={isInviteOpen}
-        onClose={() => setIsInviteOpen(false)}
-      />
+      {invitacionesPorCorreo ? (
+        <InviteTeamMemberModal
+          open={isInviteOpen}
+          onClose={() => setIsInviteOpen(false)}
+        />
+      ) : null}
     </>
   );
 }

@@ -65,6 +65,7 @@ export function NtfyChannelPanel({
         >
           <Input
             autoComplete="off"
+            className="[&_input]:min-h-11 xl:[&_input]:min-h-8"
             id={serverUrlId}
             onChange={(event) => setServerUrl(event.target.value)}
             placeholder={t("settings:notificationsPage.ntfyServerPlaceholder")}
@@ -79,6 +80,7 @@ export function NtfyChannelPanel({
         >
           <Input
             autoComplete="off"
+            className="[&_input]:min-h-11 xl:[&_input]:min-h-8"
             id={topicId}
             onChange={(event) => setTopic(event.target.value)}
             placeholder={t("settings:notificationsPage.ntfyTopicPlaceholder")}
@@ -101,6 +103,7 @@ export function NtfyChannelPanel({
         >
           <Input
             autoComplete="off"
+            className="[&_input]:min-h-11 xl:[&_input]:min-h-8"
             id={tokenId}
             onChange={(event) => setToken(event.target.value)}
             placeholder={t("settings:notificationsPage.ntfyTokenPlaceholder")}

@@ -1,30 +1,40 @@
 import { UnassignedAvatar } from "@/components/common/unassigned-avatar";
-import { ResponsableHoverCard } from "@/components/responsable-hover-card";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { useResponsableFoto } from "@/hooks/use-responsable-foto";
+import { ResponsableTarjeta } from "@/components/responsables/responsable-tarjeta";
+import {
+  PERSONA_FOTO_SIZE_CLASSES,
+  PersonaFoto,
+  type PersonaFotoFormato,
+  type PersonaFotoSize,
+} from "@/components/shared/persona-foto";
 import { cn } from "@/lib/cn";
 
-export type ResponsableAvatarSize = "xs" | "sm" | "md" | "lg";
-
-const SIZE_CLASSES: Record<ResponsableAvatarSize, string> = {
-  xs: "size-4.5 text-[9px]",
-  sm: "size-6 text-[10px]",
-  md: "size-8 text-xs",
-  lg: "size-14 text-base",
-};
+export type ResponsableAvatarSize = PersonaFotoSize;
 
 type ResponsableAvatarProps = {
   userId?: string | null;
+  personaId?: string | null;
+  esExterno?: boolean;
   name?: string | null;
+  nombres?: string | null;
+  apellidos?: string | null;
+  fotoUrl?: string | null;
   image?: string | null;
   cedula?: string | null;
   nacionalidad?: string | null;
   grado?: string | null;
+  categoria?: string | null;
   componente?: string | null;
   unidad?: string | null;
+  cargo?: string | null;
+  telefono?: string | null;
+  correo?: string | null;
+  workspaceId?: string | null;
   showHoverCard?: boolean;
   assigned?: boolean;
   size?: ResponsableAvatarSize;
+  formato?: PersonaFotoFormato;
+  loading?: "lazy" | "eager";
+  ring?: "auto" | "none";
   className?: string;
   fallbackClassName?: string;
   alt?: string;
@@ -32,85 +42,102 @@ type ResponsableAvatarProps = {
 
 /**
  * Avatar institucional reutilizable para responsables en Gantt, Tablero, Lista,
- * Carga de trabajo y Personas. Delega en `useResponsableFoto` para resolver
- * fotos SIGEFANB con fallback a `image` local o iniciales.
+ * Carga de trabajo, Fichas y Personas. Delega el renderizado en `PersonaFoto`
+ * y opcionalmente envuelve en `ResponsableTarjeta`.
  */
 export function ResponsableAvatar({
   userId,
+  personaId,
+  esExterno,
   name,
+  nombres,
+  apellidos,
+  fotoUrl,
   image,
   cedula,
   nacionalidad,
   grado,
+  categoria,
   componente,
   unidad,
+  cargo,
+  telefono,
+  correo,
+  workspaceId,
   showHoverCard = false,
   assigned = true,
   size = "sm",
+  formato,
+  loading,
+  ring,
   className,
   fallbackClassName,
   alt,
 }: ResponsableAvatarProps) {
-  const { src, initials, swatch, markFailed } = useResponsableFoto({
-    userId,
-    cedula,
-    image,
-    name,
-  });
+  const resolvedFormato: PersonaFotoFormato =
+    formato ?? (size === "ficha" ? "retrato" : "cuadrado");
 
   if (!assigned) {
-    return <UnassignedAvatar className={cn(SIZE_CLASSES[size], className)} />;
+    return (
+      <UnassignedAvatar
+        className={cn(
+          PERSONA_FOTO_SIZE_CLASSES[resolvedFormato][size],
+          className,
+        )}
+      />
+    );
   }
 
+  const isExternal = esExterno ?? Boolean(personaId && !userId);
+
   const avatar = (
-    <Avatar
-      className={cn(
-        SIZE_CLASSES[size],
-        "shrink-0 ring-1 ring-black/10 dark:ring-white/15",
-        className,
-      )}
-    >
-      {src ? (
-        <AvatarImage
-          key={src}
-          src={src}
-          alt={alt ?? name ?? ""}
-          onError={() => markFailed(src)}
-        />
-      ) : null}
-      <AvatarFallback
-        style={
-          fallbackClassName
-            ? undefined
-            : {
-                backgroundColor: swatch.fill,
-                color: swatch.onFill,
-              }
-        }
-        className={cn("font-semibold tracking-tight", fallbackClassName)}
-      >
-        {initials}
-      </AvatarFallback>
-    </Avatar>
+    <PersonaFoto
+      userId={userId}
+      personaId={personaId}
+      esExterno={isExternal}
+      name={name}
+      fotoUrl={fotoUrl}
+      image={image}
+      cedula={cedula}
+      size={size}
+      formato={resolvedFormato}
+      loading={loading}
+      ring={ring}
+      className={className}
+      fallbackClassName={fallbackClassName}
+      alt={alt}
+    />
   );
 
   const hasHoverDetails = Boolean(
-    name || grado || componente || unidad || cedula,
+    name || grado || componente || unidad || cedula || cargo,
   );
   if (showHoverCard && hasHoverDetails) {
     return (
-      <ResponsableHoverCard
-        userId={userId}
-        name={name}
-        image={image}
-        cedula={cedula}
-        nacionalidad={nacionalidad}
-        grado={grado}
-        componente={componente}
-        unidad={unidad}
+      <ResponsableTarjeta
+        responsable={{
+          userId: userId ?? null,
+          personaId: personaId ?? null,
+          esExterno: isExternal,
+          name: name ?? null,
+          nombres,
+          apellidos,
+          fotoUrl,
+          image,
+          cedula,
+          nacionalidad,
+          grado,
+          categoria,
+          componente,
+          unidad,
+          cargo,
+          telefono,
+          correo,
+        }}
+        workspaceId={workspaceId}
       >
         {avatar}
-      </ResponsableHoverCard>
+      </ResponsableTarjeta>
     );
   }
 

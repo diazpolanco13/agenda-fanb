@@ -31,6 +31,10 @@ export const instanceRoleBody = z.object({
       example: "support",
     }),
   permissions: permissionList,
+  veConfidencial: z.boolean().optional().default(false),
+  apruebaOrdenes: z.boolean().optional().default(false),
+  recibeEscalamiento: z.boolean().optional().default(false),
+  restringidoAAsignadas: z.boolean().optional().default(false),
 });
 
 export const instanceRoleParam = z.object({ roleId: z.string().min(1) });
@@ -42,6 +46,10 @@ export const instanceRoleSchema = z
     id: z.string(),
     name: z.string(),
     permissions: z.array(z.enum(CUSTOM_ROLE_PERMISSIONS)),
+    veConfidencial: z.boolean(),
+    apruebaOrdenes: z.boolean(),
+    recibeEscalamiento: z.boolean(),
+    restringidoAAsignadas: z.boolean(),
     userCount: z.number().int().openapi({
       description: "Users who currently have this role.",
     }),

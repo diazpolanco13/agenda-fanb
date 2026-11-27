@@ -1,13 +1,20 @@
 import {
-  INSTITUTIONAL_INSTANCE_ROLE_PERMISSIONS,
-  INSTITUTIONAL_ROLES,
-  type InstitutionalRole,
-} from "@kaneo/permissions";
-import { InfoIcon, Loader2Icon, SearchIcon, XIcon } from "lucide-react";
-import { type FormEvent, useEffect, useMemo, useState } from "react";
+  ArrowLeftIcon,
+  InfoIcon,
+  Loader2Icon,
+  LockIcon,
+  SearchIcon,
+} from "lucide-react";
+import {
+  type FormEvent,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
-import { ResponsableAvatar } from "@/components/responsable-avatar";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -28,195 +35,246 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  buscarPersonalSigefanb,
-  type SigefanbPersonalItem,
-} from "@/fetchers/sigefanb";
+import { obtenerPersonalSigefanb } from "@/fetchers/sigefanb";
 import useCreateAdminUser from "@/hooks/mutations/admin/use-create-admin-user";
-import useAdminAccess from "@/hooks/queries/admin/use-admin-access";
-import useAdminRoles from "@/hooks/queries/admin/use-admin-roles";
+import useAdminUserWorkspaceOptions from "@/hooks/queries/admin/use-admin-user-workspace-options";
 import useGetConfig from "@/hooks/queries/config/use-get-config";
-import { cn } from "@/lib/cn";
-import {
-  componentLogo,
-  normalizeCedulaInput,
-  rankInsignia,
-} from "@/lib/military-assets";
+import { HttpError } from "@/lib/http-error";
+import { normalizeCedulaInput } from "@/lib/military-assets";
 import {
   buildCreateUserRequest,
+  type CreateUserWorkspaceAssignment,
   EMPTY_CREATE_USER_VALUES,
+  formatWorkspaceRoleLabel,
+  type SigefanbPersonalLookup,
 } from "./create-user-values";
 import { getAccountSetupMode } from "./get-account-setup-mode";
+import { InstanceRoleSelect } from "./instance-role-select";
+import { SigefanbPersonaCard } from "./sigefanb-persona-card";
 import type { TemporaryPasswordPayload } from "./temporary-password-dialog";
-import { useInstanceRoleLabel } from "./use-instance-role-label";
 
 type CreateUserDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  initialCedula?: string;
   onTemporaryPassword?: (payload: TemporaryPasswordPayload) => void;
+};
+
+type LookupAlert = {
+  variant: "error" | "warning";
+  message: string;
 };
 
 export function CreateUserDialog({
   open,
   onOpenChange,
+  initialCedula,
   onTemporaryPassword,
 }: CreateUserDialogProps) {
   const { t } = useTranslation();
   const { data: config } = useGetConfig();
   const mode = getAccountSetupMode(config);
-  const { permissions } = useAdminAccess();
-  const { data: roles = [] } = useAdminRoles();
-  const roleLabel = useInstanceRoleLabel();
-
-  const [values, setValues] = useState(EMPTY_CREATE_USER_VALUES);
   const { mutateAsync: createUser, isPending } = useCreateAdminUser();
-  const [nameError, setNameError] = useState(false);
-  const [identifierError, setIdentifierError] = useState<string | null>(null);
+  const { data: workspaceOptions, isLoading: isLoadingWorkspaces } =
+    useAdminUserWorkspaceOptions(open);
 
-  // Estado del buscador SIGEFANB
-  const [sigefanbQuery, setSigefanbQuery] = useState("");
-  const [sigefanbResults, setSigefanbResults] = useState<
-    SigefanbPersonalItem[]
-  >([]);
-  const [isSearchingSigefanb, setIsSearchingSigefanb] = useState(false);
-  const [sigefanbError, setSigefanbError] = useState<string | null>(null);
+  const [nacionalidad, setNacionalidad] = useState<"V" | "E">("V");
+  const [cedulaInput, setCedulaInput] = useState("");
+  const [cedulaInvalid, setCedulaInvalid] = useState(false);
+  const [isConsulting, setIsConsulting] = useState(false);
+  const [lookupAlert, setLookupAlert] = useState<LookupAlert | null>(null);
   const [selectedPersona, setSelectedPersona] =
-    useState<SigefanbPersonalItem | null>(null);
+    useState<SigefanbPersonalLookup | null>(null);
+  const [touchedWorkspaces, setTouchedWorkspaces] = useState(false);
+  const requestIdRef = useRef(0);
+  const autoConsultedRef = useRef<string | null>(null);
+
+  const [values, setValues] = useState(() => ({
+    ...EMPTY_CREATE_USER_VALUES,
+    generarContrasenaTemporal: mode === "noEmail",
+  }));
+
+  const getDefaultWorkspaceSelection = useCallback(():
+    | CreateUserWorkspaceAssignment[]
+    | undefined => {
+    if (!workspaceOptions || workspaceOptions.workspaces.length === 0) {
+      return undefined;
+    }
+    if (!workspaceOptions.defaultWorkspaceId) {
+      return [];
+    }
+    const defaultWs = workspaceOptions.workspaces.find(
+      (ws) => ws.id === workspaceOptions.defaultWorkspaceId,
+    );
+    if (!defaultWs) return [];
+    const safeRole = defaultWs.roles.includes(
+      workspaceOptions.defaultWorkspaceRole,
+    )
+      ? workspaceOptions.defaultWorkspaceRole
+      : defaultWs.roles.includes("member")
+        ? "member"
+        : (defaultWs.roles[0] ?? "member");
+    return [{ workspaceId: defaultWs.id, role: safeRole }];
+  }, [workspaceOptions]);
 
   useEffect(() => {
-    const trimmed = sigefanbQuery.trim();
-    if (!open || trimmed.length < 3) {
-      setSigefanbResults([]);
-      setSigefanbError(null);
-      setIsSearchingSigefanb(false);
-      return;
+    if (!selectedPersona || touchedWorkspaces) return;
+    const defaults = getDefaultWorkspaceSelection();
+    if (defaults !== undefined) {
+      setValues((current) => ({ ...current, workspaces: defaults }));
     }
+  }, [selectedPersona, touchedWorkspaces, getDefaultWorkspaceSelection]);
 
-    let cancelled = false;
-    setIsSearchingSigefanb(true);
-    setSigefanbError(null);
-
-    const timer = window.setTimeout(async () => {
-      try {
-        const items = await buscarPersonalSigefanb(trimmed);
-        if (!cancelled) {
-          setSigefanbResults(items);
-        }
-      } catch (error) {
-        if (!cancelled) {
-          setSigefanbResults([]);
-          setSigefanbError(
-            error instanceof Error && error.message
-              ? error.message
-              : "No se pudo consultar SIGEFANB",
-          );
-        }
-      } finally {
-        if (!cancelled) {
-          setIsSearchingSigefanb(false);
-        }
-      }
-    }, 300);
-
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-  }, [sigefanbQuery, open]);
-
-  const roleOptions = useMemo(() => {
-    const isAdmin = permissions.includes("roles:manage");
-    const institutional = INSTITUTIONAL_ROLES.filter((roleName) => {
-      if (roleName === values.role) return true;
-      if (roleName === "admin") return isAdmin;
-      if (isAdmin) return true;
-      const reqPerms = INSTITUTIONAL_INSTANCE_ROLE_PERMISSIONS[roleName];
-      return reqPerms.every((permission) => permissions.includes(permission));
+  const resetAll = () => {
+    requestIdRef.current += 1;
+    autoConsultedRef.current = null;
+    setNacionalidad("V");
+    setCedulaInput("");
+    setCedulaInvalid(false);
+    setIsConsulting(false);
+    setLookupAlert(null);
+    setSelectedPersona(null);
+    setTouchedWorkspaces(false);
+    setValues({
+      ...EMPTY_CREATE_USER_VALUES,
+      generarContrasenaTemporal: mode === "noEmail",
     });
-    const extras = roles
-      .filter(
-        (role) =>
-          !institutional.includes(role.name as InstitutionalRole) &&
-          (role.name === values.role ||
-            isAdmin ||
-            role.permissions.every((permission) =>
-              permissions.includes(permission),
-            )),
-      )
-      .map((role) => role.name);
-
-    return Array.from(
-      new Set([
-        ...(values.role === "user" ? ["user"] : []),
-        ...institutional,
-        ...extras,
-        ...(values.role !== "user" ? ["user"] : []),
-      ]),
-    );
-  }, [permissions, roles, values.role]);
+  };
 
   const close = () => {
     onOpenChange(false);
-    setValues(EMPTY_CREATE_USER_VALUES);
-    setNameError(false);
-    setIdentifierError(null);
-    setSigefanbQuery("");
-    setSigefanbResults([]);
-    setSigefanbError(null);
-    setSelectedPersona(null);
+    resetAll();
   };
 
-  const handleSelectPersona = (persona: SigefanbPersonalItem) => {
-    setSelectedPersona(persona);
-    setSigefanbQuery("");
-    setSigefanbResults([]);
-    setSigefanbError(null);
-    setNameError(false);
-    setIdentifierError(null);
-    setValues((current) => ({
-      ...current,
-      name: persona.nombreCompleto,
-      cedula: persona.cedula,
-      nacionalidad: persona.nacionalidad,
-      grado: persona.grado,
-      componente: persona.componente ?? "",
-      unidad: persona.unidad ?? "",
-      role: current.role === "user" ? "responsable" : current.role,
-    }));
+  const handleBackToCedula = () => {
+    setSelectedPersona(null);
+    setLookupAlert(null);
+    setCedulaInvalid(false);
   };
 
-  const handleClearPersona = () => {
+  const consultCedula = useCallback(
+    async (rawInput: string, nacOverride?: "V" | "E") => {
+      const normalized = normalizeCedulaInput(rawInput.trim());
+      if (!normalized) {
+        setCedulaInvalid(true);
+        setLookupAlert(null);
+        return;
+      }
+
+      const requestId = ++requestIdRef.current;
+      const activeNac = nacOverride ?? nacionalidad;
+
+      setCedulaInvalid(false);
+      setLookupAlert(null);
+      setIsConsulting(true);
+
+      try {
+        const result = (await obtenerPersonalSigefanb(
+          normalized,
+        )) as SigefanbPersonalLookup | null;
+
+        if (requestIdRef.current !== requestId) return;
+
+        if (!result) {
+          setLookupAlert({
+            variant: "warning",
+            message: t("settings:adminUsers.create.notFound"),
+          });
+          return;
+        }
+
+        const resolvedNac = result.nacionalidad === "E" ? "E" : activeNac;
+        setSelectedPersona({
+          ...result,
+          nacionalidad: resolvedNac,
+        });
+        setTouchedWorkspaces(false);
+        const defaultWorkspaces = getDefaultWorkspaceSelection();
+        setValues({
+          ...EMPTY_CREATE_USER_VALUES,
+          desdeSigefanb: true,
+          name: result.nombreCompleto,
+          cedula: result.cedula,
+          nacionalidad: resolvedNac,
+          grado: result.grado,
+          categoria: result.categoria ?? "",
+          componente: result.componente ?? "",
+          unidad: result.unidad ?? "",
+          cargo: result.cargo ?? "",
+          telefono: result.telefono ?? "",
+          correo: result.correo ?? "",
+          role: "responsable",
+          generarContrasenaTemporal: mode === "noEmail",
+          ...(defaultWorkspaces !== undefined
+            ? { workspaces: defaultWorkspaces }
+            : {}),
+        });
+      } catch (error) {
+        if (requestIdRef.current !== requestId) return;
+        const isUnavailable =
+          error instanceof HttpError && error.status === 503;
+        setLookupAlert({
+          variant: "error",
+          message: isUnavailable
+            ? t("settings:adminUsers.create.sigefanbUnavailable")
+            : error instanceof Error && error.message
+              ? error.message
+              : t("settings:adminUsers.create.sigefanbUnavailable"),
+        });
+      } finally {
+        if (requestIdRef.current === requestId) {
+          setIsConsulting(false);
+        }
+      }
+    },
+    [getDefaultWorkspaceSelection, mode, nacionalidad, t],
+  );
+
+  useEffect(() => {
+    if (!open) {
+      autoConsultedRef.current = null;
+      return;
+    }
+    const raw = initialCedula?.trim();
+    if (!raw) return;
+
+    const detectedNac: "V" | "E" = /^[Ee]-?/.test(raw) ? "E" : "V";
+    const normalized = normalizeCedulaInput(raw);
+    if (!normalized) {
+      setNacionalidad(detectedNac);
+      setCedulaInput(raw);
+      return;
+    }
+
+    if (autoConsultedRef.current === normalized) return;
+    autoConsultedRef.current = normalized;
+    setNacionalidad(detectedNac);
+    setCedulaInput(normalized);
     setSelectedPersona(null);
-    setValues((current) => ({
-      ...current,
-      cedula: "",
-      nacionalidad: "V",
-      grado: "",
-      componente: "",
-      unidad: "",
-    }));
+    void consultCedula(normalized, detectedNac);
+  }, [open, initialCedula, consultCedula]);
+
+  const handleConsult = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    await consultCedula(cedulaInput);
   };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!selectedPersona || selectedPersona.tieneCuentaAgenda) return;
+
     const request = buildCreateUserRequest(values);
-    if (!request) {
-      setNameError(!values.name.trim());
-      const rawCedula = values.cedula?.trim() ?? "";
-      if (rawCedula && !normalizeCedulaInput(rawCedula)) {
-        setIdentifierError("La cédula ingresada no es válida.");
-      } else if (!values.email.trim() && !rawCedula) {
-        setIdentifierError("Indica un correo electrónico o una cédula.");
-      }
-      return;
-    }
+    if (!request) return;
+
     try {
       const created = await createUser(request);
       const tempPassword = created.temporaryPassword;
       const createdName = created.user.name;
-      const createdIdentifier = created.user.cedula
-        ? `${created.user.nacionalidad === "E" ? "E" : "V"}-${created.user.cedula}`
-        : created.user.email;
+      const createdIdentifier = values.cedula?.trim()
+        ? `${values.nacionalidad === "E" ? "E" : "V"}-${values.cedula.trim()}`
+        : created.user.cedula
+          ? `${created.user.nacionalidad === "E" ? "E" : "V"}-${created.user.cedula}`
+          : created.user.email;
       close();
       if (tempPassword) {
         onTemporaryPassword?.({
@@ -230,335 +288,455 @@ export function CreateUserDialog({
     }
   };
 
-  const previewInsignia = selectedPersona
-    ? rankInsignia(
-        selectedPersona.grado,
-        selectedPersona.componente,
-        selectedPersona.unidad,
-      )
-    : null;
-  const previewCompLogo = selectedPersona?.componente
-    ? componentLogo(selectedPersona.componente)
-    : null;
-
   return (
     <Dialog
       open={open}
       onOpenChange={(next) => {
         if (next) onOpenChange(true);
-        else if (!isPending) close();
+        else if (!isPending && !isConsulting) close();
       }}
     >
       <DialogPopup className="sm:max-w-lg">
-        <form className="contents" onSubmit={handleSubmit}>
-          <DialogHeader>
-            <DialogTitle>{t("settings:adminUsers.create.title")}</DialogTitle>
-          </DialogHeader>
-          <DialogPanel>
-            <div className="flex flex-col gap-4">
-              {/* Buscador SIGEFANB */}
-              <div className="space-y-2 rounded-lg border bg-muted/25 p-3">
-                <label
-                  htmlFor="admin-sigefanb-search"
-                  className="block text-xs font-medium text-foreground"
-                >
-                  Buscar en SIGEFANB (cédula o nombre)
-                </label>
-                <div className="relative">
-                  <SearchIcon
-                    className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
-                    aria-hidden="true"
-                  />
-                  <Input
-                    id="admin-sigefanb-search"
-                    type="search"
-                    value={sigefanbQuery}
-                    onChange={(event) => setSigefanbQuery(event.target.value)}
-                    placeholder="Ej. 12345678 o Apellido Nombre"
-                    className="pl-8"
-                    autoComplete="off"
-                  />
+        {!selectedPersona ? (
+          <form className="contents" onSubmit={handleConsult}>
+            <DialogHeader>
+              <DialogTitle>{t("settings:adminUsers.create.title")}</DialogTitle>
+            </DialogHeader>
+            <DialogPanel>
+              <div className="flex flex-col gap-4">
+                <p className="text-xs text-muted-foreground">
+                  {t("settings:adminUsers.create.stepCedulaHelp")}
+                </p>
+
+                <div className="grid grid-cols-[5.5rem_1fr] gap-2.5">
+                  <Field>
+                    <FieldLabel htmlFor="admin-create-user-nacionalidad">
+                      {t("settings:adminUsers.create.nationalityLabel")}
+                    </FieldLabel>
+                    <Select
+                      items={{ V: "V-", E: "E-" }}
+                      value={nacionalidad}
+                      onValueChange={(next) => {
+                        if (next === "V" || next === "E") {
+                          setNacionalidad(next);
+                        }
+                      }}
+                    >
+                      <SelectTrigger
+                        id="admin-create-user-nacionalidad"
+                        className="min-h-11 xl:min-h-8"
+                      >
+                        <SelectValue>{`${nacionalidad}-`}</SelectValue>
+                      </SelectTrigger>
+                      <SelectPopup>
+                        <SelectItem value="V">V-</SelectItem>
+                        <SelectItem value="E">E-</SelectItem>
+                      </SelectPopup>
+                    </Select>
+                  </Field>
+
+                  <Field invalid={cedulaInvalid}>
+                    <FieldLabel htmlFor="admin-create-user-cedula">
+                      {t("settings:adminUsers.create.cedulaLabel")}
+                    </FieldLabel>
+                    <Input
+                      id="admin-create-user-cedula"
+                      name="cedula"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="off"
+                      maxLength={20}
+                      placeholder={t(
+                        "settings:adminUsers.create.cedulaPlaceholder",
+                      )}
+                      className="font-mono [&_input]:min-h-11 xl:[&_input]:min-h-8"
+                      value={cedulaInput}
+                      onChange={(event) => {
+                        setCedulaInput(event.target.value);
+                        setCedulaInvalid(false);
+                        setLookupAlert(null);
+                      }}
+                    />
+                    {cedulaInvalid ? (
+                      <FieldError match>
+                        {t("settings:adminUsers.create.cedulaInvalid")}
+                      </FieldError>
+                    ) : null}
+                  </Field>
                 </div>
-                {isSearchingSigefanb ? (
-                  <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+
+                {lookupAlert ? (
+                  <Alert variant={lookupAlert.variant}>
+                    <InfoIcon />
+                    <AlertDescription>{lookupAlert.message}</AlertDescription>
+                  </Alert>
+                ) : null}
+              </div>
+            </DialogPanel>
+            <DialogFooter>
+              <DialogClose
+                render={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="min-h-11 xl:min-h-8"
+                  />
+                }
+                disabled={isConsulting}
+              >
+                {t("common:actions.cancel")}
+              </DialogClose>
+              <Button
+                type="submit"
+                className="min-h-11 xl:min-h-8"
+                disabled={isConsulting}
+              >
+                {isConsulting ? (
+                  <>
                     <Loader2Icon
-                      className="size-3.5 animate-spin"
+                      className="size-4 animate-spin"
                       aria-hidden="true"
                     />
-                    Consultando SIGEFANB…
+                    {t("settings:adminUsers.create.consulting")}
+                  </>
+                ) : (
+                  <>
+                    <SearchIcon className="size-4" aria-hidden="true" />
+                    {t("settings:adminUsers.create.consultAction")}
+                  </>
+                )}
+              </Button>
+            </DialogFooter>
+          </form>
+        ) : (
+          <form className="contents" onSubmit={handleSubmit}>
+            <DialogHeader>
+              <DialogTitle>{t("settings:adminUsers.create.title")}</DialogTitle>
+            </DialogHeader>
+            <DialogPanel>
+              <div className="flex flex-col gap-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                    <LockIcon className="size-3" aria-hidden="true" />
+                    {t("settings:adminUsers.create.profileReadonlyHint")}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="min-h-11 text-xs xl:min-h-8"
+                    onClick={handleBackToCedula}
+                    disabled={isPending}
+                  >
+                    <ArrowLeftIcon className="size-3.5" aria-hidden="true" />
+                    {t("settings:adminUsers.create.backToCedula")}
+                  </Button>
+                </div>
+
+                {/* Ficha oficial de confirmación (solo lectura) */}
+                <SigefanbPersonaCard persona={selectedPersona} />
+
+                {selectedPersona.tieneCuentaAgenda ? (
+                  <Alert variant="warning">
+                    <InfoIcon />
+                    <AlertDescription>
+                      {t("settings:adminUsers.create.alreadyRegistered")}
+                    </AlertDescription>
+                  </Alert>
+                ) : null}
+
+                {/* Contacto opcional editable */}
+                <div className="space-y-3">
+                  <p className="text-xs font-medium text-muted-foreground">
+                    {t("settings:adminUsers.create.contactSection")}
                   </p>
-                ) : null}
-                {sigefanbError ? (
-                  <p className="text-xs text-destructive">{sigefanbError}</p>
-                ) : null}
-                {sigefanbResults.length > 0 ? (
-                  <div className="max-h-44 divide-y divide-border overflow-y-auto rounded-md border bg-background">
-                    {sigefanbResults.map((persona) => {
-                      const itemInsignia = rankInsignia(
-                        persona.grado,
-                        persona.componente,
-                        persona.unidad,
-                      );
-                      return (
-                        <button
-                          key={persona.cedula}
-                          type="button"
-                          onClick={() => handleSelectPersona(persona)}
-                          className="flex w-full items-center gap-2.5 px-2.5 py-2 text-left transition-colors hover:bg-muted/60"
-                        >
-                          <ResponsableAvatar
-                            name={persona.nombreCompleto}
-                            cedula={persona.cedula}
-                            size="sm"
-                          />
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-1.5">
-                              {itemInsignia ? (
-                                <img
-                                  src={itemInsignia.src}
-                                  alt={itemInsignia.name}
-                                  className={cn(
-                                    "shrink-0 object-contain",
-                                    itemInsignia.shape === "vertical"
-                                      ? "h-4 w-auto"
-                                      : "h-2.5 w-auto",
-                                  )}
-                                />
-                              ) : null}
-                              <span className="truncate text-xs font-medium text-foreground">
-                                {persona.nombreCompleto}
-                              </span>
-                            </div>
-                            <p className="truncate font-mono text-[11px] text-muted-foreground">
-                              {persona.nacionalidad}-{persona.cedula}
-                              {persona.grado ? ` · ${persona.grado}` : ""}
-                              {persona.componente
-                                ? ` · ${persona.componente}`
-                                : ""}
-                            </p>
-                          </div>
-                        </button>
-                      );
-                    })}
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <Field>
+                      <FieldLabel htmlFor="admin-create-user-telefono">
+                        {t("settings:adminUsers.edit.telefono")}
+                      </FieldLabel>
+                      <Input
+                        id="admin-create-user-telefono"
+                        name="telefono"
+                        type="tel"
+                        autoComplete="off"
+                        maxLength={40}
+                        placeholder={t(
+                          "settings:adminUsers.create.telefonoPlaceholder",
+                        )}
+                        className="[&_input]:min-h-11 xl:[&_input]:min-h-8"
+                        value={values.telefono ?? ""}
+                        onChange={(event) =>
+                          setValues((current) => ({
+                            ...current,
+                            telefono: event.target.value,
+                          }))
+                        }
+                      />
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor="admin-create-user-correo">
+                        {t("settings:adminUsers.edit.correoContacto")}
+                      </FieldLabel>
+                      <Input
+                        id="admin-create-user-correo"
+                        name="correo"
+                        type="email"
+                        autoComplete="off"
+                        maxLength={254}
+                        placeholder={t(
+                          "settings:adminUsers.create.correoPlaceholder",
+                        )}
+                        className="[&_input]:min-h-11 xl:[&_input]:min-h-8"
+                        value={values.correo ?? ""}
+                        onChange={(event) =>
+                          setValues((current) => ({
+                            ...current,
+                            correo: event.target.value,
+                          }))
+                        }
+                      />
+                    </Field>
                   </div>
-                ) : null}
+                </div>
 
-                {selectedPersona ? (
-                  <div className="flex items-start gap-3 rounded-md border bg-background p-2.5">
-                    <ResponsableAvatar
-                      name={selectedPersona.nombreCompleto}
-                      cedula={selectedPersona.cedula}
-                      nacionalidad={selectedPersona.nacionalidad}
-                      grado={selectedPersona.grado}
-                      componente={selectedPersona.componente}
-                      unidad={selectedPersona.unidad}
-                      size="md"
-                    />
-                    <div className="min-w-0 flex-1 space-y-0.5">
-                      <div className="flex items-center gap-1.5">
-                        {previewInsignia ? (
-                          <img
-                            src={previewInsignia.src}
-                            alt={previewInsignia.name}
-                            className={cn(
-                              "shrink-0 object-contain",
-                              previewInsignia.shape === "vertical"
-                                ? "h-4.5 w-auto"
-                                : "h-3 w-auto",
-                            )}
-                          />
-                        ) : null}
-                        <span className="truncate text-xs font-semibold text-foreground">
-                          {selectedPersona.nombreCompleto}
-                        </span>
-                      </div>
-                      <p className="font-mono text-[11px] text-muted-foreground">
-                        {selectedPersona.nacionalidad}-{selectedPersona.cedula}
-                        {selectedPersona.grado
-                          ? ` · ${selectedPersona.grado}`
-                          : ""}
-                      </p>
-                      {previewCompLogo || selectedPersona.unidad ? (
-                        <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                          {previewCompLogo ? (
-                            <img
-                              src={previewCompLogo.src}
-                              alt={previewCompLogo.name}
-                              className="size-3.5 shrink-0 object-contain"
-                            />
-                          ) : null}
-                          <span className="truncate">
-                            {selectedPersona.unidad ?? previewCompLogo?.name}
-                          </span>
-                        </div>
-                      ) : null}
+                <Field>
+                  <FieldLabel htmlFor="admin-create-user-role">
+                    {t("settings:adminUsers.edit.role")}
+                  </FieldLabel>
+                  <InstanceRoleSelect
+                    id="admin-create-user-role"
+                    value={values.role}
+                    onValueChange={(role) =>
+                      setValues((current) => ({ ...current, role }))
+                    }
+                  />
+                </Field>
+
+                {/* Espacios de trabajo y rol por espacio */}
+                <div className="space-y-2">
+                  <div>
+                    <p className="text-xs font-medium text-foreground">
+                      {t("settings:adminUsers.create.workspacesLabel", {
+                        defaultValue: "Espacios de trabajo y rol",
+                      })}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">
+                      {t("settings:adminUsers.create.workspacesHelp", {
+                        defaultValue:
+                          "Selecciona uno o varios espacios y el rol del usuario en cada uno.",
+                      })}
+                    </p>
+                  </div>
+
+                  {isLoadingWorkspaces ? (
+                    <div className="flex items-center gap-2 rounded-lg border px-3 py-2.5 text-xs text-muted-foreground">
+                      <Loader2Icon
+                        className="size-3.5 animate-spin"
+                        aria-hidden="true"
+                      />
+                      <span>Cargando espacios…</span>
                     </div>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-xs"
-                      aria-label="Quitar vínculo SIGEFANB"
-                      onClick={handleClearPersona}
-                    >
-                      <XIcon className="size-3.5" aria-hidden="true" />
-                    </Button>
-                  </div>
-                ) : null}
-              </div>
+                  ) : !workspaceOptions ||
+                    workspaceOptions.workspaces.length === 0 ? (
+                    <p className="rounded-lg border border-dashed px-3 py-2 text-xs text-muted-foreground">
+                      {t("settings:adminUsers.create.workspacesEmpty", {
+                        defaultValue: "No hay espacios de trabajo activos.",
+                      })}
+                    </p>
+                  ) : (
+                    <div className="max-h-48 divide-y divide-border overflow-y-auto rounded-lg border">
+                      {workspaceOptions.workspaces.map((ws) => {
+                        const selected = values.workspaces?.find(
+                          (item) => item.workspaceId === ws.id,
+                        );
+                        const isChecked = Boolean(selected);
+                        const defaultRoleForWs = ws.roles.includes(
+                          workspaceOptions.defaultWorkspaceRole,
+                        )
+                          ? workspaceOptions.defaultWorkspaceRole
+                          : ws.roles.includes("member")
+                            ? "member"
+                            : (ws.roles[0] ?? "member");
+                        const roleItems = Object.fromEntries(
+                          ws.roles.map((r) => [r, formatWorkspaceRoleLabel(r)]),
+                        );
+                        const isDefaultWs =
+                          workspaceOptions.defaultWorkspaceId === ws.id;
 
-              <Field invalid={nameError}>
-                <FieldLabel htmlFor="admin-create-user-name">
-                  {t("settings:adminUsers.edit.name")}
-                </FieldLabel>
-                <Input
-                  id="admin-create-user-name"
-                  name="name"
-                  type="text"
-                  autoComplete="off"
-                  required
-                  maxLength={200}
-                  value={values.name}
-                  onChange={(event) => {
-                    setValues((current) => ({
-                      ...current,
-                      name: event.target.value,
-                    }));
-                    setNameError(false);
-                  }}
-                />
-                {nameError ? (
-                  <FieldError match>
-                    {t("settings:adminUsers.create.nameRequired")}
-                  </FieldError>
-                ) : null}
-              </Field>
+                        return (
+                          <div
+                            key={ws.id}
+                            className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
+                          >
+                            <label
+                              htmlFor={`create-user-ws-${ws.id}`}
+                              className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-xs"
+                            >
+                              <Checkbox
+                                id={`create-user-ws-${ws.id}`}
+                                checked={isChecked}
+                                onCheckedChange={(checked) => {
+                                  setTouchedWorkspaces(true);
+                                  setValues((current) => {
+                                    const existing = current.workspaces ?? [];
+                                    if (checked) {
+                                      if (
+                                        existing.some(
+                                          (item) => item.workspaceId === ws.id,
+                                        )
+                                      ) {
+                                        return current;
+                                      }
+                                      return {
+                                        ...current,
+                                        workspaces: [
+                                          ...existing,
+                                          {
+                                            workspaceId: ws.id,
+                                            role: defaultRoleForWs,
+                                          },
+                                        ],
+                                      };
+                                    }
+                                    return {
+                                      ...current,
+                                      workspaces: existing.filter(
+                                        (item) => item.workspaceId !== ws.id,
+                                      ),
+                                    };
+                                  });
+                                }}
+                              />
+                              <span className="truncate font-medium text-foreground">
+                                {ws.name}
+                              </span>
+                              {isDefaultWs ? (
+                                <Badge variant="secondary" size="sm">
+                                  {t(
+                                    "settings:adminUsers.create.defaultWorkspaceBadge",
+                                    { defaultValue: "por defecto" },
+                                  )}
+                                </Badge>
+                              ) : null}
+                            </label>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <Field invalid={Boolean(identifierError)}>
-                  <FieldLabel htmlFor="admin-create-user-cedula">
-                    Cédula de identidad
-                  </FieldLabel>
-                  <Input
-                    id="admin-create-user-cedula"
-                    name="cedula"
-                    type="text"
-                    autoComplete="off"
-                    maxLength={20}
-                    placeholder="V-12345678 (opcional)"
-                    className="font-mono"
-                    value={values.cedula ?? ""}
-                    onChange={(event) => {
-                      setValues((current) => ({
-                        ...current,
-                        cedula: event.target.value,
-                      }));
-                      setIdentifierError(null);
-                    }}
-                  />
-                </Field>
-
-                <Field invalid={Boolean(identifierError)}>
-                  <FieldLabel htmlFor="admin-create-user-email">
-                    {t("settings:adminUsers.edit.email")}
-                  </FieldLabel>
-                  <Input
-                    id="admin-create-user-email"
-                    name="email"
-                    type="email"
-                    autoComplete="off"
-                    required={!values.cedula?.trim()}
-                    maxLength={254}
-                    placeholder={
-                      values.cedula?.trim()
-                        ? "Opcional con cédula"
-                        : "correo@ejemplo.com"
-                    }
-                    value={values.email}
-                    onChange={(event) => {
-                      setValues((current) => ({
-                        ...current,
-                        email: event.target.value,
-                      }));
-                      setIdentifierError(null);
-                    }}
-                  />
-                </Field>
-              </div>
-              {identifierError ? (
-                <p className="text-xs text-destructive">{identifierError}</p>
-              ) : null}
-
-              <Field>
-                <FieldLabel htmlFor="admin-create-user-role">
-                  {t("settings:adminUsers.edit.role")}
-                </FieldLabel>
-                <Select
-                  items={Object.fromEntries(
-                    roleOptions.map((name) => [name, roleLabel(name)]),
+                            {isChecked && selected ? (
+                              <Select
+                                items={roleItems}
+                                value={selected.role}
+                                onValueChange={(nextRole) => {
+                                  if (typeof nextRole !== "string") return;
+                                  setTouchedWorkspaces(true);
+                                  setValues((current) => ({
+                                    ...current,
+                                    workspaces: (current.workspaces ?? []).map(
+                                      (item) =>
+                                        item.workspaceId === ws.id
+                                          ? { ...item, role: nextRole }
+                                          : item,
+                                    ),
+                                  }));
+                                }}
+                              >
+                                <SelectTrigger
+                                  aria-label={t(
+                                    "settings:adminUsers.create.workspaceRoleAria",
+                                    {
+                                      workspace: ws.name,
+                                      defaultValue: `Rol en ${ws.name}`,
+                                    },
+                                  )}
+                                  className="min-h-11 w-40 text-xs xl:min-h-8"
+                                >
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectPopup>
+                                  {ws.roles.map((r) => (
+                                    <SelectItem key={r} value={r}>
+                                      {formatWorkspaceRoleLabel(r)}
+                                    </SelectItem>
+                                  ))}
+                                </SelectPopup>
+                              </Select>
+                            ) : null}
+                          </div>
+                        );
+                      })}
+                    </div>
                   )}
-                  value={values.role}
-                  onValueChange={(next) => {
-                    if (typeof next === "string") {
-                      setValues((current) => ({ ...current, role: next }));
-                    }
-                  }}
+
+                  {workspaceOptions &&
+                  workspaceOptions.workspaces.length > 0 &&
+                  (values.workspaces?.length ?? 0) === 0 ? (
+                    <p className="text-[11px] text-muted-foreground">
+                      {t(
+                        "settings:adminUsers.create.workspacesNoneSelectedHint",
+                        {
+                          defaultValue:
+                            "Si no seleccionas ningún espacio, el usuario deberá crear uno al iniciar sesión.",
+                        },
+                      )}
+                    </p>
+                  ) : null}
+                </div>
+
+                <label
+                  htmlFor="admin-create-user-temp-password"
+                  className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2 text-sm xl:min-h-9"
                 >
-                  <SelectTrigger id="admin-create-user-role">
-                    <SelectValue>{roleLabel(values.role)}</SelectValue>
-                  </SelectTrigger>
-                  <SelectPopup>
-                    {roleOptions.map((name) => (
-                      <SelectItem key={name} value={name}>
-                        {roleLabel(name)}
-                      </SelectItem>
-                    ))}
-                  </SelectPopup>
-                </Select>
-              </Field>
+                  <Checkbox
+                    id="admin-create-user-temp-password"
+                    checked={Boolean(values.generarContrasenaTemporal)}
+                    onCheckedChange={(checked) =>
+                      setValues((current) => ({
+                        ...current,
+                        generarContrasenaTemporal: Boolean(checked),
+                      }))
+                    }
+                  />
+                  <span className="text-xs font-medium text-foreground">
+                    {t("settings:adminUsers.create.generateTempPassword")}
+                  </span>
+                </label>
 
-              <label
-                htmlFor="admin-create-user-temp-password"
-                className="flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2.5 text-sm"
+                {mode === "noEmail" && !values.generarContrasenaTemporal ? (
+                  <Alert variant="warning">
+                    <InfoIcon />
+                    <AlertDescription>
+                      {t("settings:adminUsers.create.hintNoEmail")}
+                    </AlertDescription>
+                  </Alert>
+                ) : null}
+              </div>
+            </DialogPanel>
+            <DialogFooter>
+              <DialogClose
+                render={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="min-h-11 xl:min-h-8"
+                  />
+                }
+                disabled={isPending}
               >
-                <Checkbox
-                  id="admin-create-user-temp-password"
-                  checked={Boolean(values.generarContrasenaTemporal)}
-                  onCheckedChange={(checked) =>
-                    setValues((current) => ({
-                      ...current,
-                      generarContrasenaTemporal: Boolean(checked),
-                    }))
-                  }
-                />
-                <span className="text-xs font-medium text-foreground">
-                  Generar contraseña temporal ahora
-                </span>
-              </label>
-
-              {mode === "noEmail" && !values.generarContrasenaTemporal ? (
-                <Alert variant="warning">
-                  <InfoIcon />
-                  <AlertDescription>
-                    {t("settings:adminUsers.create.hintNoEmail")}
-                  </AlertDescription>
-                </Alert>
-              ) : null}
-            </div>
-          </DialogPanel>
-          <DialogFooter>
-            <DialogClose
-              render={<Button type="button" variant="outline" />}
-              disabled={isPending}
-            >
-              {t("common:actions.cancel")}
-            </DialogClose>
-            <Button type="submit" disabled={isPending}>
-              {isPending
-                ? t("settings:adminUsers.create.creating")
-                : t("settings:adminUsers.create.submit")}
-            </Button>
-          </DialogFooter>
-        </form>
+                {t("common:actions.cancel")}
+              </DialogClose>
+              <Button
+                type="submit"
+                className="min-h-11 xl:min-h-8"
+                disabled={
+                  isPending || Boolean(selectedPersona.tieneCuentaAgenda)
+                }
+              >
+                {isPending
+                  ? t("settings:adminUsers.create.creating")
+                  : t("settings:adminUsers.create.submit")}
+              </Button>
+            </DialogFooter>
+          </form>
+        )}
       </DialogPopup>
     </Dialog>
   );

@@ -59,21 +59,48 @@ export function BulkBar({
   selectAll,
   getFocusedTaskId,
 }: BulkBarProps) {
-  const { t } = useTranslation();
-  const actions = useBulkActions(selectedTaskIds, clearSelection);
-  const options = useBulkOptions(actions);
-  const { mounted, hidden, displayCount } = useToolbarPresence(actions.count);
-  const [commandOpen, setCommandOpen] = useState(false);
+  const count = selectedTaskIds.size;
+  const { mounted, hidden, displayCount } = useToolbarPresence(count);
   useBulkSelectionKeys({
-    hasSelection: actions.count > 0,
+    hasSelection: count > 0,
     selectAll,
     clearSelection,
   });
-  const request = useBulkRequestStore((state) => state.request);
 
   useEffect(() => {
-    if (actions.count === 0) useBulkRequestStore.getState().release();
-  }, [actions.count]);
+    if (count === 0) useBulkRequestStore.getState().release();
+  }, [count]);
+
+  if (!mounted) return null;
+
+  return (
+    <BulkBarContent
+      variant={variant}
+      selectedTaskIds={selectedTaskIds}
+      clearSelection={clearSelection}
+      getFocusedTaskId={getFocusedTaskId}
+      hidden={hidden}
+      displayCount={displayCount}
+    />
+  );
+}
+
+function BulkBarContent({
+  variant,
+  selectedTaskIds,
+  clearSelection,
+  getFocusedTaskId,
+  hidden,
+  displayCount,
+}: Omit<BulkBarProps, "selectAll"> & {
+  hidden: boolean;
+  displayCount: number;
+}) {
+  const { t } = useTranslation();
+  const actions = useBulkActions(selectedTaskIds, clearSelection);
+  const options = useBulkOptions(actions);
+  const [commandOpen, setCommandOpen] = useState(false);
+  const request = useBulkRequestStore((state) => state.request);
 
   useEffect(() => {
     if (request !== "delete" || actions.count === 0) return;
@@ -100,7 +127,6 @@ export function BulkBar({
   };
 
   const can = actions.permissions;
-  if (!mounted) return null;
   if (!can.edit && !can.delete && !can.assign && !can.labels) return null;
 
   const groups: BulkCommandGroup[] = [

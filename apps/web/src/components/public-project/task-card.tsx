@@ -1,14 +1,13 @@
 import { Calendar, CalendarClock, CalendarX } from "lucide-react";
 import { useRef } from "react";
+import { PersonaFoto } from "@/components/shared/persona-foto";
 import { TaskProgressBadges } from "@/components/task/task-progress-badges";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   dueDateStatusColors,
   getDueDateStatus,
   isTaskCompleted,
 } from "@/lib/due-date-status";
 import { formatDateShort } from "@/lib/format";
-import { getInitials } from "@/lib/get-initials";
 import { getPriorityIcon } from "@/lib/priority";
 import type { ExternalLink } from "@/types/external-link";
 import type Task from "@/types/task";
@@ -84,15 +83,12 @@ export function PublicTaskCard({
 
         {task.assigneeName && (
           <div className="flex items-center gap-1.5 mb-2">
-            <Avatar className="h-5 w-5">
-              <AvatarImage
-                src={task.assigneeImage ?? ""}
-                alt={task.assigneeName ?? ""}
-              />
-              <AvatarFallback className="text-[10px] font-medium border border-border/30">
-                {getInitials(task.assigneeName)}
-              </AvatarFallback>
-            </Avatar>
+            <PersonaFoto
+              name={task.assigneeName}
+              image={task.assigneeImage}
+              size="xs"
+              className="size-5"
+            />
             <span className="text-[10px] text-muted-foreground font-medium truncate">
               {task.assigneeName}
             </span>

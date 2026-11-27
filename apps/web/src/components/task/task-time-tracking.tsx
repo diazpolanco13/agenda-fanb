@@ -96,12 +96,12 @@ export function TaskTimeTracking({ taskId }: TaskTimeTrackingProps) {
 
   return (
     <Collapsible open={isOpen} onOpenChange={setIsOpen} className="w-full">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-1.5">
           <CollapsibleTrigger asChild>
             <button
               type="button"
-              className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground transition-colors"
+              className="flex min-h-11 xl:min-h-7 items-center gap-1 rounded-md px-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
             >
               {isOpen ? (
                 <ChevronDown className="size-4" />
@@ -122,7 +122,7 @@ export function TaskTimeTracking({ taskId }: TaskTimeTrackingProps) {
             <Button
               variant="ghost"
               size="xs"
-              className="text-muted-foreground gap-1"
+              className="min-h-11 xl:min-h-7 gap-1 px-2.5 text-muted-foreground"
               onClick={handleStop}
               disabled={isStarting || isStopping || isLoading || isError}
             >
@@ -137,7 +137,7 @@ export function TaskTimeTracking({ taskId }: TaskTimeTrackingProps) {
             <Button
               variant="ghost"
               size="xs"
-              className="text-muted-foreground gap-1"
+              className="min-h-11 xl:min-h-7 gap-1 px-2.5 text-muted-foreground"
               onClick={handleStart}
               disabled={
                 isStarting || isStopping || isLoading || isFetching || isError
@@ -157,7 +157,12 @@ export function TaskTimeTracking({ taskId }: TaskTimeTrackingProps) {
         {isError ? (
           <div role="alert" className="mt-2 text-sm text-destructive">
             {t("tasks:timeTracking.loadError")}
-            <Button variant="ghost" size="xs" onClick={() => void refetch()}>
+            <Button
+              variant="ghost"
+              size="xs"
+              className="min-h-11 xl:min-h-7"
+              onClick={() => void refetch()}
+            >
               {t("tasks:timeTracking.retry")}
             </Button>
           </div>

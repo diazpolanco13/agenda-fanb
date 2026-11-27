@@ -83,6 +83,17 @@ function TaskPageContent({
             projectId={projectId}
             workspaceId={workspaceId}
             deleteHandle={deleteHandle}
+            onMoved={({ destinationProjectId }) =>
+              navigate({
+                to: "/dashboard/workspace/$workspaceId/project/$projectId/task/$taskId",
+                params: {
+                  workspaceId,
+                  projectId: destinationProjectId,
+                  taskId,
+                },
+                replace: true,
+              })
+            }
           />
         ) : null
       }
@@ -140,6 +151,7 @@ function TaskPageContent({
           </p>
           <Button
             variant="outline"
+            className="min-h-11 xl:min-h-9"
             onClick={() =>
               navigate({
                 to: "/dashboard/workspace/$workspaceId/project/$projectId/board",
@@ -159,13 +171,13 @@ function TaskPageContent({
           projectId={projectId}
           workspaceId={workspaceId}
           variant="page"
-          className="mx-auto w-full max-w-2xl px-4 pt-6 pb-16 sm:px-6 xl:pt-12 xl:pb-20"
+          className="mx-auto w-full min-w-0 max-w-2xl px-4 pt-6 pb-16 sm:px-6 xl:pt-12 xl:pb-20"
           properties={
             <PropertyChips
               taskId={taskId}
               projectId={projectId}
               workspaceId={workspaceId}
-              className="pb-5 lg:hidden"
+              className="pb-5 @4xl/main:hidden"
             />
           }
         />

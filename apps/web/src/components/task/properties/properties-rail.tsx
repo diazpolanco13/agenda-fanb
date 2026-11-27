@@ -1,7 +1,16 @@
-import { Calendar, CalendarDays } from "lucide-react";
+import { Calendar, CalendarDays, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { CONFIDENTIALITY_LABELS } from "@/components/confidentiality/confidentiality-badge";
+import { ResponsableCard } from "@/components/responsables/responsable-card";
+import { ResponsableTypeBadge } from "@/components/responsables/responsable-type-badge";
+import {
+  isResponsableAssigned,
+  isResponsableExterno,
+} from "@/components/responsables/responsable-utils";
+import { PersonaNombre } from "@/components/shared/persona-nombre";
+import { Button } from "@/components/ui/button";
 import icons from "@/constants/project-icons";
+import { useUnassignTask } from "@/hooks/mutations/task/use-unassign-task";
 import { getColumnIcon } from "@/lib/column";
 import { cn } from "@/lib/cn";
 import { formatDateShort } from "@/lib/format";
@@ -41,10 +50,25 @@ export function PropertiesRail({
   className,
 }: PropertiesRailProps) {
   const { t } = useTranslation();
-  const { task, project, labels, status, assignee, dueStatus, canMoveTask } =
-    useTaskProperties(taskId, projectId, workspaceId);
+  const {
+    task,
+    project,
+    labels,
+    status,
+    assignee,
+    responsable,
+    dueStatus,
+    canMoveTask,
+    canEditResponsableContact,
+    canInviteResponsable,
+    canAssignResponsable,
+  } = useTaskProperties(taskId, projectId, workspaceId);
+  const { unassignTask, isUnassigning } = useUnassignTask();
 
   if (!task) return null;
+
+  const assigned = isResponsableAssigned(task);
+  const esExterno = isResponsableExterno(task);
 
   const ProjectIcon =
     icons[project?.icon as keyof typeof icons] || icons.Layout;
@@ -85,38 +109,106 @@ export function PropertiesRail({
         </PropertyRow>
 
         <PropertyRow label={t("tasks:assignee.label")}>
-          <TaskAssigneePopover task={task} workspaceId={workspaceId}>
-            <PropertyValue data-task-action="assignee" shortcutId="assignTask">
-              <AssigneeAvatar
-                userId={task.userId}
-                cedula={task.assigneeCedula}
-                grado={task.assigneeGrado}
-                componente={task.assigneeComponente}
-                unidad={task.assigneeUnidad}
-                name={assignee?.user?.name || task.assigneeName}
-                image={assignee?.user?.image}
-                assigned={Boolean(task.userId)}
-              />
-              <span
-                className={cn(
-                  "truncate",
-                  !task.userId && "text-muted-foreground",
-                )}
+          <div className="flex min-w-0 flex-1 items-center gap-1">
+            <TaskAssigneePopover task={task} workspaceId={workspaceId}>
+              <PropertyValue
+                data-task-action="assignee"
+                shortcutId="assignTask"
               >
-                {assignee?.user?.name ||
-                  task.assigneeName ||
-                  t("tasks:popover.assignee.unassigned")}
-              </span>
-            </PropertyValue>
-          </TaskAssigneePopover>
+                <AssigneeAvatar
+                  userId={task.userId}
+                  personaId={task.responsablePersonaId}
+                  esExterno={esExterno}
+                  cedula={task.assigneeCedula}
+                  nacionalidad={task.assigneeNacionalidad}
+                  grado={task.assigneeGrado}
+                  categoria={task.assigneeCategoria}
+                  componente={task.assigneeComponente}
+                  unidad={task.assigneeUnidad}
+                  cargo={task.assigneeCargo}
+                  telefono={task.assigneeTelefono}
+                  correo={task.assigneeCorreo}
+                  workspaceId={workspaceId}
+                  name={assignee?.user?.name || task.assigneeName}
+                  nombres={task.assigneeNombres}
+                  apellidos={task.assigneeApellidos}
+                  fotoUrl={task.assigneeFotoUrl}
+                  image={assignee?.user?.image}
+                  assigned={assigned}
+                />
+                {assigned ? (
+                  <PersonaNombre
+                    grado={task.assigneeGrado}
+                    apellidos={task.assigneeApellidos}
+                    nombres={task.assigneeNombres}
+                    nombreCompleto={assignee?.user?.name || task.assigneeName}
+                    cedula={task.assigneeCedula}
+                    tieneCedula={Boolean(
+                      task.assigneeCedula ||
+                      task.assigneeGrado ||
+                      task.assigneeApellidos ||
+                      task.assigneeNombres ||
+                      task.responsablePersonaId,
+                    )}
+                    className="min-w-0 flex-1"
+                  />
+                ) : (
+                  <span className="truncate text-muted-foreground">
+                    {t("tasks:popover.assignee.unassigned")}
+                  </span>
+                )}
+                {assigned && esExterno ? (
+                  <ResponsableTypeBadge
+                    esExterno
+                    compact
+                    className="ml-auto text-[10px]"
+                  />
+                ) : null}
+              </PropertyValue>
+            </TaskAssigneePopover>
+            {assigned && canAssignResponsable ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label={t("tasks:assignee.remove", {
+                  defaultValue: "Quitar responsable",
+                })}
+                title={t("tasks:assignee.remove", {
+                  defaultValue: "Quitar responsable",
+                })}
+                disabled={isUnassigning}
+                onClick={() => void unassignTask(task)}
+                className="size-11 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive xl:size-7"
+              >
+                <X className="size-3.5" aria-hidden="true" />
+              </Button>
+            ) : null}
+          </div>
         </PropertyRow>
+
+        {responsable ? (
+          <div className="py-1.5 pl-2">
+            <ResponsableCard
+              responsable={responsable}
+              workspaceId={workspaceId}
+              canEditContact={canEditResponsableContact}
+              canInvite={canInviteResponsable}
+              isUnassigning={isUnassigning}
+              onUnassign={
+                canAssignResponsable ? () => unassignTask(task) : undefined
+              }
+              compact
+            />
+          </div>
+        ) : null}
 
         <PropertyRow label={t("tasks:properties.labels")} align="start">
           <TaskLabelsPopover task={task} workspaceId={workspaceId}>
             <PropertyValue
               data-task-action="labels"
               shortcutId="changeLabels"
-              className="h-auto min-h-7.5 py-1.25"
+              className="h-auto min-h-11 xl:min-h-8 py-1.5"
             >
               <LabelsValue labels={labels} />
             </PropertyValue>
@@ -172,7 +264,7 @@ export function PropertiesRail({
               </PropertyValue>
             </TaskMovePopover>
           ) : (
-            <div className="flex h-7.5 min-w-0 items-center gap-2 px-2 font-medium text-[13px] text-foreground [&_svg]:size-3.5 [&_svg]:shrink-0">
+            <div className="flex min-h-11 xl:min-h-8 min-w-0 items-center gap-2 px-2 font-medium text-[13px] text-foreground [&_svg]:size-3.5 [&_svg]:shrink-0">
               {projectValue}
             </div>
           )}

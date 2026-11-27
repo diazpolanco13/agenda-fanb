@@ -31,7 +31,7 @@ function LayoutHeader({ children, className }: HeaderProps) {
   return (
     <header
       className={cn(
-        "flex h-11 shrink-0 gap-2 transition-[width,height] ease-in-out group-has-[[data-collapsible=icon]]/sidebar-wrapper:h-9 border-b border-border/60 bg-background px-3 py-2",
+        "flex min-h-12 xl:min-h-11 shrink-0 gap-2 transition-[width,height] ease-in-out group-has-[[data-collapsible=icon]]/sidebar-wrapper:h-9 border-b border-border/60 bg-background px-3 py-1.5 xl:py-2",
         className,
       )}
     >
@@ -68,9 +68,10 @@ function Layout({ children, className }: LayoutProps) {
     >
       <SidebarProvider
         defaultOpen={sidebarDefaultOpen}
+        className="[--agenda-sidebar-width:14.25rem] lg:[--agenda-sidebar-width:15rem] xl:[--agenda-sidebar-width:18rem]"
         style={
           {
-            "--sidebar-width": "calc(var(--spacing) * 60)",
+            "--sidebar-width": "var(--agenda-sidebar-width, 18rem)",
             "--header-height": "calc(var(--spacing) * 12)",
           } as React.CSSProperties
         }
@@ -78,7 +79,7 @@ function Layout({ children, className }: LayoutProps) {
         <AppSidebar />
         <SidebarInset
           className={cn(
-            "m-0 md:m-2 flex flex-1 flex-col overflow-auto md:rounded-xl md:border md:border-border/70 bg-background",
+            "@container/main m-0 md:m-2 flex flex-1 flex-col overflow-auto md:rounded-xl md:border md:border-border/70 bg-background",
             {
               "before:content-[''] before:absolute before:inset-0 before:bg-cover before:bg-center before:bg-(image:--bg) before:pointer-events-none":
                 background,

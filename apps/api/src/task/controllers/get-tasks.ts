@@ -24,6 +24,7 @@ import {
   externalLinkTable,
   labelTable,
   militarPerfilTable,
+  personaSigefanbTable,
   projectTable,
   taskTable,
   taskRelationTable,
@@ -31,6 +32,12 @@ import {
 } from "../../database/schema";
 import { isRestrictedResponsable } from "../../utils/is-restricted-responsable";
 import { boundedTaskRead, type TaskReadDatabase } from "../bounded-read";
+import { maskTaskAssigneeFields } from "../mask-assignee-fields";
+import { calcularPorcentajeOrden } from "../../grandes-unidades/calculo";
+import {
+  getTaskUnidadesMap,
+  type TaskUnidadSummary,
+} from "../../grandes-unidades/helpers";
 import {
   boardDescription,
   boardProjectDescription,
@@ -228,21 +235,74 @@ async function getTasksPage(
     position: taskTable.position,
     createdAt: taskTable.createdAt,
     userId: taskTable.userId,
-    assigneeName: userTable.name,
+    responsablePersonaId: options.publicOnly
+      ? sql<string | null>`null`
+      : taskTable.responsablePersonaId,
+    assigneeName: options.publicOnly
+      ? userTable.name
+      : sql<
+          string | null
+        >`coalesce(${userTable.name}, ${personaSigefanbTable.nombreCompleto})`,
+    assigneeNombres: options.publicOnly
+      ? sql<string | null>`null`
+      : sql<
+          string | null
+        >`coalesce(${militarPerfilTable.nombres}, ${personaSigefanbTable.nombres})`,
+    assigneeApellidos: options.publicOnly
+      ? sql<string | null>`null`
+      : sql<
+          string | null
+        >`coalesce(${militarPerfilTable.apellidos}, ${personaSigefanbTable.apellidos})`,
     assigneeId: userTable.id,
     assigneeImage: userTable.image,
     assigneeCedula: options.publicOnly
       ? sql<string | null>`null`
-      : militarPerfilTable.cedula,
+      : sql<
+          string | null
+        >`coalesce(${militarPerfilTable.cedula}, ${personaSigefanbTable.cedula})`,
     assigneeGrado: options.publicOnly
       ? sql<string | null>`null`
-      : militarPerfilTable.grado,
+      : sql<
+          string | null
+        >`coalesce(${militarPerfilTable.grado}, ${personaSigefanbTable.grado})`,
     assigneeComponente: options.publicOnly
       ? sql<string | null>`null`
-      : militarPerfilTable.componente,
+      : sql<
+          string | null
+        >`coalesce(${militarPerfilTable.componente}, ${personaSigefanbTable.componente})`,
     assigneeUnidad: options.publicOnly
       ? sql<string | null>`null`
-      : militarPerfilTable.unidad,
+      : sql<
+          string | null
+        >`coalesce(${militarPerfilTable.unidad}, ${personaSigefanbTable.unidad})`,
+    assigneeCargo: options.publicOnly
+      ? sql<string | null>`null`
+      : sql<
+          string | null
+        >`coalesce(${militarPerfilTable.cargo}, ${personaSigefanbTable.cargo})`,
+    assigneeCategoria: options.publicOnly
+      ? sql<string | null>`null`
+      : sql<
+          string | null
+        >`coalesce(${militarPerfilTable.categoria}, ${personaSigefanbTable.categoria})`,
+    assigneeNacionalidad: options.publicOnly
+      ? sql<string | null>`null`
+      : sql<
+          string | null
+        >`coalesce(${militarPerfilTable.nacionalidad}, ${personaSigefanbTable.nacionalidad})`,
+    assigneeTelefono: options.publicOnly
+      ? sql<string | null>`null`
+      : sql<
+          string | null
+        >`coalesce(${militarPerfilTable.telefono}, ${personaSigefanbTable.telefono})`,
+    assigneeCorreo: options.publicOnly
+      ? sql<string | null>`null`
+      : sql<
+          string | null
+        >`coalesce(${militarPerfilTable.correo}, ${personaSigefanbTable.correo})`,
+    assigneeEsExterno: options.publicOnly
+      ? sql<boolean>`false`
+      : sql<boolean>`(${taskTable.userId} IS NULL AND ${taskTable.responsablePersonaId} IS NOT NULL)`,
     projectId: taskTable.projectId,
     projectConfidentialityLevel: projectTable.confidentialityLevel,
     confidentialityLevel: taskTable.confidentialityLevel,
@@ -275,6 +335,16 @@ async function getTasksPage(
     orderSealHash: options.publicOnly
       ? sql<string | null>`null`
       : taskTable.orderSealHash,
+    ejeId: options.publicOnly ? sql<string | null>`null` : taskTable.ejeId,
+    objetivoId: options.publicOnly
+      ? sql<string | null>`null`
+      : taskTable.objetivoId,
+    ejeAccion: options.publicOnly
+      ? sql<string | null>`null`
+      : taskTable.ejeAccion,
+    objetivoEstrategico: options.publicOnly
+      ? sql<string | null>`null`
+      : taskTable.objetivoEstrategico,
   };
 
   const baseQuery = db
@@ -287,10 +357,15 @@ async function getTasksPage(
   const query = (
     options.publicOnly
       ? baseQuery
-      : baseQuery.leftJoin(
-          militarPerfilTable,
-          eq(taskTable.userId, militarPerfilTable.userId),
-        )
+      : baseQuery
+          .leftJoin(
+            militarPerfilTable,
+            eq(taskTable.userId, militarPerfilTable.userId),
+          )
+          .leftJoin(
+            personaSigefanbTable,
+            eq(taskTable.responsablePersonaId, personaSigefanbTable.id),
+          )
   )
     .where(whereClause)
     .orderBy(orderByClause, asc(taskTable.id));
@@ -333,6 +408,19 @@ async function getTasksPage(
           .limit(relatedPageSize)
           .offset(relatedOffset)
       : [];
+
+  const taskUnidadesMap: Map<string, TaskUnidadSummary[]> =
+    !options.publicOnly && taskIds.length > 0
+      ? await getTaskUnidadesMap(taskIds)
+      : new Map();
+
+  const mapTaskUnidades = (taskId: string) => {
+    const unidades = taskUnidadesMap.get(taskId) ?? [];
+    return {
+      unidades,
+      unidadesCompletadoPct: calcularPorcentajeOrden(unidades).completadoPct,
+    };
+  };
 
   const taskLabelsMap = new Map<
     string,
@@ -523,9 +611,11 @@ async function getTasksPage(
       .filter((task) => task.status === column.slug)
       .map((task) => ({
         ...task,
+        ...maskTaskAssigneeFields(task, options.publicOnly),
         subtaskCounts: subtaskCounts.get(task.id) ?? { completed: 0, total: 0 },
         labels: taskLabelsMap.get(task.id) || [],
         externalLinks: taskExternalLinksMap.get(task.id) || [],
+        ...mapTaskUnidades(task.id),
       })),
   }));
 
@@ -533,18 +623,22 @@ async function getTasksPage(
     .filter((task) => task.status === "archived")
     .map((task) => ({
       ...task,
+      ...maskTaskAssigneeFields(task, options.publicOnly),
       subtaskCounts: subtaskCounts.get(task.id) ?? { completed: 0, total: 0 },
       labels: taskLabelsMap.get(task.id) || [],
       externalLinks: taskExternalLinksMap.get(task.id) || [],
+      ...mapTaskUnidades(task.id),
     }));
 
   const plannedTasks = paginatedTasks
     .filter((task) => task.status === "planned")
     .map((task) => ({
       ...task,
+      ...maskTaskAssigneeFields(task, options.publicOnly),
       subtaskCounts: subtaskCounts.get(task.id) ?? { completed: 0, total: 0 },
       labels: taskLabelsMap.get(task.id) || [],
       externalLinks: taskExternalLinksMap.get(task.id) || [],
+      ...mapTaskUnidades(task.id),
     }));
 
   return {

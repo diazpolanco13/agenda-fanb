@@ -55,6 +55,9 @@ function useCreateLabel() {
         void queryClient.invalidateQueries({
           queryKey: ["labels", createdLabel.taskId],
         });
+        void queryClient.invalidateQueries({
+          queryKey: ["task-detail", createdLabel.taskId],
+        });
       }
     },
   });

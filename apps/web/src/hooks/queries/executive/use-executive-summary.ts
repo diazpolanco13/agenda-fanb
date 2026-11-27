@@ -6,8 +6,7 @@ export function useExecutiveSummary(workspaceId: string | undefined) {
     queryKey: ["executive-summary", workspaceId],
     queryFn: () => getExecutiveSummary(workspaceId ?? ""),
     enabled: Boolean(workspaceId),
-    refetchOnMount: "always",
+    staleTime: 30_000,
     refetchInterval: 30_000,
-    refetchOnWindowFocus: "always",
   });
 }

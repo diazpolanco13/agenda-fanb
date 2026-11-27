@@ -15,6 +15,10 @@ import {
   userTable,
 } from "../database/schema";
 import { ApiError } from "../errors/api-error";
+import {
+  getActaMembreteConfig,
+  getInstitutionLogoBytes,
+} from "../institucion/service";
 import assignLabelToTask from "../label/controllers/assign-label-to-task";
 import createLabel from "../label/controllers/create-label";
 import createNotification from "../notification/controllers/create-notification";
@@ -29,8 +33,9 @@ import {
 } from "../openapi";
 import { allocateOrderFolio } from "../ordenes/folio";
 import { assertProjectAccess } from "../project-access/assert-project-access";
+import { normalizeCedulaInput } from "../sigefanb/military-assets";
 import { SigefanbUnavailableError } from "../sigefanb/pools";
-import { provisionarResponsable } from "../sigefanb/provisionar-responsable";
+import { upsertPersonaSigefanb } from "../sigefanb/personas";
 import createTask from "../task/controllers/create-task";
 import { requireUserSession } from "../utils/require-user-session";
 import {
@@ -50,6 +55,8 @@ const ORDEN_LABEL_NAME = "ORDEN";
 
 const candidatoSchema = z.object({
   cedula: z.string(),
+  cedulaEnmascarada: z.string().optional(),
+  personaToken: z.string().optional(),
   nacionalidad: z.enum(["V", "E"]),
   nombreCompleto: z.string(),
   grado: z.string(),
@@ -79,7 +86,9 @@ const ordenSchema = z.object({
   pistas: pistasSchema,
   asignacionModo: z.enum(["auto", "sugerido", "manual", "sin_responsable"]),
   responsableCedula: z.string().nullable(),
+  responsablePersonaToken: z.string().nullable().optional(),
   responsableUserId: z.string().nullable(),
+  responsablePersonaId: z.string().nullable().optional(),
   candidatos: z.array(candidatoSchema),
   plazo: z.string().nullable(),
   plazoTexto: z.string().nullable(),
@@ -137,6 +146,7 @@ const aprobarResponseSchema = z
         projectId: z.string(),
         number: z.number().nullable(),
         userId: z.string().nullable(),
+        responsablePersonaId: z.string().nullable().optional(),
         priority: z.string().nullable(),
         dueDate: nullableResponseTimestamp,
       }),
@@ -463,7 +473,9 @@ async function buildBorradorActaPdfResponse(
   const borrador = await getBorradorWithAccess(c, id, { task: ["read"] });
   const actorUserId = c.get("userId");
 
-  const selectedOrdenes = borrador.ordenes.filter((orden) => orden.seleccionada);
+  const selectedOrdenes = borrador.ordenes.filter(
+    (orden) => orden.seleccionada,
+  );
   const taskIds = [
     ...new Set(
       selectedOrdenes
@@ -524,9 +536,20 @@ async function buildBorradorActaPdfResponse(
     const folio = dbTask?.orderFolio ?? orden.folio ?? "";
     const respUserId = dbTask?.userId ?? orden.responsableUserId ?? null;
     const respUser = respUserId ? userMap.get(respUserId) : undefined;
-    const candidate = orden.responsableCedula
-      ? orden.candidatos.find((cand) => cand.cedula === orden.responsableCedula)
-      : undefined;
+    const candidate = orden.responsablePersonaToken
+      ? (orden.candidatos.find(
+          (cand) => cand.personaToken === orden.responsablePersonaToken,
+        ) ??
+        (orden.responsableCedula
+          ? orden.candidatos.find(
+              (cand) => cand.cedula === orden.responsableCedula,
+            )
+          : undefined))
+      : orden.responsableCedula
+        ? orden.candidatos.find(
+            (cand) => cand.cedula === orden.responsableCedula,
+          )
+        : undefined;
 
     const responsableNombre =
       respUser?.name ??
@@ -554,6 +577,11 @@ async function buildBorradorActaPdfResponse(
     .toISOString()
     .slice(0, 10);
 
+  const [membreteCfg, logoData] = await Promise.all([
+    getActaMembreteConfig(),
+    getInstitutionLogoBytes(),
+  ]);
+
   const pdfBytes = await generateActaPdf({
     titulo,
     fecha,
@@ -561,6 +589,17 @@ async function buildBorradorActaPdfResponse(
     asistentes,
     ordenes: actaOrdenes,
     generadoPor,
+    membrete: {
+      linea1: membreteCfg.linea1,
+      linea2: membreteCfg.linea2,
+      linea3: membreteCfg.linea3,
+      pie: membreteCfg.pie,
+      nombreInstitucion: membreteCfg.nombreInstitucion,
+      nombreApp: membreteCfg.nombreApp,
+      logoUrl: membreteCfg.logoUrl,
+      logoBytes: logoData?.bytes ?? null,
+      logoMimeType: logoData?.contentType ?? null,
+    },
   });
 
   return new Response(Buffer.from(pdfBytes), {
@@ -593,7 +632,13 @@ export const discurso = apiRouter()
       normalizada.tituloSugerido ||
       `Acta de reunión (${formatFechaDisplay(fechaBase) ?? "sin fecha"})`;
 
-    const extraccion = await extraerOrdenesConLlm(normalizada.texto, fechaBase);
+    const extraccion = await extraerOrdenesConLlm(
+      normalizada.texto,
+      fechaBase,
+      {
+        workspaceId: body.workspaceId,
+      },
+    );
     const ordenesResueltas = await resolverResponsablesOrdenes(
       extraccion.ordenes,
     );
@@ -806,6 +851,7 @@ export const discurso = apiRouter()
       projectId: string;
       number: number | null;
       userId: string | null;
+      responsablePersonaId: string | null;
       priority: string | null;
       dueDate: Date | null;
     }[] = [];
@@ -822,21 +868,36 @@ export const discurso = apiRouter()
         body.defaultProyectoId) as string;
 
       let resolvedUserId = orden.responsableUserId ?? undefined;
-      if (orden.responsableCedula && !resolvedUserId) {
+      let resolvedPersonaId = orden.responsablePersonaId ?? undefined;
+      const rawCedulaFallback = orden.responsableCedula
+        ? normalizeCedulaInput(orden.responsableCedula)
+        : null;
+      const candidateToken =
+        orden.responsablePersonaToken ??
+        orden.candidatos.find((cand) => cand.cedula === orden.responsableCedula)
+          ?.personaToken ??
+        null;
+      if (
+        (candidateToken || rawCedulaFallback) &&
+        !resolvedUserId &&
+        !resolvedPersonaId
+      ) {
         try {
-          const provisioned = await provisionarResponsable({
-            cedula: orden.responsableCedula,
+          const result = await upsertPersonaSigefanb({
+            personaToken: candidateToken,
+            cedula: rawCedulaFallback,
             workspaceId: borrador.workspaceId,
             actorUserId: userId,
             ipAddress: audit.ipAddress,
             userAgent: audit.userAgent,
           });
-          resolvedUserId = provisioned.user.id;
+          resolvedPersonaId = result.persona.id;
+          resolvedUserId = result.userId ?? undefined;
         } catch (error) {
           if (error instanceof SigefanbUnavailableError) {
             throw new HTTPException(503, {
               message:
-                "Servicio SIGEFANB temporalmente no disponible al aprovisionar responsables.",
+                "Servicio SIGEFANB temporalmente no disponible al consultar responsables.",
             });
           }
           throw error;
@@ -845,8 +906,7 @@ export const discurso = apiRouter()
 
       const dueDate = parseDueDate(orden.plazo);
       const folio =
-        orden.folio?.trim() ||
-        (await allocateOrderFolio(borrador.workspaceId));
+        orden.folio?.trim() || (await allocateOrderFolio(borrador.workspaceId));
       const descriptionParts = [
         orden.descripcion?.trim() || orden.titulo,
         "",
@@ -859,6 +919,7 @@ export const discurso = apiRouter()
         projectId: targetProjectId,
         currentUserId: userId,
         userId: resolvedUserId,
+        responsablePersonaId: resolvedPersonaId ?? null,
         title: orden.titulo,
         status: "to-do",
         dueDate,
@@ -911,6 +972,7 @@ export const discurso = apiRouter()
         projectId: createdTask.projectId,
         number: createdTask.number ?? null,
         userId: createdTask.userId ?? null,
+        responsablePersonaId: createdTask.responsablePersonaId ?? null,
         priority: createdTask.priority ?? null,
         dueDate: createdTask.dueDate ?? null,
       });
@@ -919,7 +981,9 @@ export const discurso = apiRouter()
         ...orden,
         folio,
         proyectoId: targetProjectId,
-        responsableUserId: resolvedUserId ?? null,
+        responsableUserId: createdTask.userId ?? resolvedUserId ?? null,
+        responsablePersonaId:
+          createdTask.responsablePersonaId ?? resolvedPersonaId ?? null,
         createdTaskId: createdTask.id,
       });
     }

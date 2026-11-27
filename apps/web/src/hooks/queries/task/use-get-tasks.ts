@@ -5,7 +5,7 @@ import { tasksQueryOptions } from "./tasks-query-options";
 export function useGetTasks(
   projectId: string,
   {
-    refetchOnMount = true,
+    refetchOnMount,
     enabled = true,
   }: { refetchOnMount?: boolean; enabled?: boolean } = {},
 ) {
@@ -13,8 +13,8 @@ export function useGetTasks(
   const progress = useBoardProgress(projectId);
   const query = useQuery({
     ...tasksQueryOptions(queryClient, projectId),
-    refetchOnMount,
-    refetchOnWindowFocus: true,
+    staleTime: 15_000,
+    ...(refetchOnMount !== undefined ? { refetchOnMount } : {}),
     enabled: enabled && Boolean(projectId),
   });
   return {

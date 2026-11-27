@@ -10,15 +10,22 @@ import {
   customFieldDefinitionTable,
   customFieldValueTable,
   discursoBorradorTable,
+  ejeAccionTable,
+  estadoAvanceUnidadTable,
   externalLinkTable,
   githubIntegrationTable,
+  granUnidadTable,
   integrationTable,
   invitationTable,
   labelTable,
   militarPerfilTable,
   notificationTable,
+  objetivoMinisterialTable,
+  personaSigefanbTable,
   projectTable,
+  pushSubscriptionTable,
   sessionTable,
+  tareaUnidadTable,
   taskRelationTable,
   taskReminderSentTable,
   taskTable,
@@ -57,7 +64,9 @@ export const userTableRelations = relations(userTable, ({ many, one }) => ({
   sentInvitations: many(invitationTable),
   apikeys: many(apikeyTable),
   militarPerfil: one(militarPerfilTable),
+  personaSigefanb: one(personaSigefanbTable),
   ntfySubscription: one(agendaNtfySubscriptionTable),
+  pushSubscriptions: many(pushSubscriptionTable),
 }));
 
 export const militarPerfilTableRelations = relations(
@@ -67,6 +76,17 @@ export const militarPerfilTableRelations = relations(
       fields: [militarPerfilTable.userId],
       references: [userTable.id],
     }),
+  }),
+);
+
+export const personaSigefanbTableRelations = relations(
+  personaSigefanbTable,
+  ({ one, many }) => ({
+    user: one(userTable, {
+      fields: [personaSigefanbTable.userId],
+      references: [userTable.id],
+    }),
+    tasks: many(taskTable),
   }),
 );
 
@@ -98,6 +118,10 @@ export const workspaceTableRelations = relations(
     assets: many(assetTable),
     invitations: many(invitationTable),
     notificationWorkspaceRules: many(userNotificationWorkspaceRuleTable),
+    grandesUnidades: many(granUnidadTable),
+    ejesAccion: many(ejeAccionTable),
+    estadosAvanceUnidad: many(estadoAvanceUnidadTable),
+    objetivosMinisteriales: many(objetivoMinisterialTable),
   }),
 );
 
@@ -129,6 +153,7 @@ export const projectTableRelations = relations(
     githubIntegration: many(githubIntegrationTable),
     integrations: many(integrationTable),
     notificationWorkspaceProjects: many(userNotificationWorkspaceProjectTable),
+    objetivosMinisteriales: many(objetivoMinisterialTable),
   }),
 );
 
@@ -165,6 +190,10 @@ export const taskTableRelations = relations(taskTable, ({ one, many }) => ({
     references: [userTable.id],
     relationName: "taskAssignee",
   }),
+  responsablePersona: one(personaSigefanbTable, {
+    fields: [taskTable.responsablePersonaId],
+    references: [personaSigefanbTable.id],
+  }),
   creator: one(userTable, {
     fields: [taskTable.createdBy],
     references: [userTable.id],
@@ -174,6 +203,15 @@ export const taskTableRelations = relations(taskTable, ({ one, many }) => ({
     fields: [taskTable.columnId],
     references: [columnTable.id],
   }),
+  eje: one(ejeAccionTable, {
+    fields: [taskTable.ejeId],
+    references: [ejeAccionTable.id],
+  }),
+  objetivo: one(objetivoMinisterialTable, {
+    fields: [taskTable.objetivoId],
+    references: [objetivoMinisterialTable.id],
+  }),
+  tareaUnidades: many(tareaUnidadTable),
   timeEntries: many(timeEntryTable),
   activities: many(activityTable),
   comments: many(commentTable),
@@ -489,6 +527,91 @@ export const agendaNtfySubscriptionTableRelations = relations(
   ({ one }) => ({
     user: one(userTable, {
       fields: [agendaNtfySubscriptionTable.userId],
+      references: [userTable.id],
+    }),
+  }),
+);
+
+export const pushSubscriptionTableRelations = relations(
+  pushSubscriptionTable,
+  ({ one }) => ({
+    user: one(userTable, {
+      fields: [pushSubscriptionTable.userId],
+      references: [userTable.id],
+    }),
+  }),
+);
+
+export const granUnidadTableRelations = relations(
+  granUnidadTable,
+  ({ one, many }) => ({
+    workspace: one(workspaceTable, {
+      fields: [granUnidadTable.workspaceId],
+      references: [workspaceTable.id],
+    }),
+    tareaUnidades: many(tareaUnidadTable),
+  }),
+);
+
+export const ejeAccionTableRelations = relations(
+  ejeAccionTable,
+  ({ one, many }) => ({
+    workspace: one(workspaceTable, {
+      fields: [ejeAccionTable.workspaceId],
+      references: [workspaceTable.id],
+    }),
+    objetivos: many(objetivoMinisterialTable),
+    tasks: many(taskTable),
+  }),
+);
+
+export const estadoAvanceUnidadTableRelations = relations(
+  estadoAvanceUnidadTable,
+  ({ one, many }) => ({
+    workspace: one(workspaceTable, {
+      fields: [estadoAvanceUnidadTable.workspaceId],
+      references: [workspaceTable.id],
+    }),
+    tareaUnidades: many(tareaUnidadTable),
+  }),
+);
+
+export const objetivoMinisterialTableRelations = relations(
+  objetivoMinisterialTable,
+  ({ one, many }) => ({
+    workspace: one(workspaceTable, {
+      fields: [objetivoMinisterialTable.workspaceId],
+      references: [workspaceTable.id],
+    }),
+    project: one(projectTable, {
+      fields: [objetivoMinisterialTable.projectId],
+      references: [projectTable.id],
+    }),
+    eje: one(ejeAccionTable, {
+      fields: [objetivoMinisterialTable.ejeId],
+      references: [ejeAccionTable.id],
+    }),
+    tasks: many(taskTable),
+  }),
+);
+
+export const tareaUnidadTableRelations = relations(
+  tareaUnidadTable,
+  ({ one }) => ({
+    task: one(taskTable, {
+      fields: [tareaUnidadTable.taskId],
+      references: [taskTable.id],
+    }),
+    granUnidad: one(granUnidadTable, {
+      fields: [tareaUnidadTable.granUnidadId],
+      references: [granUnidadTable.id],
+    }),
+    estadoAvance: one(estadoAvanceUnidadTable, {
+      fields: [tareaUnidadTable.estadoId],
+      references: [estadoAvanceUnidadTable.id],
+    }),
+    actualizadoPorUser: one(userTable, {
+      fields: [tareaUnidadTable.actualizadoPor],
       references: [userTable.id],
     }),
   }),

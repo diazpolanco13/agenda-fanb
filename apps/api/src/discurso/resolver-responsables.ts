@@ -1,3 +1,5 @@
+import { buildTokenFotoUrl, signFotoToken } from "../sigefanb/foto-token";
+import { maskCedula } from "../sigefanb/military-assets";
 import { SigefanbUnavailableError } from "../sigefanb/pools";
 import {
   buscarPersonalInteligente,
@@ -29,8 +31,14 @@ function buildPersonQuery(orden: DiscursoOrdenBorrador): string {
 function toDiscursoCandidate(
   candidate: SigefanbSmartCandidate,
 ): DiscursoCandidatoResponsable {
+  const masked = maskCedula(candidate.cedula, candidate.nacionalidad);
+  const personaToken =
+    candidate.personaToken ?? signFotoToken(candidate.cedula);
+  const fotoUrl = buildTokenFotoUrl(candidate.cedula);
   return {
-    cedula: candidate.cedula,
+    cedula: masked,
+    cedulaEnmascarada: masked,
+    personaToken,
     nacionalidad: candidate.nacionalidad,
     nombreCompleto: candidate.nombreCompleto,
     grado: candidate.grado,
@@ -38,7 +46,7 @@ function toDiscursoCandidate(
     unidad: candidate.unidad,
     sexo: candidate.sexo,
     insignia: candidate.insignia,
-    fotoUrl: candidate.fotoUrl,
+    fotoUrl,
     score: candidate.score,
     motivo: candidate.motivo,
   };
@@ -99,6 +107,7 @@ export async function resolverResponsablesOrdenes(
             ...orden,
             asignacionModo: "auto",
             responsableCedula: top.cedula,
+            responsablePersonaToken: top.personaToken ?? null,
             responsableUserId: null,
             candidatos,
           };

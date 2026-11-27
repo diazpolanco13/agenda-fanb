@@ -116,3 +116,45 @@ it("defers descriptions exceeding the UTF-8 board limit", () => {
     descriptionDeferred: true,
   });
 });
+
+it("clears stale assignee metadata when switching between userId, responsablePersonaId, and null", () => {
+  const baseBoard = board();
+  baseBoard.columns[0].tasks[0] = {
+    ...baseBoard.columns[0].tasks[0],
+    userId: null,
+    responsablePersonaId: "persona-1",
+    assigneeId: null,
+    assigneeName: "G/B Externo",
+    assigneeEsExterno: true,
+    assigneeTelefono: "0414-1234567",
+  };
+
+  const toUser = patchBoardTask(baseBoard, "a", {
+    projectId: "p",
+    userId: "user-2",
+    responsablePersonaId: null,
+    assigneeName: "Usuario Sistema",
+    assigneeEsExterno: false,
+  })!;
+  expect(toUser.columns[0].tasks[0]).toMatchObject({
+    userId: "user-2",
+    responsablePersonaId: null,
+    assigneeId: "user-2",
+    assigneeName: "Usuario Sistema",
+    assigneeEsExterno: false,
+    assigneeTelefono: null,
+  });
+
+  const unassigned = patchBoardTask(toUser, "a", {
+    projectId: "p",
+    userId: null,
+    responsablePersonaId: null,
+  })!;
+  expect(unassigned.columns[0].tasks[0]).toMatchObject({
+    userId: null,
+    responsablePersonaId: null,
+    assigneeId: null,
+    assigneeName: null,
+    assigneeEsExterno: false,
+  });
+});

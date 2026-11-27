@@ -1,5 +1,8 @@
 import { sql } from "drizzle-orm";
 import { userTable } from "../../database/schema";
+import { buildUserFotoUrl } from "../../sigefanb/foto-token";
+import { maskCedula } from "../../sigefanb/military-assets";
+import { isInternalEmail } from "../../utils/internal-email";
 import { isBanActive } from "../../utils/user-ban";
 
 /**
@@ -22,9 +25,12 @@ export const adminUserColumns = {
   banned: userTable.banned,
   banReason: userTable.banReason,
   banExpires: userTable.banExpires,
-  lastActiveAt: sql<Date | string | null>`(
-    SELECT max(s."updated_at") AT TIME ZONE 'UTC'
-    FROM "session" s WHERE s."user_id" = "user"."id"
+  lastActiveAt: sql<Date | string | null>`GREATEST(
+    "user"."last_active_at" AT TIME ZONE 'UTC',
+    (
+      SELECT max(s."updated_at") AT TIME ZONE 'UTC'
+      FROM "session" s WHERE s."user_id" = "user"."id"
+    )
   )`,
   signInMethods: sql<string[]>`(
     SELECT coalesce(array_agg(DISTINCT a."provider_id"), '{}')
@@ -42,12 +48,28 @@ export const adminUserColumns = {
     SELECT mp."grado"
     FROM "militar_perfil" mp WHERE mp."user_id" = "user"."id"
   )`,
+  categoria: sql<string | null>`(
+    SELECT mp."categoria"
+    FROM "militar_perfil" mp WHERE mp."user_id" = "user"."id"
+  )`,
   componente: sql<string | null>`(
     SELECT mp."componente"
     FROM "militar_perfil" mp WHERE mp."user_id" = "user"."id"
   )`,
   unidad: sql<string | null>`(
     SELECT mp."unidad"
+    FROM "militar_perfil" mp WHERE mp."user_id" = "user"."id"
+  )`,
+  cargo: sql<string | null>`(
+    SELECT mp."cargo"
+    FROM "militar_perfil" mp WHERE mp."user_id" = "user"."id"
+  )`,
+  telefono: sql<string | null>`(
+    SELECT mp."telefono"
+    FROM "militar_perfil" mp WHERE mp."user_id" = "user"."id"
+  )`,
+  correoContacto: sql<string | null>`(
+    SELECT mp."correo"
     FROM "militar_perfil" mp WHERE mp."user_id" = "user"."id"
   )`,
   pendiente: sql<boolean | null>`(
@@ -71,8 +93,12 @@ type AdminUserRow = {
             | "cedula"
             | "nacionalidad"
             | "grado"
+            | "categoria"
             | "componente"
             | "unidad"
+            | "cargo"
+            | "telefono"
+            | "correoContacto"
         ? string | null
         : Key extends "pendiente"
           ? boolean | null
@@ -83,8 +109,14 @@ type AdminUserRow = {
 const iso = (value: Date | string) => new Date(value).toISOString();
 
 export function toAdminUser(row: AdminUserRow) {
+  const maskedCedula = row.cedula
+    ? maskCedula(row.cedula, row.nacionalidad)
+    : null;
   return {
     ...row,
+    cedula: maskedCedula,
+    cedulaEnmascarada: maskedCedula,
+    fotoUrl: row.cedula ? buildUserFotoUrl(row.id) : (row.image ?? null),
     createdAt: iso(row.createdAt),
     updatedAt: iso(row.updatedAt),
     banned: isBanActive(row),
@@ -94,5 +126,7 @@ export function toAdminUser(row: AdminUserRow) {
     signInMethods: [...row.signInMethods].sort(),
     pendiente: row.pendiente ?? null,
     sincronizadoEn: row.sincronizadoEn ? iso(row.sincronizadoEn) : null,
+    vinculadoSigefanb: Boolean(row.cedula && row.sincronizadoEn),
+    esCorreoInterno: isInternalEmail(row.email),
   };
 }

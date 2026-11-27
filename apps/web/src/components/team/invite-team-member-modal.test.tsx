@@ -22,9 +22,15 @@ import { toast } from "@/lib/toast";
 import queryClient from "@/query-client";
 import InviteTeamMemberModal from "./invite-team-member-modal";
 
-const { inviteMember } = vi.hoisted(() => ({ inviteMember: vi.fn() }));
+const { inviteMember, invitacionesPorCorreo } = vi.hoisted(() => ({
+  inviteMember: vi.fn(),
+  invitacionesPorCorreo: vi.fn(() => true),
+}));
 vi.mock("@/lib/auth-client", () => ({
   authClient: { organization: { inviteMember } },
+}));
+vi.mock("@/hooks/use-alta-usuarios-access", () => ({
+  useInvitacionesPorCorreo: () => invitacionesPorCorreo(),
 }));
 vi.mock("react-i18next", async (importOriginal) => ({
   ...(await importOriginal<typeof import("react-i18next")>()),
@@ -67,6 +73,7 @@ function wrapper({ children }: PropsWithChildren) {
 }
 beforeEach(() => {
   vi.clearAllMocks();
+  invitacionesPorCorreo.mockReturnValue(true);
   inviteMember.mockResolvedValue({
     data: null,
     error: { code: "INVITATION_EMAIL_FAILED", message: "Upstream failure" },
@@ -224,5 +231,14 @@ describe("invitation project access", () => {
         }),
       ),
     );
+  });
+
+  it("renders nothing when invitacionesPorCorreo is disabled", () => {
+    invitacionesPorCorreo.mockReturnValue(false);
+    const { container } = render(
+      <InviteTeamMemberModal open onClose={vi.fn()} />,
+      { wrapper },
+    );
+    expect(container).toBeEmptyDOMElement();
   });
 });

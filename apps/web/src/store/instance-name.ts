@@ -7,6 +7,6 @@ type InstanceNameStore = {
 
 /** The instance name from config, for page titles. */
 export const useInstanceNameStore = create<InstanceNameStore>((set) => ({
-  instanceName: "AGENDA · MPPD",
+  instanceName: "Agenda",
   setInstanceName: (instanceName) => set({ instanceName }),
 }));

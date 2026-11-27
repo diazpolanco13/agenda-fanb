@@ -9,7 +9,8 @@ import { checkOrderEscalations } from "./order-escalations";
 import { checkProjectWebhookReminders } from "./project-webhook-reminders";
 import { reconcileWorkspaceSeats } from "./seat-reconciliation";
 import { checkTrialReminders } from "./trial-reminders";
-import { runScheduledDailyBriefs } from "../parte-diario/delivery";
+import { checkScheduledDailyBriefs } from "../parte-diario/delivery";
+import { checkScheduledSigefanbSync } from "./sigefanb-sync";
 
 const jobs: Cron[] = [];
 
@@ -108,9 +109,16 @@ export function initializeScheduler(): void {
   );
   jobs.push(
     new Cron(
-      "30 6 * * *",
-      { timezone: "America/Caracas", protect: true },
-      withCheckIn("daily-briefs", runScheduledDailyBriefs),
+      "* * * * *",
+      { protect: true },
+      withCheckIn("daily-briefs", checkScheduledDailyBriefs),
+    ),
+  );
+  jobs.push(
+    new Cron(
+      "* * * * *",
+      { protect: true },
+      withCheckIn("sigefanb-nightly-sync", checkScheduledSigefanbSync),
     ),
   );
   console.log(

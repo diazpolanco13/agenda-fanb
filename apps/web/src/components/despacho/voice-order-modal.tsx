@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { getAppTimeZone } from "@/lib/timezone";
 import { toast } from "@/lib/toast";
 
 interface SpeechRecognitionAlternative {
@@ -208,7 +209,7 @@ export function VoiceOrderModal({
     stopListening();
 
     const todayLabel = new Intl.DateTimeFormat("es-VE", {
-      timeZone: "America/Caracas",
+      timeZone: getAppTimeZone(),
       day: "2-digit",
       month: "2-digit",
       year: "numeric",

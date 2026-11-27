@@ -23,7 +23,9 @@ function isEditableElement(target: EventTarget | null): boolean {
   if (target.isContentEditable) return true;
   const tag = target.tagName;
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
-  return Boolean(target.closest("[role='dialog'], [data-slot='popover-popup']"));
+  return Boolean(
+    target.closest("[role='dialog'], [data-slot='popover-popup']"),
+  );
 }
 
 export function useMyTasksShortcuts({
@@ -53,7 +55,9 @@ export function useMyTasksShortcuts({
 
       if (event.key === "j" || event.key === "ArrowDown") {
         event.preventDefault();
-        const currentIndex = focusedTaskId ? taskIds.indexOf(focusedTaskId) : -1;
+        const currentIndex = focusedTaskId
+          ? taskIds.indexOf(focusedTaskId)
+          : -1;
         const nextIndex = Math.min(taskIds.length - 1, currentIndex + 1);
         setFocusedTaskId(taskIds[nextIndex] ?? null);
         return;

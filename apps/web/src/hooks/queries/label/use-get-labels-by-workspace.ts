@@ -11,6 +11,7 @@ function useGetLabelsByWorkspace(workspaceId: string) {
     enabled: Boolean(workspaceId),
     queryKey: ["labels", workspaceId],
     queryFn: () => getLabelsByWorkspace({ workspaceId }),
+    staleTime: 60_000,
     select: (labels) =>
       [...labels].sort((a, b) => localeCompareSort(a.name, b.name, locale)),
   });

@@ -58,15 +58,18 @@ export default function TaskLayout({
   };
 
   return (
-    <div data-task-view className="flex min-h-0 flex-1 flex-col lg:flex-row">
-      <div className="flex min-h-0 flex-1 flex-col">
-        <Layout.Header className="h-11 border-border/80 px-2">
+    <div
+      data-task-view
+      className="flex min-h-0 min-w-0 flex-1 flex-col @4xl/main:flex-row"
+    >
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <Layout.Header className="min-h-12 xl:h-11 border-border/80 px-2">
           <div className="flex w-full items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
               <TooltipProvider>
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <SidebarTrigger className="-ml-1 h-7 w-7 cursor-pointer text-foreground/85 hover:text-foreground" />
+                    <SidebarTrigger className="-ml-1 size-11 xl:size-7 cursor-pointer text-foreground/85 hover:text-foreground" />
                   </TooltipTrigger>
                   <TooltipContent>
                     <p className="flex items-center gap-2 text-[10px]">
@@ -88,7 +91,7 @@ export default function TaskLayout({
                       params: { workspaceId, projectId },
                     })
                   }
-                  className="max-w-40 truncate text-left text-xs text-foreground hover:underline"
+                  className="min-h-11 xl:min-h-0 max-w-40 truncate text-left text-xs text-foreground hover:underline"
                 >
                   {project?.name || t("navigation:sidebar.projects")}
                 </button>
@@ -122,7 +125,7 @@ export default function TaskLayout({
         </Layout.Content>
       </div>
       {unavailableReason ? null : (
-        <div className="hidden border-border/80 border-l lg:flex lg:h-full lg:overflow-y-auto">
+        <div className="hidden shrink-0 border-border/80 border-l @4xl/main:flex @4xl/main:h-full @4xl/main:overflow-y-auto">
           {rail}
         </div>
       )}

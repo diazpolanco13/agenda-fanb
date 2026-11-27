@@ -1,4 +1,4 @@
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useParams } from "@tanstack/react-router";
 import { toastManager } from "@/components/ui/toast";
 import useGetProjects from "@/hooks/queries/project/use-get-projects";
 import useActiveWorkspace from "@/hooks/queries/workspace/use-active-workspace";
@@ -6,12 +6,22 @@ import { useShortcut } from "@/lib/shortcuts/use-shortcut";
 
 export function GlobalShortcuts() {
   const navigate = useNavigate();
+  const { workspaceId: routeWorkspaceId } = useParams({
+    strict: false,
+    select: (params) => ({
+      workspaceId:
+        "workspaceId" in params && typeof params.workspaceId === "string"
+          ? params.workspaceId
+          : undefined,
+    }),
+  });
   const { data: workspace } = useActiveWorkspace();
+  const workspaceId = routeWorkspaceId ?? workspace?.id;
   const { data: projects = [] } = useGetProjects(
-    { workspaceId: workspace?.id ?? "" },
+    { workspaceId: workspaceId ?? "" },
     true,
   );
-  const base = workspace ? `/dashboard/workspace/${workspace.id}` : null;
+  const base = workspaceId ? `/dashboard/workspace/${workspaceId}` : null;
   const enabled = Boolean(base);
   const go = (path: string) => {
     if (base) navigate({ to: `${base}${path}` });

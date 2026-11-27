@@ -9,6 +9,7 @@ import {
   it,
   vi,
 } from "vite-plus/test";
+import { GANTT_STORAGE_KEYS } from "@/components/gantt/use-gantt-layout";
 import type Task from "@/types/task";
 import { Route } from "./gantt";
 
@@ -56,6 +57,9 @@ vi.mock(
     useGetActiveWorkspaceUsers: () => ({ data: { members: [] } }),
   }),
 );
+vi.mock("@/hooks/queries/workspace-users/use-get-project-members", () => ({
+  default: () => ({ data: [] }),
+}));
 
 vi.mock("@/hooks/use-mobile", () => ({
   useIsMobile: () => false,
@@ -219,6 +223,8 @@ function mockProjectWithTask(
 }
 
 beforeEach(() => {
+  window.localStorage.clear();
+  window.innerWidth = 1024;
   vi.useFakeTimers();
   vi.setSystemTime(new Date(2026, 7, 31));
   getProjectTaskRelationsMock.mockReturnValue({ data: [] });
@@ -226,6 +232,8 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  window.localStorage.clear();
+  window.innerWidth = 1024;
   vi.useRealTimers();
   scrollIntoView.mockClear();
   useGetTasks.mockReset();
@@ -366,7 +374,7 @@ describe("Gantt jump-to-today", () => {
     expect(button).toBeDisabled();
   });
 
-  it("insets scroll-alignment by the task rail's width so a scrollIntoView center lands in the visible timeline", () => {
+  it("insets scroll-alignment by the task rail's pixel width so a scrollIntoView center lands in the visible timeline", () => {
     mockProjectWithTask(
       makeTask({
         id: "current-task",
@@ -379,12 +387,13 @@ describe("Gantt jump-to-today", () => {
     render(<GanttRoute />);
 
     const container = screen.getByTestId("gantt-scroll-container");
-    expect(container.style.scrollPaddingLeft).toBe("34rem");
+    expect(container.style.scrollPaddingLeft).toBe("378px");
   });
 });
 
-describe("Gantt hierarchy, zoom and coloring", () => {
+describe("Gantt hierarchy, zoom, and responsive rail", () => {
   it("renders WBS hierarchy, supports collapse/expand all, and uses smart months zoom for multi-month spans", () => {
+    window.innerWidth = 1440;
     mockProjectWithTasks([
       makeTask({
         id: "phase-1",
@@ -441,7 +450,7 @@ describe("Gantt hierarchy, zoom and coloring", () => {
     expect(screen.getByText("1.1")).toBeInTheDocument();
   });
 
-  it("switches zoom levels manually when user clicks Weeks or Days", () => {
+  it("switches zoom levels manually via segmented control and +/- buttons", () => {
     mockProjectWithTask(
       makeTask({
         id: "t-1",
@@ -458,7 +467,7 @@ describe("Gantt hierarchy, zoom and coloring", () => {
       "true",
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Weeks" }));
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
     expect(screen.getByRole("button", { name: "Weeks" })).toHaveAttribute(
       "aria-pressed",
       "true",
@@ -468,6 +477,77 @@ describe("Gantt hierarchy, zoom and coloring", () => {
     expect(screen.getByRole("button", { name: "Days" })).toHaveAttribute(
       "aria-pressed",
       "true",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Zoom out" }));
+    expect(screen.getByRole("button", { name: "Weeks" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  it("hides the task rail by default below 1024px, toggles it, and persists state in localStorage", () => {
+    window.innerWidth = 427;
+    mockProjectWithTask(
+      makeTask({
+        id: "t-compact",
+        title: "Compact task",
+        startDate: "2026-08-28",
+        dueDate: "2026-09-02",
+      }),
+    );
+
+    render(<GanttRoute />);
+
+    expect(screen.queryByTestId("gantt-task-rail")).not.toBeInTheDocument();
+    expect(
+      screen.getByTestId("gantt-scroll-container").style.scrollPaddingLeft,
+    ).toBe("0px");
+
+    fireEvent.click(screen.getByTestId("gantt-toggle-rail"));
+    expect(screen.getByTestId("gantt-task-rail")).toBeInTheDocument();
+    expect(
+      window.localStorage.getItem(GANTT_STORAGE_KEYS.railOpenCompact),
+    ).toBe("true");
+
+    fireEvent.click(screen.getByTestId("gantt-more-menu"));
+    expect(
+      screen.getByRole("button", { name: "Expand all" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Export CSV" }),
+    ).toBeInTheDocument();
+  });
+
+  it("resizes the task rail with keyboard arrows on the vertical separator", () => {
+    window.innerWidth = 1280;
+    mockProjectWithTask(
+      makeTask({
+        id: "t-wide",
+        title: "Wide task",
+        startDate: "2026-08-28",
+        dueDate: "2026-09-02",
+      }),
+    );
+
+    render(<GanttRoute />);
+
+    const splitter = screen.getByRole("separator", {
+      name: "Resize task list",
+    });
+    expect(splitter).toHaveAttribute("aria-orientation", "vertical");
+
+    const beforeWidth = Number(splitter.getAttribute("aria-valuenow"));
+    fireEvent.keyDown(splitter, { key: "ArrowRight" });
+    const afterRight = Number(splitter.getAttribute("aria-valuenow"));
+    expect(afterRight).toBe(beforeWidth + 16);
+    expect(
+      screen.getByTestId("gantt-scroll-container").style.scrollPaddingLeft,
+    ).toBe(`${afterRight}px`);
+
+    fireEvent.keyDown(splitter, { key: "ArrowLeft", shiftKey: true });
+    expect(Number(splitter.getAttribute("aria-valuenow"))).toBe(
+      afterRight - 48,
     );
   });
 });

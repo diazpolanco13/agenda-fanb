@@ -3,14 +3,20 @@ import {
   AlertCircleIcon,
   ArrowRightIcon,
   IdCardIcon,
+  InfoIcon,
+  Loader2Icon,
   LockIcon,
   RefreshCwIcon,
-  UserCheckIcon,
+  SearchIcon,
 } from "lucide-react";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { SigefanbPersonaCard } from "@/components/admin/user-management/sigefanb-persona-card";
+import useAuth from "@/components/providers/auth-provider/hooks/use-auth";
 import { SettingsCard } from "@/components/settings/settings-card";
 import { SettingsSection } from "@/components/settings/settings-section";
 import { SigefanbPersonSearch } from "@/components/sigefanb/sigefanb-person-search";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,16 +29,31 @@ import {
   DialogPopup,
   DialogTitle,
 } from "@/components/ui/dialog";
-import type { SigefanbPersonalItem } from "@/fetchers/sigefanb";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectItem,
+  SelectPopup,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  obtenerPersonalSigefanb,
+  type SigefanbPersonalItem,
+} from "@/fetchers/sigefanb";
+import useLinkAdminUserSigefanb from "@/hooks/mutations/admin/use-link-admin-user-sigefanb";
 import useAdminAccess from "@/hooks/queries/admin/use-admin-access";
 import { useSyncSigefanbProfile } from "@/hooks/queries/user/use-current-user";
 import { cn } from "@/lib/cn";
 import { formatDateTime } from "@/lib/format";
+import { HttpError } from "@/lib/http-error";
 import {
   componentLogo,
   deriveMilitaryCategory,
   formatGradoCorto,
   maskCedulaDotted,
+  normalizeCedulaInput,
   rankInsignia,
 } from "@/lib/military-assets";
 import type { MilitarProfile } from "@/types/user";
@@ -42,10 +63,16 @@ import {
 } from "./military-profile-helpers";
 
 type SigefanbReadonlySectionProps = {
+  userId?: string;
   militar: MilitarProfile | null;
   userRole?: string | null;
   isDemo?: boolean;
   isLoading?: boolean;
+};
+
+type LookupAlert = {
+  variant: "error" | "warning";
+  message: string;
 };
 
 function ReadonlyField({
@@ -76,19 +103,113 @@ function ReadonlyField({
  * Sección oficial de datos SIGEFANB en modo de solo lectura.
  */
 export function SigefanbReadonlySection({
+  userId,
   militar,
   userRole,
   isDemo = false,
   isLoading = false,
 }: SigefanbReadonlySectionProps) {
+  const { t } = useTranslation();
+  const { user: authUser } = useAuth();
   const syncMutation = useSyncSigefanbProfile();
+  const linkMutation = useLinkAdminUserSigefanb();
   const { can } = useAdminAccess();
   const [linkDialogOpen, setLinkDialogOpen] = useState(false);
   const [selectedPerson, setSelectedPerson] =
     useState<SigefanbPersonalItem | null>(null);
+  const [selectedHasRawCedula, setSelectedHasRawCedula] = useState(false);
+  const [nacionalidad, setNacionalidad] = useState<"V" | "E">("V");
+  const [cedulaInput, setCedulaInput] = useState("");
+  const [cedulaInvalid, setCedulaInvalid] = useState(false);
+  const [isConsulting, setIsConsulting] = useState(false);
+  const [lookupAlert, setLookupAlert] = useState<LookupAlert | null>(null);
 
-  const canAdminLink =
-    can("users:update") || hasAdminUserRole(userRole) || can("users:create");
+  const effectiveUserId = userId ?? authUser?.id ?? null;
+  const canAdminLink = can("users:update") || hasAdminUserRole(userRole);
+
+  const resetLinkDialogState = () => {
+    setSelectedPerson(null);
+    setSelectedHasRawCedula(false);
+    setNacionalidad("V");
+    setCedulaInput("");
+    setCedulaInvalid(false);
+    setIsConsulting(false);
+    setLookupAlert(null);
+  };
+
+  const handleConsultCedula = async () => {
+    const normalized = normalizeCedulaInput(cedulaInput.trim());
+    if (!normalized) {
+      setCedulaInvalid(true);
+      setLookupAlert(null);
+      return;
+    }
+
+    setCedulaInvalid(false);
+    setLookupAlert(null);
+    setIsConsulting(true);
+
+    try {
+      const result = await obtenerPersonalSigefanb(normalized);
+      if (!result) {
+        setSelectedPerson(null);
+        setSelectedHasRawCedula(false);
+        setLookupAlert({
+          variant: "warning",
+          message: t("settings:adminUsers.create.notFound"),
+        });
+        return;
+      }
+      const resolvedNac = result.nacionalidad === "E" ? "E" : nacionalidad;
+      setSelectedPerson({
+        ...result,
+        nacionalidad: resolvedNac,
+      });
+      setSelectedHasRawCedula(true);
+    } catch (error) {
+      const isUnavailable = error instanceof HttpError && error.status === 503;
+      setLookupAlert({
+        variant: "error",
+        message: isUnavailable
+          ? t("settings:adminUsers.create.sigefanbUnavailable")
+          : error instanceof Error && error.message
+            ? error.message
+            : t("settings:adminUsers.create.sigefanbUnavailable"),
+      });
+    } finally {
+      setIsConsulting(false);
+    }
+  };
+
+  const isSelectedLinkedToOther = Boolean(
+    selectedPerson?.tieneCuentaAgenda &&
+    selectedPerson.agendaUserId &&
+    selectedPerson.agendaUserId !== effectiveUserId,
+  );
+
+  const handleLinkSelf = async () => {
+    if (!effectiveUserId || !selectedPerson || isSelectedLinkedToOther) {
+      return;
+    }
+    setLookupAlert(null);
+    try {
+      await linkMutation.mutateAsync({
+        userId: effectiveUserId,
+        nacionalidad: selectedPerson.nacionalidad,
+        ...(selectedHasRawCedula
+          ? { cedula: selectedPerson.cedula }
+          : selectedPerson.personaToken
+            ? { personaToken: selectedPerson.personaToken }
+            : { cedula: selectedPerson.cedula }),
+      });
+      setLinkDialogOpen(false);
+      resetLinkDialogState();
+    } catch (error) {
+      if (error instanceof Error && error.message) {
+        setLookupAlert({ variant: "error", message: error.message });
+      }
+    }
+  };
 
   const compLogo = militar?.componente
     ? componentLogo(militar.componente)
@@ -121,6 +242,7 @@ export function SigefanbReadonlySection({
             type="button"
             variant="outline"
             size="sm"
+            className="min-h-11 xl:min-h-9"
             disabled={syncMutation.isPending}
             onClick={() => syncMutation.mutate()}
           >
@@ -326,12 +448,12 @@ export function SigefanbReadonlySection({
               </div>
               <div className="space-y-1">
                 <p className="text-sm font-medium text-foreground">
-                  Sin cédula SIGEFANB vinculada
+                  {t("settings:profile.sigefanbLink.emptyTitle")}
                 </p>
                 <p className="text-xs text-muted-foreground">
                   {canAdminLink
-                    ? "Esta cuenta aún no tiene un expediente militar asociado. Puedes consultar el directorio SIGEFANB o gestionar la vinculación en Administración de Usuarios."
-                    : "Esta cuenta aún no tiene un expediente militar asociado. Solicita la vinculación de tu cédula al Administrador o a la Secretaría del Despacho."}
+                    ? t("settings:profile.sigefanbLink.emptyAdminDescription")
+                    : t("settings:profile.sigefanbLink.emptyUserDescription")}
                 </p>
               </div>
             </div>
@@ -342,27 +464,29 @@ export function SigefanbReadonlySection({
                   <Button
                     type="button"
                     size="sm"
+                    className="min-h-11 xl:min-h-8"
                     onClick={() => {
-                      setSelectedPerson(null);
+                      resetLinkDialogState();
                       setLinkDialogOpen(true);
                     }}
                   >
-                    Vincular cédula
+                    {t("settings:profile.sigefanbLink.openButton")}
                   </Button>
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
+                    className="min-h-11 xl:min-h-8"
                     render={<Link to="/dashboard/settings/admin/users" />}
                   >
-                    Gestión de usuarios
+                    {t("settings:profile.sigefanbLink.userManagementButton")}
                     <ArrowRightIcon className="size-3.5" aria-hidden="true" />
                   </Button>
                 </>
               ) : (
                 <Badge variant="outline" className="gap-1.5 py-1">
                   <AlertCircleIcon className="size-3.5" aria-hidden="true" />
-                  Solicitar al Administrador o Secretaría
+                  {t("settings:profile.sigefanbLink.requestAdminBadge")}
                 </Badge>
               )}
             </div>
@@ -374,52 +498,204 @@ export function SigefanbReadonlySection({
         <Dialog
           open={linkDialogOpen}
           onOpenChange={(open) => {
+            if (!open && (linkMutation.isPending || isConsulting)) return;
             setLinkDialogOpen(open);
-            if (!open) setSelectedPerson(null);
+            if (!open) resetLinkDialogState();
           }}
         >
           <DialogPopup className="sm:max-w-lg">
             <DialogHeader>
-              <DialogTitle>Vincular cédula desde SIGEFANB</DialogTitle>
+              <DialogTitle>
+                {t("settings:profile.sigefanbLink.dialogTitle")}
+              </DialogTitle>
               <DialogDescription>
-                Consulta el directorio SIGEFANB para verificar los datos
-                militares y gestiona la cuenta institucional en Usuarios.
+                {t("settings:profile.sigefanbLink.dialogDescription")}
               </DialogDescription>
             </DialogHeader>
             <DialogPanel className="space-y-4">
-              <div className="overflow-hidden rounded-lg border border-border/80">
-                <SigefanbPersonSearch onSelect={setSelectedPerson} />
+              <div className="space-y-2.5 rounded-lg border border-border/80 bg-muted/20 p-3">
+                <div className="grid grid-cols-[5.5rem_1fr] gap-2">
+                  <Field>
+                    <FieldLabel htmlFor="profile-link-nacionalidad">
+                      {t("settings:adminUsers.create.nationalityLabel")}
+                    </FieldLabel>
+                    <Select
+                      items={{ V: "V-", E: "E-" }}
+                      value={nacionalidad}
+                      disabled={isConsulting || linkMutation.isPending}
+                      onValueChange={(next) => {
+                        if (next === "V" || next === "E") {
+                          setNacionalidad(next);
+                        }
+                      }}
+                    >
+                      <SelectTrigger
+                        id="profile-link-nacionalidad"
+                        className="min-h-11 xl:min-h-8"
+                      >
+                        <SelectValue>{`${nacionalidad}-`}</SelectValue>
+                      </SelectTrigger>
+                      <SelectPopup>
+                        <SelectItem value="V">V-</SelectItem>
+                        <SelectItem value="E">E-</SelectItem>
+                      </SelectPopup>
+                    </Select>
+                  </Field>
+
+                  <Field invalid={cedulaInvalid}>
+                    <FieldLabel htmlFor="profile-link-cedula">
+                      {t("settings:adminUsers.create.cedulaLabel")}
+                    </FieldLabel>
+                    <Input
+                      id="profile-link-cedula"
+                      name="cedula"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="off"
+                      maxLength={20}
+                      disabled={isConsulting || linkMutation.isPending}
+                      placeholder={t(
+                        "settings:adminUsers.create.cedulaPlaceholder",
+                      )}
+                      className="font-mono [&_input]:min-h-11 xl:[&_input]:min-h-8"
+                      value={cedulaInput}
+                      onChange={(event) => {
+                        setCedulaInput(event.target.value);
+                        setCedulaInvalid(false);
+                        setLookupAlert(null);
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") {
+                          event.preventDefault();
+                          void handleConsultCedula();
+                        }
+                      }}
+                    />
+                    {cedulaInvalid ? (
+                      <FieldError match>
+                        {t("settings:adminUsers.create.cedulaInvalid")}
+                      </FieldError>
+                    ) : null}
+                  </Field>
+                </div>
+
+                <div className="flex justify-end">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="min-h-11 xl:min-h-8"
+                    disabled={isConsulting || linkMutation.isPending}
+                    onClick={() => void handleConsultCedula()}
+                  >
+                    {isConsulting ? (
+                      <>
+                        <Loader2Icon
+                          className="size-3.5 animate-spin"
+                          aria-hidden="true"
+                        />
+                        {t("settings:adminUsers.create.consulting")}
+                      </>
+                    ) : (
+                      <>
+                        <SearchIcon className="size-3.5" aria-hidden="true" />
+                        {t("settings:adminUsers.create.consultAction")}
+                      </>
+                    )}
+                  </Button>
+                </div>
               </div>
 
+              <div className="space-y-1.5">
+                <p className="text-xs font-medium text-muted-foreground">
+                  {t("settings:profile.sigefanbLink.searchDirectoryLabel")}
+                </p>
+                <div className="overflow-hidden rounded-lg border border-border/80">
+                  <SigefanbPersonSearch
+                    disabled={linkMutation.isPending}
+                    autoFocus={false}
+                    onSelect={(person) => {
+                      setSelectedPerson(person);
+                      setSelectedHasRawCedula(false);
+                      setLookupAlert(null);
+                    }}
+                  />
+                </div>
+              </div>
+
+              {lookupAlert ? (
+                <Alert variant={lookupAlert.variant}>
+                  <InfoIcon />
+                  <AlertDescription>{lookupAlert.message}</AlertDescription>
+                </Alert>
+              ) : null}
+
               {selectedPerson ? (
-                <div className="rounded-lg border border-border/80 bg-muted/30 p-3 text-xs">
-                  <div className="flex items-center gap-2 font-medium text-foreground">
-                    <UserCheckIcon
-                      className="size-4 text-primary"
-                      aria-hidden="true"
-                    />
-                    <span>{selectedPerson.nombreCompleto}</span>
+                <div className="space-y-3">
+                  <SigefanbPersonaCard
+                    persona={selectedPerson}
+                    maskCedulaDisplay={!selectedHasRawCedula}
+                  />
+
+                  {isSelectedLinkedToOther ? (
+                    <Alert variant="warning">
+                      <InfoIcon />
+                      <AlertDescription>
+                        {t(
+                          "settings:adminUsers.linkSigefanb.alreadyLinkedOther",
+                        )}
+                      </AlertDescription>
+                    </Alert>
+                  ) : null}
+
+                  <div className="flex justify-end">
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="min-h-11 xl:min-h-8"
+                      disabled={
+                        !effectiveUserId ||
+                        linkMutation.isPending ||
+                        isSelectedLinkedToOther
+                      }
+                      onClick={() => void handleLinkSelf()}
+                    >
+                      {linkMutation.isPending ? (
+                        <>
+                          <Loader2Icon
+                            className="size-3.5 animate-spin"
+                            aria-hidden="true"
+                          />
+                          {t("settings:profile.sigefanbLink.linking")}
+                        </>
+                      ) : (
+                        t("settings:profile.sigefanbLink.linkSelfAction")
+                      )}
+                    </Button>
                   </div>
-                  <p className="mt-1 text-muted-foreground">
-                    {selectedPerson.grado} ·{" "}
-                    {maskCedulaDotted(
-                      selectedPerson.cedula,
-                      selectedPerson.nacionalidad,
-                    )}
-                    {selectedPerson.unidad ? ` · ${selectedPerson.unidad}` : ""}
-                  </p>
                 </div>
               ) : null}
             </DialogPanel>
             <DialogFooter>
-              <DialogClose render={<Button type="button" variant="outline" />}>
-                Cerrar
+              <DialogClose
+                render={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="min-h-11 xl:min-h-8"
+                  />
+                }
+                disabled={linkMutation.isPending}
+              >
+                {t("settings:profile.sigefanbLink.close")}
               </DialogClose>
               <Button
                 type="button"
+                variant="outline"
+                className="min-h-11 xl:min-h-8"
                 render={<Link to="/dashboard/settings/admin/users" />}
               >
-                Ir a Gestión de Usuarios
+                {t("settings:profile.sigefanbLink.goToUsers")}
                 <ArrowRightIcon className="size-3.5" aria-hidden="true" />
               </Button>
             </DialogFooter>

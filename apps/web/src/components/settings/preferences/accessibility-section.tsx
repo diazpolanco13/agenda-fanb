@@ -13,6 +13,7 @@ import {
 } from "@/lib/accessibility";
 import { cn } from "@/lib/cn";
 import { toast } from "@/lib/toast";
+import { useInstitucionStore } from "@/store/institucion";
 import { useUserPreferencesStore } from "@/store/user-preferences";
 
 const REDUCE_MOTION_OPTIONS: ReadonlyArray<{
@@ -41,7 +42,14 @@ export function AccessibilitySection() {
   const { t } = useTranslation();
   const fontScale = useUserPreferencesStore((state) => state.fontScale);
   const setFontScale = useUserPreferencesStore((state) => state.setFontScale);
-  const highContrast = useUserPreferencesStore((state) => state.highContrast);
+  const highContrastPref = useUserPreferencesStore(
+    (state) => state.highContrast,
+  );
+  const institucionalHc = useInstitucionStore((s) => s.altoContrastePorDefecto);
+  const highContrast =
+    typeof highContrastPref === "boolean"
+      ? highContrastPref
+      : Boolean(institucionalHc);
   const setHighContrast = useUserPreferencesStore(
     (state) => state.setHighContrast,
   );
@@ -97,7 +105,7 @@ export function AccessibilitySection() {
               "settings:preferencesPage.accessibility.fontSizeTitle",
               { defaultValue: "Tamaño de texto" },
             )}
-            className="flex flex-wrap items-center gap-1 rounded-lg border border-border/80 bg-muted/40 p-1"
+            className="grid w-full grid-cols-2 gap-1 rounded-lg border border-border/80 bg-muted/40 p-1 sm:inline-flex sm:w-auto sm:items-center"
           >
             {FONT_SCALE_OPTIONS.map((option) => {
               const selected = fontScale === option.value;
@@ -113,7 +121,7 @@ export function AccessibilitySection() {
                     persistRemote({ fontScale: option.value });
                   }}
                   className={cn(
-                    "rounded-md px-2.5 py-1 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "min-h-11 xl:min-h-8 whitespace-nowrap rounded-md px-3 xl:px-2.5 py-1 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     selected
                       ? "bg-background text-foreground shadow-xs border border-border/70"
                       : "text-muted-foreground hover:text-foreground",
@@ -145,8 +153,8 @@ export function AccessibilitySection() {
               </p>
             </div>
             <Badge variant="secondary" className="shrink-0">
-              {FONT_SCALE_OPTIONS.find((o) => o.value === fontScale)?.approxPx ??
-                "17px"}
+              {FONT_SCALE_OPTIONS.find((o) => o.value === fontScale)
+                ?.approxPx ?? "17px"}
             </Badge>
           </div>
         </div>
@@ -194,7 +202,7 @@ export function AccessibilitySection() {
               "settings:preferencesPage.accessibility.reduceMotionTitle",
               { defaultValue: "Reducir movimiento" },
             )}
-            className="flex flex-wrap items-center gap-1 rounded-lg border border-border/80 bg-muted/40 p-1"
+            className="grid w-full grid-cols-3 gap-1 rounded-lg border border-border/80 bg-muted/40 p-1 sm:inline-flex sm:w-auto sm:items-center"
           >
             {REDUCE_MOTION_OPTIONS.map((option) => {
               const selected = reduceMotion === option.value;
@@ -210,7 +218,7 @@ export function AccessibilitySection() {
                     persistRemote({ reduceMotion: option.value });
                   }}
                   className={cn(
-                    "rounded-md px-2.5 py-1 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "min-h-11 xl:min-h-8 whitespace-nowrap rounded-md px-3 xl:px-2.5 py-1 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     selected
                       ? "bg-background text-foreground shadow-xs border border-border/70"
                       : "text-muted-foreground hover:text-foreground",

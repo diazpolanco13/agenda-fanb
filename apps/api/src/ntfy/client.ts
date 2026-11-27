@@ -1,8 +1,8 @@
 import { randomBytes } from "node:crypto";
 
 const DEFAULT_TIMEOUT_MS = 10_000;
-const DEFAULT_PUBLIC_NTFY_URL = "https://ntfy.mppd.dev";
-const DEFAULT_PUBLIC_AGENDA_URL = "https://agenda.mppd.dev";
+
+let hasLoggedMissingPublicUrls = false;
 
 export class NtfyRequestError extends Error {
   constructor(
@@ -19,12 +19,12 @@ export function getNtfyInternalUrl(): string | null {
   return url ? url.replace(/\/+$/, "") : null;
 }
 
-export function getNtfyPublicUrl(): string {
+export function getNtfyPublicUrl(): string | null {
   const url = process.env.NTFY_PUBLIC_URL?.trim();
-  return url ? url.replace(/\/+$/, "") : DEFAULT_PUBLIC_NTFY_URL;
+  return url ? url.replace(/\/+$/, "") : null;
 }
 
-export function getAgendaPublicUrl(): string {
+export function getAgendaPublicUrl(): string | null {
   const explicit = process.env.AGENDA_PUBLIC_URL?.trim();
   if (explicit) return explicit.replace(/\/+$/, "");
 
@@ -37,7 +37,7 @@ export function getAgendaPublicUrl(): string {
     return clientUrl.replace(/\/+$/, "");
   }
 
-  return DEFAULT_PUBLIC_AGENDA_URL;
+  return null;
 }
 
 function getAdminCredentials(): { user: string; password: string } | null {
@@ -47,8 +47,47 @@ function getAdminCredentials(): { user: string; password: string } | null {
   return { user, password };
 }
 
+function getMissingNtfyPublicUrlVars(): string[] {
+  const missing: string[] = [];
+  if (!getNtfyPublicUrl()) missing.push("NTFY_PUBLIC_URL");
+  if (!getAgendaPublicUrl()) missing.push("AGENDA_PUBLIC_URL");
+  return missing;
+}
+
+export function resetNtfyWarningForTests(): void {
+  hasLoggedMissingPublicUrls = false;
+}
+
+export function logNtfyStartupConfig(): void {
+  const hasInternal = Boolean(getNtfyInternalUrl() || getAdminCredentials());
+  const missingPublic = getMissingNtfyPublicUrlVars();
+  if (
+    missingPublic.length > 0 &&
+    (hasInternal || !hasLoggedMissingPublicUrls)
+  ) {
+    hasLoggedMissingPublicUrls = true;
+    console.warn(
+      `[ntfy] Notificaciones móviles ntfy deshabilitadas: faltan variables de entorno requeridas (${missingPublic.join(", ")}).`,
+    );
+  }
+}
+
 export function isNtfyConfigured(): boolean {
-  return Boolean(getNtfyInternalUrl() && getAdminCredentials());
+  const internalReady = Boolean(getNtfyInternalUrl() && getAdminCredentials());
+  if (!internalReady) return false;
+
+  const missingPublic = getMissingNtfyPublicUrlVars();
+  if (missingPublic.length > 0) {
+    if (!hasLoggedMissingPublicUrls) {
+      hasLoggedMissingPublicUrls = true;
+      console.warn(
+        `[ntfy] Notificaciones móviles ntfy deshabilitadas: faltan ${missingPublic.join(", ")}.`,
+      );
+    }
+    return false;
+  }
+
+  return true;
 }
 
 function buildBasicAuthHeader(user: string, password: string): string {
@@ -92,7 +131,10 @@ async function ntfyAdminFetch(
   const baseUrl = getNtfyInternalUrl();
   const creds = getAdminCredentials();
   if (!baseUrl || !creds) {
-    throw new NtfyRequestError("Servidor ntfy no configurado en el entorno", 503);
+    throw new NtfyRequestError(
+      "Servidor ntfy no configurado en el entorno",
+      503,
+    );
   }
 
   const controller = new AbortController();
@@ -103,7 +145,9 @@ async function ntfyAdminFetch(
       method: init.method,
       headers: {
         Authorization: buildBasicAuthHeader(creds.user, creds.password),
-        ...(init.body !== undefined ? { "Content-Type": "application/json" } : {}),
+        ...(init.body !== undefined
+          ? { "Content-Type": "application/json" }
+          : {}),
         ...init.headers,
       },
       body: init.body,
@@ -125,7 +169,10 @@ async function ntfyAdminFetch(
   } catch (error) {
     if (error instanceof NtfyRequestError) throw error;
     if (controller.signal.aborted) {
-      throw new NtfyRequestError("Tiempo de espera agotado al contactar ntfy", 504);
+      throw new NtfyRequestError(
+        "Tiempo de espera agotado al contactar ntfy",
+        504,
+      );
     }
     throw new NtfyRequestError("No se pudo contactar al servidor ntfy", 502);
   } finally {

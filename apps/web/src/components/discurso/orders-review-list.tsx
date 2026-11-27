@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { OrderCandidatePicker } from "@/components/discurso/order-candidate-picker";
+import { ResponsableTypeBadge } from "@/components/responsables/responsable-type-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -103,8 +104,8 @@ export function OrdersReviewList({
   };
 
   return (
-    <section className="space-y-4 rounded-xl border border-border/80 bg-card p-4 sm:p-5">
-      <div className="flex flex-col gap-3 border-border/70 border-b pb-3.5 sm:flex-row sm:items-center sm:justify-between">
+    <section className="@container/orders space-y-4 rounded-xl border border-border/80 bg-card p-4 sm:p-5">
+      <div className="flex flex-col gap-3 border-border/70 border-b pb-3.5 @[40rem]/orders:flex-row @[40rem]/orders:items-center @[40rem]/orders:justify-between">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="font-semibold text-sm text-foreground tracking-tight">
@@ -135,7 +136,11 @@ export function OrdersReviewList({
           {projects.length > 0 && ordenes.length > 0 ? (
             <div className="w-full sm:w-48">
               <Select value={bulkProjectId} onValueChange={applyBulkProject}>
-                <SelectTrigger size="sm" aria-label="Proyecto para todas">
+                <SelectTrigger
+                  size="sm"
+                  aria-label="Proyecto para todas"
+                  className="h-11 min-h-11 xl:h-8 xl:min-h-8"
+                >
                   <SelectValue placeholder="Proyecto para todas..." />
                 </SelectTrigger>
                 <SelectContent>
@@ -157,6 +162,7 @@ export function OrdersReviewList({
               loading={isDownloadingPdf}
               disabled={isSaving || isApproving}
               onClick={onDownloadPdf}
+              className="h-11 min-h-11 xl:h-9 xl:min-h-9"
             >
               <FileDown className="size-3.5" />
               Descargar Acta PDF
@@ -171,6 +177,7 @@ export function OrdersReviewList({
               loading={isSaving}
               disabled={isApproving || ordenes.length === 0}
               onClick={onSaveDraft}
+              className="h-11 min-h-11 xl:h-9 xl:min-h-9"
             >
               <Save className="size-3.5" />
               Guardar borrador
@@ -183,7 +190,7 @@ export function OrdersReviewList({
             loading={isApproving}
             disabled={isSaving || selectedPendingCount === 0}
             onClick={onApprove}
-            className="bg-[#4B5D3A] border-[#4B5D3A] text-white hover:bg-[#3F4E30]"
+            className="h-11 min-h-11 bg-[#4B5D3A] border-[#4B5D3A] text-white hover:bg-[#3F4E30] xl:h-9 xl:min-h-9"
           >
             <CheckCircle2 className="size-3.5" />
             Crear {selectedPendingCount}{" "}
@@ -231,16 +238,23 @@ export function OrdersReviewList({
                   !orden.seleccionada && !isCreated && "opacity-65",
                 )}
               >
-                <div className="flex items-start gap-3">
-                  <Checkbox
-                    checked={orden.seleccionada}
-                    disabled={isCreated}
-                    aria-label={`Seleccionar orden ${index + 1}`}
-                    className="mt-1.5"
-                    onCheckedChange={(checked) =>
-                      updateOrder(orden.id, { seleccionada: Boolean(checked) })
-                    }
-                  />
+                <div className="flex items-start gap-2 sm:gap-3">
+                  <label
+                    htmlFor={`orden-select-${orden.id}`}
+                    className="-m-2.5 flex size-11 shrink-0 cursor-pointer items-center justify-center xl:m-0 xl:mt-1.5 xl:size-5"
+                  >
+                    <Checkbox
+                      id={`orden-select-${orden.id}`}
+                      checked={orden.seleccionada}
+                      disabled={isCreated}
+                      aria-label={`Seleccionar orden ${index + 1}`}
+                      onCheckedChange={(checked) =>
+                        updateOrder(orden.id, {
+                          seleccionada: Boolean(checked),
+                        })
+                      }
+                    />
+                  </label>
 
                   <div className="min-w-0 flex-1 space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
@@ -251,6 +265,10 @@ export function OrdersReviewList({
                         <Badge variant="outline" size="sm">
                           {orden.pistas.componente}
                         </Badge>
+                      ) : null}
+                      {orden.responsablePersonaId &&
+                      !orden.responsableUserId ? (
+                        <ResponsableTypeBadge esExterno compact />
                       ) : null}
                       {isCreated ? (
                         <Badge variant="success" size="sm" className="ml-auto">
@@ -269,12 +287,12 @@ export function OrdersReviewList({
                       onChange={(event) =>
                         updateOrder(orden.id, { titulo: event.target.value })
                       }
-                      className="font-medium"
+                      className="min-h-11 font-medium xl:min-h-9 [&_[data-slot=input]]:h-11 xl:[&_[data-slot=input]]:h-9"
                     />
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                <div className="grid grid-cols-1 gap-2.5 @[34rem]/orders:grid-cols-3">
                   <div className="min-w-0 space-y-1">
                     <span
                       id={`orden-proyecto-label-${orden.id}`}
@@ -292,6 +310,7 @@ export function OrdersReviewList({
                       <SelectTrigger
                         size="sm"
                         aria-labelledby={`orden-proyecto-label-${orden.id}`}
+                        className="h-11 min-h-11 xl:h-8 xl:min-h-8"
                       >
                         <SelectValue placeholder="Seleccionar proyecto">
                           {selectedProjectName}
@@ -326,6 +345,7 @@ export function OrdersReviewList({
                           plazo: event.target.value || null,
                         })
                       }
+                      className="min-h-11 xl:min-h-8 [&_[data-slot=input]]:h-11 xl:[&_[data-slot=input]]:h-8"
                     />
                   </div>
 
@@ -348,6 +368,7 @@ export function OrdersReviewList({
                       <SelectTrigger
                         size="sm"
                         aria-labelledby={`orden-prioridad-label-${orden.id}`}
+                        className="h-11 min-h-11 xl:h-8 xl:min-h-8"
                       >
                         <SelectValue>
                           {PRIORIDADES.find((p) => p.value === orden.prioridad)
@@ -372,7 +393,7 @@ export function OrdersReviewList({
                 />
 
                 <Collapsible>
-                  <CollapsibleTrigger className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground">
+                  <CollapsibleTrigger className="inline-flex min-h-11 items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground xl:min-h-7">
                     <Quote className="size-3" />
                     <span>Cita textual</span>
                     <ChevronDown className="size-3" />

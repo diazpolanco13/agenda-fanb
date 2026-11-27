@@ -64,6 +64,7 @@ export default function WebhooksPanel() {
         <Button
           type="button"
           size="sm"
+          className="min-h-11 xl:min-h-8"
           disabled={!data?.signingConfigured}
           onClick={() => setEditing(null)}
         >

@@ -64,6 +64,9 @@ vi.mock("@/hooks/mutations/workspace/use-delete-workspace", () => ({
 vi.mock("@/hooks/mutations/workspace/use-transfer-workspace-ownership", () => ({
   default: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
+vi.mock("@/hooks/use-alta-usuarios-access", () => ({
+  useInvitacionesPorCorreo: () => false,
+}));
 vi.mock("@/lib/toast", () => ({
   toast: { success: m.success, error: m.error },
 }));
@@ -92,7 +95,7 @@ describe("WorkspaceGeneralPage", () => {
     expect(screen.getByText("Owner Person")).toBeTruthy();
     expect(
       screen.getByText(
-        "settings:workspaceGeneral.transferOwnership.noEligibleMembers",
+        "settings:workspaceGeneral.transferOwnership.noEligibleMembersCedula",
       ),
     ).toBeTruthy();
     expect(

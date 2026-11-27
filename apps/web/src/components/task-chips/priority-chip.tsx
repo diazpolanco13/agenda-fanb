@@ -5,7 +5,7 @@ import { getPriorityLabel } from "@/lib/i18n/domain";
 import type Task from "@/types/task";
 import { PriorityGlyph } from "./priority-glyph";
 import { stopCardEvents } from "./stop-card-events";
-import { taskChipClass } from "./task-chip-class";
+import { taskChipClass, taskChipTouchButtonClass } from "./task-chip-class";
 
 export function PriorityChip({ task }: { task: Task }) {
   const { t } = useTranslation();
@@ -17,13 +17,17 @@ export function PriorityChip({ task }: { task: Task }) {
         type="button"
         aria-label={label}
         title={label}
-        className={cn(
-          taskChipClass,
-          "w-5.5 justify-center px-0 [&_svg]:size-3.5",
-        )}
+        className={taskChipTouchButtonClass}
         {...stopCardEvents}
       >
-        <PriorityGlyph priority={task.priority} />
+        <span
+          className={cn(
+            taskChipClass,
+            "w-5.5 justify-center px-0 [&_svg]:size-3.5",
+          )}
+        >
+          <PriorityGlyph priority={task.priority} />
+        </span>
       </button>
     </TaskPriorityPopover>
   );

@@ -1,6 +1,7 @@
 import type { CustomRolePermission } from "@kaneo/permissions";
 import db from "../../database";
 import { instanceRoleTable } from "../../database/schema";
+import { invalidateRoleCapabilitiesCache } from "../../roles/capabilities";
 import type { AdminAuditRequest } from "../audit/admin-audit-request";
 import { recordAdminAction } from "../audit/record-admin-action";
 import { assertRoleNameAvailable } from "../roles/assert-role-name-available";
@@ -9,17 +10,28 @@ import { findInstanceRole } from "../roles/find-instance-role";
 type CreateInstanceRoleInput = {
   name: string;
   permissions: CustomRolePermission[];
+  veConfidencial?: boolean;
+  apruebaOrdenes?: boolean;
+  recibeEscalamiento?: boolean;
+  restringidoAAsignadas?: boolean;
 };
 
 async function createInstanceRole(
   input: CreateInstanceRoleInput,
   audit: AdminAuditRequest,
 ) {
-  return db.transaction(async (tx) => {
+  const createdRole = await db.transaction(async (tx) => {
     await assertRoleNameAvailable(input.name, tx);
     const [created] = await tx
       .insert(instanceRoleTable)
-      .values(input)
+      .values({
+        name: input.name,
+        permissions: input.permissions,
+        veConfidencial: input.veConfidencial ?? false,
+        apruebaOrdenes: input.apruebaOrdenes ?? false,
+        recibeEscalamiento: input.recibeEscalamiento ?? false,
+        restringidoAAsignadas: input.restringidoAAsignadas ?? false,
+      })
       .returning({ id: instanceRoleTable.id });
     if (!created) throw new Error("Instance role was not created");
 
@@ -38,6 +50,8 @@ async function createInstanceRole(
     if (!role) throw new Error("Instance role was not created");
     return role;
   });
+  invalidateRoleCapabilitiesCache();
+  return createdRole;
 }
 
 export default createInstanceRole;

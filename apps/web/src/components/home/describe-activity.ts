@@ -29,6 +29,15 @@ export function describeActivity(activity: WorkspaceActivity, t: Translate) {
     case "task":
       return t("activity:created");
     case "unassigned":
+      if (
+        typeof eventData?.oldAssigneeName === "string" &&
+        eventData.oldAssigneeName.trim()
+      ) {
+        return t("activity:unassignedPerson", {
+          name: eventData.oldAssigneeName.trim(),
+          defaultValue: "quitó al responsable {{name}}",
+        });
+      }
       return t("activity:unassigned");
     case "status_changed":
       if (eventData) {

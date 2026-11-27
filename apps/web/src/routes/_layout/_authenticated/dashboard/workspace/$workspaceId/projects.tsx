@@ -7,15 +7,12 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import {
-  restrictToParentElement,
-  restrictToVerticalAxis,
-} from "@dnd-kit/modifiers";
+import { restrictToParentElement } from "@dnd-kit/modifiers";
 import {
   arrayMove,
+  rectSortingStrategy,
   SortableContext,
   useSortable,
-  verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -45,14 +42,6 @@ import {
 } from "@/components/ui/empty";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import icons from "@/constants/project-icons";
 import useReorderProjects from "@/hooks/mutations/project/use-reorder-projects";
 import useGetProjects from "@/hooks/queries/project/use-get-projects";
@@ -70,7 +59,7 @@ export const Route = createFileRoute(
   component: RouteComponent,
 });
 
-function SortableProjectRow({
+function SortableProjectCard({
   id,
   canReorder,
   onClick,
@@ -91,7 +80,7 @@ function SortableProjectRow({
   } = useSortable({
     id,
     disabled: !canReorder,
-    // The reorder already moves the row; animating the index change too
+    // The reorder already moves the card; animating the index change too
     // replays the same move from a stale offset.
     animateLayoutChanges: () => false,
     // dnd-kit defaults to `ease`; this is the app's curve.
@@ -100,27 +89,33 @@ function SortableProjectRow({
 
   const style: CSSProperties = {
     transform: CSS.Transform.toString(transform),
-    // Only while a drag is live, or the dropped row eases back from the drop
-    // point over a list that has already reordered.
+    // Only while a drag is live, or the dropped card eases back from the drop
+    // point over a grid that has already reordered.
     transition: isSorting ? transition : undefined,
   };
 
   return (
-    // `listeners` without `attributes`: the latter puts role="button" and a tab
-    // stop on the row.
-    <TableRow
+    <div
       ref={setNodeRef}
       style={style}
+      role="button"
+      tabIndex={0}
       data-kaneo-sortable=""
       className={cn(
-        "group/row cursor-pointer",
+        "group/card flex min-h-[132px] min-w-0 cursor-pointer flex-col justify-between gap-3 rounded-xl border border-border/70 bg-card p-4 text-left transition-colors outline-none hover:border-border hover:bg-accent/35 focus-visible:ring-2 focus-visible:ring-ring",
         isDragging && "relative z-10 bg-muted shadow-md",
       )}
       onClick={onClick}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onClick();
+        }
+      }}
       {...(canReorder ? listeners : {})}
     >
       {children}
-    </TableRow>
+    </div>
   );
 }
 
@@ -233,55 +228,34 @@ function RouteComponent() {
             canCreate ? (
               <Button
                 variant="outline"
-                size="xs"
+                size="sm"
                 onClick={handleCreateProject}
-                className="gap-1"
+                className="min-h-11 xl:min-h-9 h-auto gap-1.5 px-3 xl:px-2.5 text-xs"
               >
-                <Plus className="w-3 h-3" />
+                <Plus className="size-3.5" />
                 {t("workspace:projects.createProject")}
               </Button>
             ) : null
           }
         >
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="text-foreground font-medium">
-                  {t("workspace:projects.title")}
-                </TableHead>
-                <TableHead className="text-foreground font-medium">
-                  {t("workspace:projects.progress")}
-                </TableHead>
-                <TableHead className="text-foreground font-medium">
-                  {t("workspace:projects.targetDate")}
-                </TableHead>
-                <TableHead className="text-foreground font-medium">
-                  {t("workspace:projects.status")}
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody className="delayed-reveal">
-              {[1, 2, 3].map((i) => (
-                <TableRow key={i}>
-                  <TableCell className="py-3">
-                    <div className="flex items-center gap-3">
-                      <Skeleton className="h-5 w-5" />
-                      <Skeleton className="h-4 w-24" />
-                    </div>
-                  </TableCell>
-                  <TableCell className="py-3">
-                    <Skeleton className="h-2 w-20" />
-                  </TableCell>
-                  <TableCell className="py-3">
-                    <Skeleton className="h-4 w-20" />
-                  </TableCell>
-                  <TableCell className="py-3">
-                    <Skeleton className="h-5 w-16" />
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <div className="delayed-reveal grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 sm:gap-4 sm:p-6 lg:grid-cols-3">
+            {[1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className="flex min-h-[132px] flex-col justify-between gap-3 rounded-xl border border-border/70 bg-card p-4"
+              >
+                <div className="flex items-center gap-3">
+                  <Skeleton className="size-5 shrink-0 rounded" />
+                  <Skeleton className="h-4 w-36" />
+                </div>
+                <Skeleton className="h-2 w-full" />
+                <div className="flex items-center justify-between">
+                  <Skeleton className="h-4 w-24" />
+                  <Skeleton className="h-5 w-16 rounded-full" />
+                </div>
+              </div>
+            ))}
+          </div>
         </WorkspaceLayout>
       </>
     );
@@ -297,11 +271,11 @@ function RouteComponent() {
             canCreate ? (
               <Button
                 variant="outline"
-                size="xs"
+                size="sm"
                 onClick={handleCreateProject}
-                className="gap-1"
+                className="min-h-11 xl:min-h-9 h-auto gap-1.5 px-3 xl:px-2.5 text-xs"
               >
-                <Plus className="w-3 h-3" />
+                <Plus className="size-3.5" />
                 {t("workspace:projects.createProject")}
               </Button>
             ) : null
@@ -322,7 +296,10 @@ function RouteComponent() {
             </EmptyHeader>
             <EmptyContent className="flex-row flex-wrap justify-center">
               {canCreate && (
-                <Button onClick={handleCreateProject}>
+                <Button
+                  onClick={handleCreateProject}
+                  className="min-h-11 xl:min-h-9"
+                >
                   <Plus />
                   {t("workspace:projects.createProject")}
                 </Button>
@@ -330,6 +307,7 @@ function RouteComponent() {
               {canImport && (
                 <Button
                   variant="outline"
+                  className="min-h-11 xl:min-h-9"
                   render={<Link to="/dashboard/settings/workspace/import" />}
                 >
                   <Import />
@@ -357,11 +335,11 @@ function RouteComponent() {
           canCreate ? (
             <Button
               variant="outline"
-              size="xs"
+              size="sm"
               onClick={handleCreateProject}
-              className="gap-1"
+              className="min-h-11 xl:min-h-9 h-auto gap-1.5 px-3 xl:px-2.5 text-xs"
             >
-              <Plus className="w-3 h-3" />
+              <Plus className="size-3.5" />
               {t("workspace:projects.createProject")}
             </Button>
           ) : null
@@ -371,107 +349,108 @@ function RouteComponent() {
         <DndContext
           sensors={sensors}
           collisionDetection={closestCenter}
-          modifiers={[restrictToVerticalAxis, restrictToParentElement]}
+          modifiers={[restrictToParentElement]}
           onDragStart={handleDragStart}
           onDragEnd={handleDragEnd}
           onDragCancel={() => document.body.classList.remove("kaneo-dragging")}
         >
-          <Table>
-            <TableHeader className="p-4">
-              <TableRow>
-                <TableHead className="text-foreground font-medium">
-                  {t("workspace:projects.title")}
-                </TableHead>
-                <TableHead className="text-foreground font-medium">
-                  {t("workspace:projects.progress")}
-                </TableHead>
-                <TableHead className="text-foreground font-medium">
-                  {t("workspace:projects.dueDate")}
-                </TableHead>
-                <TableHead className="text-foreground font-medium">
-                  {t("workspace:projects.status")}
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              <SortableContext
-                items={orderedProjects?.map((project) => project.id) ?? []}
-                strategy={verticalListSortingStrategy}
-              >
-                {orderedProjects?.map((project) => {
-                  if (!project?.id || !project.statistics) return null;
+          <SortableContext
+            items={orderedProjects?.map((project) => project.id) ?? []}
+            strategy={rectSortingStrategy}
+          >
+            <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 sm:gap-4 sm:p-6 lg:grid-cols-3">
+              {orderedProjects?.map((project) => {
+                if (!project?.id || !project.statistics) return null;
 
-                  const IconComponent =
-                    icons[project.icon as keyof typeof icons] || icons.Layout;
+                const IconComponent =
+                  icons[project.icon as keyof typeof icons] || icons.Layout;
 
-                  const getStatusText = () => {
-                    if (project.statistics.totalTasks === 0)
-                      return t("workspace:projects.projectStatus.notStarted");
-                    if (project.statistics.completionPercentage === 100)
-                      return t("workspace:projects.projectStatus.complete");
-                    return t("workspace:projects.projectStatus.inProgress");
-                  };
+                const getStatusText = () => {
+                  if (project.statistics.totalTasks === 0)
+                    return t("workspace:projects.projectStatus.notStarted");
+                  if (project.statistics.completionPercentage === 100)
+                    return t("workspace:projects.projectStatus.complete");
+                  return t("workspace:projects.projectStatus.inProgress");
+                };
 
-                  const getStatusVariant = () => {
-                    if (project.statistics.totalTasks === 0) return "secondary";
-                    if (project.statistics.completionPercentage === 100)
-                      return "default";
-                    return "outline";
-                  };
+                const getStatusVariant = () => {
+                  if (project.statistics.totalTasks === 0) return "secondary";
+                  if (project.statistics.completionPercentage === 100)
+                    return "default";
+                  return "outline";
+                };
 
-                  return (
-                    <SortableProjectRow
-                      key={project.id}
-                      id={project.id}
-                      canReorder={canReorder}
-                      onClick={() => handleProjectClick(project.id)}
-                    >
-                      <TableCell className="py-3">
-                        <div className="flex items-center gap-3">
-                          <IconComponent className="w-5 h-5 text-muted-foreground" />
-                          <span className="font-medium">{project.name}</span>
-                          {(() => {
-                            const level = (
-                              project as {
-                                confidentialityLevel?: string | null;
-                              }
-                            ).confidentialityLevel;
-                            return level === "reservada" ||
-                              level === "confidencial" ? (
-                              <ConfidentialityBadge level={level} size="sm" />
-                            ) : null;
-                          })()}
-                        </div>
-                      </TableCell>
-                      <TableCell className="py-3">
-                        <div className="flex items-center gap-2">
-                          <Progress
-                            value={project.statistics.completionPercentage}
-                            className="w-16 h-2"
-                          />
-                          <span className="text-sm text-muted-foreground">
-                            {project.statistics.completionPercentage}%
-                          </span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="py-3">
-                        <span className="text-sm text-muted-foreground">
-                          {project.statistics.dueDate
-                            ? formatDateMedium(project.statistics.dueDate)
-                            : t("workspace:projects.noDueDate")}
+                const confidentialityLevel = (
+                  project as {
+                    confidentialityLevel?: string | null;
+                  }
+                ).confidentialityLevel;
+
+                return (
+                  <SortableProjectCard
+                    key={project.id}
+                    id={project.id}
+                    canReorder={canReorder}
+                    onClick={() => handleProjectClick(project.id)}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-muted/40 text-muted-foreground">
+                          <IconComponent className="size-4" />
                         </span>
-                      </TableCell>
-                      <TableCell className="py-3">
-                        <Badge variant={getStatusVariant()}>
-                          {getStatusText()}
-                        </Badge>
-                      </TableCell>
-                    </SortableProjectRow>
-                  );
-                })}
-              </SortableContext>
-            </TableBody>
-          </Table>
+                        <h2
+                          title={project.name}
+                          className="min-w-0 flex-1 line-clamp-2 break-words leading-snug font-semibold text-sm text-foreground"
+                        >
+                          {project.name}
+                        </h2>
+                      </div>
+                      {(confidentialityLevel === "reservada" ||
+                        confidentialityLevel === "confidencial") && (
+                        <ConfidentialityBadge
+                          level={confidentialityLevel}
+                          size="sm"
+                        />
+                      )}
+                    </div>
+
+                    <div className="flex flex-col gap-1.5">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="text-muted-foreground">
+                          {t("workspace:projects.progress")}
+                        </span>
+                        <span className="font-medium text-foreground tabular-nums">
+                          {project.statistics.completionPercentage}%
+                        </span>
+                      </div>
+                      <Progress
+                        value={project.statistics.completionPercentage}
+                        className="h-1.5 w-full"
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 border-border/50 border-t pt-2.5">
+                      <span
+                        title={
+                          project.statistics.dueDate
+                            ? formatDateMedium(project.statistics.dueDate)
+                            : t("workspace:projects.noDueDate")
+                        }
+                        className="truncate text-xs text-muted-foreground"
+                      >
+                        {project.statistics.dueDate
+                          ? formatDateMedium(project.statistics.dueDate)
+                          : t("workspace:projects.noDueDate")}
+                      </span>
+                      <Badge variant={getStatusVariant()} className="shrink-0">
+                        {getStatusText()}
+                      </Badge>
+                    </div>
+                  </SortableProjectCard>
+                );
+              })}
+            </div>
+          </SortableContext>
         </DndContext>
       </WorkspaceLayout>
 

@@ -6,13 +6,14 @@ import {
   userTable,
 } from "../../database/schema";
 import { ApiError } from "../../errors/api-error";
+import { invalidateRoleCapabilitiesCache } from "../../roles/capabilities";
 import type { AdminAuditRequest } from "../audit/admin-audit-request";
 import { recordAdminAction } from "../audit/record-admin-action";
 import { lockInstanceRole } from "../roles/lock-instance-role";
 
 /** Delete a role nobody has. Assignments share-lock the role row first. */
 async function deleteInstanceRole(roleId: string, audit: AdminAuditRequest) {
-  return db.transaction(async (tx) => {
+  const deleted = await db.transaction(async (tx) => {
     const role = await lockInstanceRole(roleId, tx);
     const [assigned] = await tx
       .select({ value: count() })
@@ -53,6 +54,8 @@ async function deleteInstanceRole(roleId: string, audit: AdminAuditRequest) {
     );
     return { id: roleId };
   });
+  invalidateRoleCapabilitiesCache();
+  return deleted;
 }
 
 export default deleteInstanceRole;

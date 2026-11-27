@@ -53,7 +53,7 @@ export function WorkspaceRuleRow({
                   workspaceName: workspace.name,
                 })
           }
-          className="w-24"
+          className="min-h-11 w-28 xl:min-h-8 xl:w-24"
           onClick={() => setOpen(true)}
           size="sm"
           type="button"

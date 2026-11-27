@@ -1,8 +1,12 @@
-import { eq } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 import { Hono } from "hono";
 import { auth } from "./auth";
 import db from "./database";
-import { militarPerfilTable, userTable } from "./database/schema";
+import {
+  militarPerfilTable,
+  personaSigefanbTable,
+  userTable,
+} from "./database/schema";
 import { normalizeCedulaInput } from "./sigefanb/military-assets";
 
 const SAFE_FORWARD_HEADERS = [
@@ -28,9 +32,44 @@ function invalidCredentialsResponse(c: {
 }
 
 /**
+ * Resuelve la cédula normalizada al correo de la cuenta en el servidor,
+ * consultando primero `militar_perfil` y como respaldo `persona_sigefanb`.
+ * Nunca reconstruye un correo sintético a partir de la cédula.
+ */
+export async function resolveLoginEmailByCedula(
+  cedula: string,
+  database: Pick<typeof db, "select"> = db,
+): Promise<string | null> {
+  const [perfilRow] = await database
+    .select({ email: userTable.email })
+    .from(militarPerfilTable)
+    .innerJoin(userTable, eq(militarPerfilTable.userId, userTable.id))
+    .where(eq(militarPerfilTable.cedula, cedula))
+    .limit(1);
+
+  if (perfilRow?.email) {
+    return perfilRow.email;
+  }
+
+  const [personaRow] = await database
+    .select({ email: userTable.email })
+    .from(personaSigefanbTable)
+    .innerJoin(userTable, eq(personaSigefanbTable.userId, userTable.id))
+    .where(
+      and(
+        eq(personaSigefanbTable.cedula, cedula),
+        isNotNull(personaSigefanbTable.userId),
+      ),
+    )
+    .limit(1);
+
+  return personaRow?.email ?? null;
+}
+
+/**
  * Router público para iniciar sesión con cédula de identidad o correo electrónico.
- * Resuelve la cédula a través de `militar_perfil` y reenvía la petición
- * internamente al endpoint `/api/auth/sign-in/email` de Better Auth.
+ * Resuelve la cédula en el servidor mediante `militar_perfil` / `persona_sigefanb`
+ * y reenvía la petición internamente al endpoint `/api/auth/sign-in/email` de Better Auth.
  */
 export const authIdentificador = new Hono();
 
@@ -60,17 +99,11 @@ authIdentificador.post("/ingresar", async (c) => {
       return invalidCredentialsResponse(c);
     }
 
-    const [row] = await db
-      .select({ email: userTable.email })
-      .from(militarPerfilTable)
-      .innerJoin(userTable, eq(militarPerfilTable.userId, userTable.id))
-      .where(eq(militarPerfilTable.cedula, cedula))
-      .limit(1);
-
-    if (!row?.email) {
+    const resolvedEmail = await resolveLoginEmailByCedula(cedula);
+    if (!resolvedEmail) {
       return invalidCredentialsResponse(c);
     }
-    email = row.email;
+    email = resolvedEmail;
   }
 
   const headers = new Headers();

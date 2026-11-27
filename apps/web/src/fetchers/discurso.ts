@@ -39,7 +39,13 @@ export type DiscursoOrdenBorrador = {
   pistas: DiscursoPistasResponsable;
   asignacionModo: DiscursoAsignacionModo;
   responsableCedula: string | null;
+  responsablePersonaToken?: string | null;
   responsableUserId: string | null;
+  responsablePersonaId?: string | null;
+  responsableNombre?: string | null;
+  responsableEsExterno?: boolean;
+  responsableTelefono?: string | null;
+  responsableCorreo?: string | null;
   candidatos: DiscursoCandidatoResponsable[];
   plazo: string | null;
   plazoTexto: string | null;
@@ -101,6 +107,7 @@ export type AprobarBorradorResponse = {
     projectId: string;
     number: number | null;
     userId: string | null;
+    responsablePersonaId?: string | null;
     priority: string | null;
     dueDate: string | null;
   }[];

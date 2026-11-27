@@ -3,6 +3,7 @@ import deDE from "../../../../i18n/de-DE.json";
 import elGR from "../../../../i18n/el-GR.json";
 import enUS from "../../../../i18n/en-US.json";
 import esES from "../../../../i18n/es-ES.json";
+import esVE from "../../../../i18n/es-VE.json";
 import frFR from "../../../../i18n/fr-FR.json";
 import hiIN from "../../../../i18n/hi-IN.json";
 import idID from "../../../../i18n/id-ID.json";
@@ -39,6 +40,7 @@ const bundles: Record<SupportedLocale, Bundle> = {
   "el-GR": elGR,
   "en-US": enUS,
   "es-ES": esES,
+  "es-VE": esVE,
   "fr-FR": frFR,
   "hi-IN": hiIN,
   "id-ID": idID,

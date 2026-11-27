@@ -1,9 +1,10 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowRightIcon, BellIcon, ClockIcon } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ThemePicker } from "@/components/account/theme-picker";
 import { LanguageRow } from "@/components/settings/preferences/language-row";
 import { NtfyNotificationsSection } from "@/components/settings/profile/ntfy-notifications-section";
+import { WebPushNotificationsSection } from "@/components/settings/profile/webpush-notifications-section";
 import { SettingsCard } from "@/components/settings/settings-card";
 import { SettingsRow } from "@/components/settings/settings-row";
 import { SettingsSection } from "@/components/settings/settings-section";
@@ -15,32 +16,29 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  AGENDA_TIMEZONE_STORAGE_KEY,
+  DEFAULT_FALLBACK_TIMEZONE,
+  formatTimeZoneOptionLabel,
+  getAvailableIanaTimeZones,
+  isValidIanaTimeZone,
+} from "@/lib/timezone";
+import { useInstitucionStore } from "@/store/institucion";
 import { useUserPreferencesStore } from "@/store/user-preferences";
 
-export const AGENDA_TIMEZONE_STORAGE_KEY = "agenda.timezone";
-export const DEFAULT_AGENDA_TIMEZONE = "America/Caracas";
+export { AGENDA_TIMEZONE_STORAGE_KEY };
+export const DEFAULT_AGENDA_TIMEZONE = DEFAULT_FALLBACK_TIMEZONE;
 
-const AGENDA_TIMEZONES = [
-  { value: "America/Caracas", label: "America/Caracas (UTC-4)" },
-  { value: "America/Bogota", label: "America/Bogota (UTC-5)" },
-  { value: "America/New_York", label: "America/New_York (UTC-5/-4)" },
-  { value: "Europe/Madrid", label: "Europe/Madrid (UTC+1/+2)" },
-  { value: "UTC", label: "UTC (UTC+0)" },
-] as const;
-
-function readSavedTimezone(): string {
+function readSavedTimezone(): string | null {
   try {
     const saved = window.localStorage.getItem(AGENDA_TIMEZONE_STORAGE_KEY);
-    if (
-      saved &&
-      AGENDA_TIMEZONES.some((timezone) => timezone.value === saved)
-    ) {
-      return saved;
+    if (saved && isValidIanaTimeZone(saved)) {
+      return saved.trim();
     }
   } catch {
-    return DEFAULT_AGENDA_TIMEZONE;
+    return null;
   }
-  return DEFAULT_AGENDA_TIMEZONE;
+  return null;
 }
 
 /**
@@ -49,15 +47,32 @@ function readSavedTimezone(): string {
 export function AgendaPreferencesSection() {
   const theme = useUserPreferencesStore((state) => state.theme);
   const setTheme = useUserPreferencesStore((state) => state.setTheme);
-  const [timezone, setTimezone] = useState<string>(readSavedTimezone);
+  const institucionTz = useInstitucionStore((state) => state.zonaHoraria);
+  const defaultTimezone = isValidIanaTimeZone(institucionTz)
+    ? institucionTz.trim()
+    : DEFAULT_AGENDA_TIMEZONE;
+
+  const [savedTimezone, setSavedTimezone] = useState<string | null>(
+    readSavedTimezone,
+  );
+  const timezone = savedTimezone ?? defaultTimezone;
+
+  const timezoneOptions = useMemo(
+    () =>
+      getAvailableIanaTimeZones(timezone).map((value) => ({
+        value,
+        label: formatTimeZoneOptionLabel(value),
+      })),
+    [timezone],
+  );
 
   const selectedTimezoneLabel =
-    AGENDA_TIMEZONES.find((item) => item.value === timezone)?.label ??
-    "America/Caracas (UTC-4)";
+    timezoneOptions.find((item) => item.value === timezone)?.label ??
+    formatTimeZoneOptionLabel(timezone);
 
   const handleTimezoneChange = (nextTimezone: string | null) => {
     if (!nextTimezone) return;
-    setTimezone(nextTimezone);
+    setSavedTimezone(nextTimezone);
     try {
       window.localStorage.setItem(AGENDA_TIMEZONE_STORAGE_KEY, nextTimezone);
     } catch {
@@ -83,13 +98,14 @@ export function AgendaPreferencesSection() {
             <Select value={timezone} onValueChange={handleTimezoneChange}>
               <SelectTrigger
                 size="sm"
-                className="sm:w-56"
+                className="min-h-11 w-full sm:w-56 xl:min-h-8"
                 aria-label="Zona horaria"
+                title={selectedTimezoneLabel}
               >
                 <SelectValue>{selectedTimezoneLabel}</SelectValue>
               </SelectTrigger>
               <SelectContent>
-                {AGENDA_TIMEZONES.map((item) => (
+                {timezoneOptions.map((item) => (
                   <SelectItem key={item.value} value={item.value}>
                     {item.label}
                   </SelectItem>
@@ -118,6 +134,7 @@ export function AgendaPreferencesSection() {
               type="button"
               variant="outline"
               size="sm"
+              className="min-h-11 xl:min-h-8"
               render={<Link to="/dashboard/settings/account/notifications" />}
             >
               Configurar notificaciones
@@ -127,6 +144,7 @@ export function AgendaPreferencesSection() {
         </SettingsCard>
       </SettingsSection>
 
+      <WebPushNotificationsSection />
       <NtfyNotificationsSection />
     </>
   );

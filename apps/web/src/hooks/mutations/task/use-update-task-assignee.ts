@@ -8,7 +8,9 @@ export function useUpdateTaskAssignee() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (task: Task) => updateTaskAssignee(task.id, task),
+    mutationFn: (
+      task: Pick<Task, "id" | "projectId" | "userId" | "responsablePersonaId">,
+    ) => updateTaskAssignee(task.id, task),
     onSuccess: (_, variables) => {
       invalidateMyWork(queryClient);
       queryClient.invalidateQueries({
@@ -25,6 +27,12 @@ export function useUpdateTaskAssignee() {
       });
       queryClient.invalidateQueries({
         queryKey: ["activities", variables.id],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["ordenes"],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["executive-summary"],
       });
       // Per-task relation responses embed the linked tasks' status and
       // assignee, so they stale here; the project-scoped query returns edges

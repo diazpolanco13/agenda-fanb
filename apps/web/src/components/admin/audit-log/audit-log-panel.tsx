@@ -78,6 +78,7 @@ function AuditLogPanel() {
                     type="button"
                     variant="ghost"
                     size="sm"
+                    className="min-h-11 xl:min-h-8"
                     onClick={() => setCategory("")}
                   >
                     {t("settings:adminAuditLog.clearFilter")}
@@ -86,19 +87,21 @@ function AuditLogPanel() {
               }
             />
           ) : (
-            <div
-              role="table"
-              aria-label={t("settings:adminAuditLog.directoryTitle")}
-              className="divide-y divide-border"
-            >
-              <AuditLogHead />
-              {isLoading ? (
-                <DirectorySkeletonRows />
-              ) : (
-                entries.map((entry) => (
-                  <AuditLogRow key={entry.id} entry={entry} />
-                ))
-              )}
+            <div className="min-w-0 w-full overflow-x-auto">
+              <div
+                role="table"
+                aria-label={t("settings:adminAuditLog.directoryTitle")}
+                className="min-w-0 divide-y divide-border md:min-w-[640px]"
+              >
+                <AuditLogHead />
+                {isLoading ? (
+                  <DirectorySkeletonRows />
+                ) : (
+                  entries.map((entry) => (
+                    <AuditLogRow key={entry.id} entry={entry} />
+                  ))
+                )}
+              </div>
             </div>
           )}
           {!isLoading && !isError && !isEmpty ? (

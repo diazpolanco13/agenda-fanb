@@ -19,6 +19,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { getAppTimeZone } from "@/lib/timezone";
 import {
   Tooltip,
   TooltipContent,
@@ -97,7 +98,7 @@ function formatCaracasDateTime(iso: string | null | undefined): string | null {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return null;
   return new Intl.DateTimeFormat("es-VE", {
-    timeZone: "America/Caracas",
+    timeZone: getAppTimeZone(),
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -333,6 +334,7 @@ export function OrderClosureCard({
               type="button"
               size="sm"
               variant="outline"
+              className="min-h-11 xl:min-h-8"
               onClick={() => setIsMarkingOpen(true)}
             >
               <Stamp className="size-3.5" />
@@ -367,6 +369,7 @@ export function OrderClosureCard({
                   <SelectTrigger
                     id={`order-origin-${taskId}`}
                     aria-label="Origen de la orden"
+                    className="min-h-11 xl:min-h-9 w-full"
                   >
                     <SelectValue>{ORIGIN_LABELS[selectedOrigin]}</SelectValue>
                   </SelectTrigger>
@@ -401,6 +404,7 @@ export function OrderClosureCard({
                 type="button"
                 size="sm"
                 variant="ghost"
+                className="min-h-11 xl:min-h-8"
                 disabled={markMutation.isPending}
                 onClick={() => setIsMarkingOpen(false)}
               >
@@ -411,7 +415,7 @@ export function OrderClosureCard({
                 size="sm"
                 loading={markMutation.isPending}
                 onClick={handleMarkAsOrder}
-                className="bg-[#4B5D3A] border-[#4B5D3A] text-white hover:bg-[#3F4E30]"
+                className="min-h-11 xl:min-h-8 bg-[#4B5D3A] border-[#4B5D3A] text-white hover:bg-[#3F4E30]"
               >
                 <Stamp className="size-3.5" />
                 Confirmar Orden
@@ -499,10 +503,10 @@ export function OrderClosureCard({
               href={getApiUrl(`/asset/${task.orderEvidenceAssetId}`)}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-md border border-border/80 bg-background px-2.5 py-1.5 font-medium text-xs text-foreground transition-colors hover:bg-accent"
+              className="inline-flex min-h-11 xl:min-h-8 max-w-full items-center gap-1.5 rounded-md border border-border/80 bg-background px-3 py-1.5 font-medium text-xs text-foreground transition-colors hover:bg-accent"
             >
-              <Download className="size-3.5 text-muted-foreground" />
-              Descargar soporte adjunto
+              <Download className="size-3.5 shrink-0 text-muted-foreground" />
+              <span className="truncate">Descargar soporte adjunto</span>
             </a>
           ) : null}
         </div>
@@ -553,7 +557,7 @@ export function OrderClosureCard({
           />
 
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
               <input
                 ref={fileInputRef}
                 type="file"
@@ -565,6 +569,7 @@ export function OrderClosureCard({
                 type="button"
                 size="sm"
                 variant="outline"
+                className="min-h-11 xl:min-h-8"
                 loading={uploadMutation.isPending}
                 disabled={submitEvidenceMutation.isPending}
                 onClick={() => fileInputRef.current?.click()}
@@ -573,13 +578,13 @@ export function OrderClosureCard({
                 Adjuntar archivo
               </Button>
               {uploadedFilename ? (
-                <Badge variant="outline" size="sm" className="gap-1">
-                  <Paperclip className="size-3" />
-                  {uploadedFilename}
+                <Badge variant="outline" size="sm" className="max-w-full gap-1">
+                  <Paperclip className="size-3 shrink-0" />
+                  <span className="truncate">{uploadedFilename}</span>
                 </Badge>
               ) : activeAssetId ? (
                 <Badge variant="outline" size="sm" className="gap-1">
-                  <Paperclip className="size-3" />
+                  <Paperclip className="size-3 shrink-0" />
                   Archivo previo vinculado
                 </Badge>
               ) : null}
@@ -591,7 +596,7 @@ export function OrderClosureCard({
               loading={submitEvidenceMutation.isPending}
               disabled={uploadMutation.isPending}
               onClick={handleSubmitEvidence}
-              className="bg-[#1E3A5F] border-[#1E3A5F] text-white hover:bg-[#172D4B]"
+              className="min-h-11 xl:min-h-8 bg-[#1E3A5F] border-[#1E3A5F] text-white hover:bg-[#172D4B]"
             >
               <FileCheck2 className="size-3.5" />
               Enviar a revisión
@@ -617,7 +622,7 @@ export function OrderClosureCard({
                     prev === "return" ? null : "return",
                   );
                 }}
-                className="border-red-600/30 text-red-700 hover:bg-red-500/10 dark:text-red-300"
+                className="min-h-11 xl:min-h-8 border-red-600/30 text-red-700 hover:bg-red-500/10 dark:text-red-300"
               >
                 <RotateCcw className="size-3.5" />
                 Devolver
@@ -634,7 +639,7 @@ export function OrderClosureCard({
                     setReviewAction("approve");
                   }
                 }}
-                className="bg-[#4B5D3A] border-[#4B5D3A] text-white hover:bg-[#3F4E30]"
+                className="min-h-11 xl:min-h-8 bg-[#4B5D3A] border-[#4B5D3A] text-white hover:bg-[#3F4E30]"
               >
                 <CheckCircle2 className="size-3.5" />
                 Visto bueno
@@ -668,6 +673,7 @@ export function OrderClosureCard({
                   type="button"
                   size="xs"
                   variant="ghost"
+                  className="min-h-11 xl:min-h-7 px-3"
                   disabled={
                     approveMutation.isPending || returnMutation.isPending
                   }
@@ -683,6 +689,7 @@ export function OrderClosureCard({
                     type="button"
                     size="xs"
                     variant="destructive"
+                    className="min-h-11 xl:min-h-7 px-3"
                     loading={returnMutation.isPending}
                     onClick={handleReturn}
                   >
@@ -694,7 +701,7 @@ export function OrderClosureCard({
                     size="xs"
                     loading={approveMutation.isPending}
                     onClick={handleApprove}
-                    className="bg-[#4B5D3A] border-[#4B5D3A] text-white hover:bg-[#3F4E30]"
+                    className="min-h-11 xl:min-h-7 px-3 bg-[#4B5D3A] border-[#4B5D3A] text-white hover:bg-[#3F4E30]"
                   >
                     Confirmar visto bueno
                   </Button>
@@ -714,10 +721,10 @@ export function OrderClosureCard({
                   <button
                     type="button"
                     onClick={() => setShowFullSeal((prev) => !prev)}
-                    className="inline-flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground transition-colors hover:text-foreground"
+                    className="inline-flex min-h-11 xl:min-h-7 max-w-full items-center gap-1.5 text-left font-mono text-[11px] text-muted-foreground transition-colors hover:text-foreground"
                   >
                     <ShieldCheck className="size-3.5 shrink-0 text-[#4B5D3A]" />
-                    <span>
+                    <span className="truncate">
                       Sello SHA-256: {summarizeHash(task.orderSealHash)}
                     </span>
                   </button>

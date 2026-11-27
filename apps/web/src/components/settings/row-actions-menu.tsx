@@ -33,7 +33,7 @@ export function RowActionsMenu({ label, actions }: RowActionsMenuProps) {
             variant="ghost"
             size="icon-sm"
             aria-label={label}
-            className="text-muted-foreground"
+            className="size-11 text-muted-foreground xl:size-7"
           />
         }
       >

@@ -23,6 +23,7 @@ export const avatarDeletedSchema = z
 export const militarProfileSchema = z
   .object({
     cedula: z.string(),
+    cedulaEnmascarada: z.string().optional(),
     nacionalidad: z.string().nullable(),
     grado: z.string().nullable(),
     componente: z.string().nullable(),
@@ -42,6 +43,7 @@ export const currentUserSchema = z
     email: z.string(),
     image: z.string().nullable(),
     role: z.string().nullable(),
+    debeCambiarContrasena: z.boolean().optional(),
     managedProfileFields: z.array(z.enum(MANAGED_PROFILE_FIELDS)).openapi({
       description:
         "Profile fields the custom OAuth/OIDC provider manages for this user. Kaneo updates them at sign-in and refuses changes to them.",
@@ -53,7 +55,7 @@ export const currentUserSchema = z
 export const uiPreferencesSchema = z
   .object({
     fontScale: z.enum(["normal", "large", "xlarge", "xxlarge"]),
-    highContrast: z.boolean(),
+    highContrast: z.boolean().nullable(),
     reduceMotion: z.enum(["system", "always", "never"]),
   })
   .openapi("UiPreferences");

@@ -90,16 +90,19 @@ describe("formatGradoCorto", () => {
 });
 
 describe("maskCedula", () => {
-  it("masks cedula digits keeping the last 4", () => {
+  it("masks cedula digits keeping the last 4 and is idempotent", () => {
     expect(maskCedula("12345678", "V")).toBe("V-••••5678");
+    expect(maskCedula("V-••••5678", "V")).toBe("V-••••5678");
+    expect(maskCedula("E-••••7654", "E")).toBe("E-••••7654");
     expect(maskCedula("987654", "E")).toBe("E-••••7654");
     expect(maskCedula("", "V")).toBe("");
   });
 });
 
 describe("maskCedulaDotted", () => {
-  it("formats masked cedulas with dotted thousands groups", () => {
+  it("formats masked cedulas with dotted thousands groups and preserves already masked values", () => {
     expect(maskCedulaDotted("12345678", "V")).toBe("V-12.***.678");
+    expect(maskCedulaDotted("V-••••5678", "V")).toBe("V-••••5678");
     expect(maskCedulaDotted("8765432", "V")).toBe("V-8.***.432");
     expect(maskCedulaDotted("987654", "E")).toBe("E-***.654");
     expect(maskCedulaDotted("00000000", "V")).toBe("V-00.***.000");

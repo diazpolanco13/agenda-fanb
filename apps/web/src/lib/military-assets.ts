@@ -608,6 +608,13 @@ export function maskCedula(
 ): string {
   const digits = cedula?.trim() ?? "";
   if (!digits) return "";
+  if (/[•*]/.test(digits)) {
+    if (/^[VvEe]-/.test(digits)) {
+      return `${digits[0]?.toUpperCase()}-${digits.slice(2)}`;
+    }
+    const prefix = nacionalidad === "E" ? "E-" : "V-";
+    return `${prefix}${digits}`;
+  }
   const prefix = nacionalidad === "E" ? "E-" : "V-";
   if (digits.length <= 4) return `${prefix}${digits}`;
   return `${prefix}••••${digits.slice(-4)}`;
@@ -623,6 +630,13 @@ export function maskCedulaDotted(
 ): string {
   const raw = cedula?.trim() ?? "";
   if (!raw) return "";
+  if (/[•*]/.test(raw)) {
+    if (/^[VvEe]-/.test(raw)) {
+      return `${raw[0]?.toUpperCase()}-${raw.slice(2)}`;
+    }
+    const prefix = nacionalidad === "E" ? "E-" : "V-";
+    return `${prefix}${raw}`;
+  }
   const explicitPrefix = /^[Ee]-?/.test(raw)
     ? "E-"
     : /^[Vv]-?/.test(raw)

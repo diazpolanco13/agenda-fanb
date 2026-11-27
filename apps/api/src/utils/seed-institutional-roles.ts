@@ -39,9 +39,15 @@ export async function seedInstitutionalRoles() {
         .set({ permissions, updatedAt: now })
         .where(eq(schema.instanceRoleTable.name, roleName));
     } else {
+      const canPrivileged =
+        roleName === "ministro" || roleName === "jefe_despacho";
       await db.insert(schema.instanceRoleTable).values({
         name: roleName,
         permissions,
+        veConfidencial: canPrivileged,
+        apruebaOrdenes: canPrivileged,
+        recibeEscalamiento: canPrivileged,
+        restringidoAAsignadas: roleName === "responsable",
         createdAt: now,
         updatedAt: now,
       });

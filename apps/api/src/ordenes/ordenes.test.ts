@@ -14,11 +14,17 @@ describe("ordenes/folio", () => {
     expect(formatOrderFolio(2026, 12345)).toBe("ORD-2026-12345");
   });
 
-  it("resuelve el año calendario en America/Caracas (UTC-4)", () => {
-    // 2026-01-01T03:30:00Z corresponde a 2025-12-31 23:30 en Caracas
-    expect(getCaracasYear(new Date("2026-01-01T03:30:00Z"))).toBe(2025);
-    // 2026-01-01T04:00:00Z corresponde a 2026-01-01 00:00 en Caracas
-    expect(getCaracasYear(new Date("2026-01-01T04:00:00Z"))).toBe(2026);
+  it("resuelve el año calendario según la zona horaria indicada", () => {
+    // 2026-01-01T03:30:00Z corresponde a 2025-12-31 23:30 en UTC-4 (Etc/GMT+4)
+    expect(getCaracasYear(new Date("2026-01-01T03:30:00Z"), "Etc/GMT+4")).toBe(
+      2025,
+    );
+    // 2026-01-01T04:00:00Z corresponde a 2026-01-01 00:00 en UTC-4 (Etc/GMT+4)
+    expect(getCaracasYear(new Date("2026-01-01T04:00:00Z"), "Etc/GMT+4")).toBe(
+      2026,
+    );
+    // En UTC ya es 2026
+    expect(getCaracasYear(new Date("2026-01-01T03:30:00Z"), "UTC")).toBe(2026);
   });
 
   it("asigna folio secuencial atómico usando el contador por workspace y año", async () => {

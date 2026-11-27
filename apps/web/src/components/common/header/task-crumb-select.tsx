@@ -42,7 +42,7 @@ export default function TaskCrumbSelect({
           <Button
             variant="ghost"
             size="xs"
-            className="h-7 max-w-56 justify-between gap-1.5 px-2 text-xs text-foreground"
+            className="min-h-11 xl:min-h-0 xl:h-7 max-w-56 justify-between gap-1.5 px-2 text-xs text-foreground"
           />
         }
       >

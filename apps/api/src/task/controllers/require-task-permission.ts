@@ -84,16 +84,30 @@ export async function requireBulkTaskEntitlement(c: Context, next: Next) {
 
 export async function requireTaskAssigneePermission(c: Context, next: Next) {
   const id = c.req.param("id");
-  const { userId } = await readJsonBody(c);
+  const { userId, responsablePersonaId } = await readJsonBody(c);
   const nextAssignee = typeof userId === "string" ? userId : null;
+  const nextPersona =
+    responsablePersonaId === undefined
+      ? undefined
+      : typeof responsablePersonaId === "string"
+        ? responsablePersonaId
+        : null;
 
   const [existingTask] = await db
-    .select({ userId: taskTable.userId })
+    .select({
+      userId: taskTable.userId,
+      responsablePersonaId: taskTable.responsablePersonaId,
+    })
     .from(taskTable)
     .where(eq(taskTable.id, id ?? ""))
     .limit(1);
 
-  if (existingTask && existingTask.userId !== nextAssignee) {
+  if (
+    existingTask &&
+    (existingTask.userId !== nextAssignee ||
+      (nextPersona !== undefined &&
+        existingTask.responsablePersonaId !== nextPersona))
+  ) {
     return requireWorkspacePermission({ task: ["assign"] })(c, next);
   }
 

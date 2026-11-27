@@ -1,5 +1,5 @@
 import { PDFDocument } from "pdf-lib";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   generateActaPdf,
   toWinAnsiSafe,
@@ -13,7 +13,7 @@ describe("toWinAnsiSafe", () => {
     const safe = toWinAnsiSafe(input);
 
     expect(safe).toContain("ÁÉÍÓÚ áéíóú ñÑ üÜ «Cita» 100° ·");
-    expect(safe).toContain('Guion - largo - y "comillas" \'raras\'...');
+    expect(safe).toContain("Guion - largo - y \"comillas\" 'raras'...");
     expect(safe).not.toContain("🚀");
     expect(safe).not.toContain("✅");
     expect(safe).not.toContain("—");
@@ -42,7 +42,8 @@ describe("generateActaPdf", () => {
           responsableNombre: "Bolívar Rodríguez",
           plazo: "2026-12-05",
           prioridad: "urgent",
-          citaTextual: "«Garantizar disponibilidad operativa antes del cierre del mes»",
+          citaTextual:
+            "«Garantizar disponibilidad operativa antes del cierre del mes»",
         },
         {
           folio: "ORD-2026-0002",
@@ -93,14 +94,20 @@ describe("generateActaPdf", () => {
     expect(loaded.getPageCount()).toBeGreaterThan(1);
   });
 
-  it("handles an empty ordenes list gracefully", async () => {
+  it("handles an empty ordenes list gracefully and accepts configurable membrete", async () => {
     const bytes = await generateActaPdf({
       titulo: "Acta sin acuerdos",
       fecha: "2026-11-26",
       ordenes: [],
+      membrete: {
+        linea1: "ORGANISMO SUPERIOR",
+        linea2: "ENTIDAD DE PRUEBA",
+        linea3: "ACTA DE PRUEBA",
+        pie: "Uso oficial · Entidad de Prueba",
+      },
     });
 
-    expect(bytes.byteLength).toBeGreaterThan(2048);
+    expect(bytes.byteLength).toBeGreaterThan(1024);
     expect(Buffer.from(bytes.slice(0, 5)).toString("ascii")).toBe("%PDF-");
   });
 });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   componentLogo,
+  deriveCategoria,
   deriveComponent,
   formatGrado,
   formatNombreCompleto,
@@ -127,8 +128,8 @@ describe("formatGrado", () => {
 
 describe("formatNombreCompleto", () => {
   it("joins non-empty parts and applies Spanish title case", () => {
-    expect(formatNombreCompleto(["CARLOS", "ALBERTO", "DIAZ", "POLANCO"])).toBe(
-      "Carlos Alberto Diaz Polanco",
+    expect(formatNombreCompleto(["ANDRES", "FELIPE", "RIVAS", "MENDOZA"])).toBe(
+      "Andres Felipe Rivas Mendoza",
     );
     expect(formatNombreCompleto(["MARIA", null, "DE LA CRUZ", undefined])).toBe(
       "Maria de la Cruz",
@@ -155,11 +156,54 @@ describe("normalizeCedulaInput", () => {
 });
 
 describe("maskCedula", () => {
-  it("masks digits leaving only the last four visible", () => {
+  it("masks digits leaving only the last four visible and is idempotent", () => {
     expect(maskCedula("12345678")).toBe("V-••••5678");
     expect(maskCedula("12345678", "E")).toBe("E-••••5678");
+    expect(maskCedula("V-••••5678", "V")).toBe("V-••••5678");
+    expect(maskCedula("E-••••5678", "E")).toBe("E-••••5678");
     expect(maskCedula("1234")).toBe("V-1234");
     expect(maskCedula(null)).toBe("");
     expect(maskCedula("")).toBe("");
+  });
+});
+
+describe("deriveCategoria", () => {
+  it("derives Cadete, Tropa alistada, Tropa profesional, Oficial and fallback", () => {
+    expect(
+      deriveCategoria({
+        databaseName: "sigefirrhh_cadetes",
+        tipoPersonal: "CADETES",
+        descripcionCargo: "CADETE DE 2DO ANO",
+      }),
+    ).toBe("Cadete");
+    expect(
+      deriveCategoria({
+        databaseName: "sigefirrhh_alistados",
+        tipoPersonal: "TROPA ALISTADA",
+        descripcionCargo: "CABO PRIMERO",
+      }),
+    ).toBe("Tropa alistada");
+    expect(
+      deriveCategoria({
+        databaseName: "sigefirrhh_profesionales",
+        tipoPersonal: "TROPA PROFESIONAL EJB",
+        descripcionCargo: "SARGENTO PRIMERO",
+      }),
+    ).toBe("Tropa profesional");
+    expect(
+      deriveCategoria({
+        databaseName: "sigefirrhh_profesionales",
+        tipoPersonal: "OFICIALES EJB",
+        descripcionCargo: "GENERAL DE DIVISION",
+      }),
+    ).toBe("Oficial");
+    expect(
+      deriveCategoria({
+        databaseName: null,
+        tipoPersonal: "PERSONAL CIVIL",
+        descripcionCargo: "ANALISTA",
+      }),
+    ).toBe("PERSONAL CIVIL");
+    expect(deriveCategoria({})).toBeNull();
   });
 });

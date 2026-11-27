@@ -15,14 +15,14 @@ export function PropertyRow({
   return (
     <div
       className={cn(
-        "flex min-h-8 min-w-0",
+        "flex min-h-11 xl:min-h-8 min-w-0",
         align === "start" ? "items-start" : "items-center",
       )}
     >
       <span
         className={cn(
           "w-21 shrink-0 truncate pl-2 text-muted-foreground text-xs",
-          align === "start" && "flex h-8 items-center",
+          align === "start" && "flex min-h-11 xl:min-h-8 items-center",
         )}
       >
         {label}

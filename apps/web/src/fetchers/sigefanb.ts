@@ -3,14 +3,27 @@ import { HttpError } from "@/lib/http-error";
 
 export type SigefanbPersonalItem = {
   cedula: string;
+  cedulaEnmascarada?: string;
+  personaToken?: string;
   nacionalidad: "V" | "E";
   nombreCompleto: string;
+  nombres?: string | null;
+  apellidos?: string | null;
   grado: string;
+  categoria?: string | null;
   componente: string | null;
   unidad: string | null;
+  cargo?: string | null;
   sexo: string | null;
   insignia: string | null;
   fotoUrl: string;
+  origenBd?: string | null;
+  agendaUserId?: string | null;
+  agendaPersonaId?: string | null;
+  tieneCuentaAgenda?: boolean;
+  cuentaInactiva?: boolean;
+  telefono?: string | null;
+  correo?: string | null;
 };
 
 export type SigefanbSmartCandidate = SigefanbPersonalItem & {
@@ -26,7 +39,8 @@ export type BuscarPersonalInteligenteInput = {
 };
 
 export type ProvisionarResponsableInput = {
-  cedula: string;
+  cedula?: string;
+  personaToken?: string;
   workspaceId: string;
 };
 
@@ -36,7 +50,9 @@ export type ProvisionarResponsableResponse = {
     name: string;
     email: string;
     image: string | null;
+    fotoUrl?: string | null;
     cedula: string;
+    cedulaEnmascarada?: string;
     nacionalidad?: string | null;
     grado: string | null;
     componente: string | null;

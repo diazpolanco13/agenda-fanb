@@ -12,6 +12,9 @@ type UpdateTaskPriority = UpdateTaskJson["priority"];
 async function updateTask(taskId: string, task: Task) {
   const payload = {
     userId: task.userId || "",
+    ...(task.responsablePersonaId !== undefined
+      ? { responsablePersonaId: task.responsablePersonaId }
+      : {}),
     title: task.title,
     description: task.descriptionDeferred ? undefined : task.description || "",
     status: task.status,

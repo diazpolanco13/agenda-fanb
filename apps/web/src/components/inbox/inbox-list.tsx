@@ -11,6 +11,11 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import useClearNotifications from "@/hooks/mutations/notification/use-clear-notifications";
 import useMarkAllNotificationsAsRead from "@/hooks/mutations/notification/use-mark-all-notifications-as-read";
 import { useLocalDay } from "@/hooks/use-local-day";
@@ -82,8 +87,8 @@ export function InboxList({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-border/60 border-b px-3">
-        <fieldset className="inline-flex items-center gap-0.5 rounded-lg bg-muted/70 p-0.5">
+      <div className="flex h-14 shrink-0 flex-nowrap items-center justify-between gap-2 border-border/60 border-b px-3 xl:h-12">
+        <fieldset className="inline-flex min-w-0 shrink flex-nowrap items-center gap-0.5 overflow-x-auto rounded-lg bg-muted/70 p-0.5 [scrollbar-width:none]">
           <legend className="sr-only">
             {t("notifications:inbox.filters.label")}
           </legend>
@@ -94,7 +99,7 @@ export function InboxList({
               aria-pressed={filter === option.value}
               onClick={() => setFilter(option.value)}
               className={cn(
-                "flex h-6.5 cursor-pointer items-center gap-1.5 rounded-md px-2.5 font-medium text-[13px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                "flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md px-3 font-medium text-[13px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring xl:h-8 xl:min-h-8 xl:px-2.5",
                 filter === option.value
                   ? "bg-background text-foreground shadow-xs"
                   : "text-muted-foreground hover:text-foreground",
@@ -109,34 +114,51 @@ export function InboxList({
             </button>
           ))}
         </fieldset>
-        <div className="flex items-center gap-0.5">
-          <Button
-            variant="ghost"
-            size="xs"
-            disabled={unreadCount === 0}
-            onClick={() => markAllAsRead()}
-            className="text-muted-foreground"
-          >
-            <CheckCheck />
-            {t("common:actions.markAllRead")}
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            disabled={notifications.length === 0}
-            onClick={() => setShowClearDialog(true)}
-            className="text-muted-foreground"
-            title={t("notifications:clearAll")}
-          >
-            <Trash2 />
-            <span className="sr-only">{t("notifications:clearAll")}</span>
-          </Button>
+        <div className="flex shrink-0 items-center gap-0.5">
+          {/* Texto completo solo cuando la lista ocupa todo el ancho (md–xl); en el panel dividido, ícono con tooltip. */}
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  disabled={unreadCount === 0}
+                  onClick={() => markAllAsRead()}
+                  aria-label={t("common:actions.markAllRead")}
+                  className="h-11 min-h-11 min-w-11 whitespace-nowrap text-muted-foreground xl:h-8 xl:min-h-8 xl:min-w-8"
+                />
+              }
+            >
+              <CheckCheck />
+              <span className="hidden md:inline xl:hidden">
+                {t("common:actions.markAllRead")}
+              </span>
+            </TooltipTrigger>
+            <TooltipContent>{t("common:actions.markAllRead")}</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  disabled={notifications.length === 0}
+                  onClick={() => setShowClearDialog(true)}
+                  aria-label={t("notifications:clearAll")}
+                  className="size-11 text-muted-foreground xl:size-8"
+                />
+              }
+            >
+              <Trash2 />
+            </TooltipTrigger>
+            <TooltipContent>{t("notifications:clearAll")}</TooltipContent>
+          </Tooltip>
         </div>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto pb-3">
         {groups.length === 0 ? (
-          <div className="flex flex-col items-center gap-1 px-6 py-16 text-center">
+          <div className="flex h-full min-h-64 flex-col items-center justify-center gap-1 px-6 py-10 text-center">
             <Inbox className="mb-1 size-5 text-muted-foreground/50" />
             <p className="text-muted-foreground text-sm">
               {notifications.length === 0
@@ -181,7 +203,15 @@ export function InboxList({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogClose render={<Button variant="outline" size="sm" />}>
+            <AlertDialogClose
+              render={
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="min-h-11 xl:min-h-8"
+                />
+              }
+            >
               {t("common:actions.cancel")}
             </AlertDialogClose>
             <AlertDialogClose
@@ -189,6 +219,7 @@ export function InboxList({
                 <Button
                   variant="destructive"
                   size="sm"
+                  className="min-h-11 xl:min-h-8"
                   onClick={() => clearAll()}
                 />
               }

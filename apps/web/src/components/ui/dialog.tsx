@@ -129,7 +129,7 @@ function DialogPopup({
           {showCloseButton && (
             <DialogPrimitive.Close
               aria-label={i18n.t("common:actions.close")}
-              className="absolute end-2 top-2"
+              className="absolute end-1.5 top-1.5 xl:end-2 xl:top-2"
               render={<Button size="icon" variant="ghost" />}
             >
               <XIcon />

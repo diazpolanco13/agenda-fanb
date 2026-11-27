@@ -2,10 +2,14 @@ import {
   Activity,
   Bell,
   Building2,
+  CheckCircle2,
   Code,
+  Compass,
   CreditCard,
+  Flag,
   Import,
   KeyRound,
+  Landmark,
   LayoutDashboard,
   ScrollText,
   Server,
@@ -15,6 +19,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Tag,
+  Target,
   User,
   Webhook,
 } from "lucide-react";
@@ -77,6 +82,12 @@ const ADMIN_LINKS = [
     labelKey: "settings:adminSystem.title",
     to: "/dashboard/settings/admin/system",
     icon: Activity,
+  },
+  {
+    id: "admin-institucion",
+    labelKey: "settings:adminInstitucion.title",
+    to: "/dashboard/settings/admin/institucion",
+    icon: Landmark,
   },
   {
     id: "admin-settings",
@@ -199,6 +210,30 @@ export function buildSettingsNav({
           label: t("settings:workspaceLabels.title"),
           to: "/dashboard/settings/workspace/labels",
           icon: Tag,
+        },
+        {
+          id: "workspace-grandes-unidades",
+          label: t("settings:workspaceGrandesUnidades.title"),
+          to: "/dashboard/settings/workspace/grandes-unidades",
+          icon: Flag,
+        },
+        {
+          id: "workspace-ejes-accion",
+          label: t("settings:workspaceEjesAccion.title"),
+          to: "/dashboard/settings/workspace/ejes-accion",
+          icon: Compass,
+        },
+        {
+          id: "workspace-objetivos-estrategicos",
+          label: t("settings:workspaceObjetivosEstrategicos.title"),
+          to: "/dashboard/settings/workspace/objetivos-estrategicos",
+          icon: Target,
+        },
+        {
+          id: "workspace-estados-avance",
+          label: t("settings:workspaceEstadosAvance.title"),
+          to: "/dashboard/settings/workspace/estados-avance",
+          icon: CheckCircle2,
         },
         ...(canImport
           ? [

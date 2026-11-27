@@ -1754,7 +1754,7 @@ export default function TaskDescription({ taskId }: TaskDescriptionProps) {
       {canEdit && (
         <button
           type="button"
-          className="kaneo-editor-quick-attach"
+          className="kaneo-editor-quick-attach min-h-11 min-w-11 xl:min-h-0 xl:min-w-0"
           onMouseDown={(event) => {
             event.preventDefault();
           }}

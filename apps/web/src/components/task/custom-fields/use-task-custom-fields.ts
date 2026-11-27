@@ -19,10 +19,9 @@ export function useTaskCustomFields(taskId: string, projectId: string) {
   ) as {
     data: CustomFieldDefinition[] | undefined;
   };
-  const { data: stored = NO_VALUES } = useGetCustomFieldValuesByTask(
-    taskId,
-    { enabled: fields.length > 0 },
-  ) as {
+  const { data: stored = NO_VALUES } = useGetCustomFieldValuesByTask(taskId, {
+    enabled: fields.length > 0,
+  }) as {
     data: StoredValue[] | undefined;
   };
   const { mutateAsync: setCustomFieldValue } = useSetCustomFieldValue();

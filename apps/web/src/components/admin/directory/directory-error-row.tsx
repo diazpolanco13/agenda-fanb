@@ -15,7 +15,13 @@ export function DirectoryErrorRow({
 }: DirectoryErrorRowProps) {
   return (
     <SettingsRow icon={<CircleAlertIcon />} title={message}>
-      <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="min-h-11 xl:min-h-8"
+        onClick={onRetry}
+      >
         <RefreshCwIcon aria-hidden="true" />
         {retryLabel}
       </Button>

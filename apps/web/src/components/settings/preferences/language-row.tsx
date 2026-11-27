@@ -40,8 +40,9 @@ export function LanguageRow() {
       >
         <SelectTrigger
           size="sm"
-          className="sm:w-48"
+          className="min-h-11 w-full sm:w-48 xl:min-h-8"
           aria-label={t("settings:preferencesPage.language")}
+          title={getLocaleLabel(selectedLocale)}
         >
           <SelectValue
             placeholder={t("settings:preferencesPage.selectLanguage")}

@@ -20,6 +20,16 @@ export const listAdminUsersQuery = z.object({
       enum: ["true", "false"],
       description: "Only users whose email is verified, or is not.",
     }),
+  componente: z
+    .enum(["EJB", "ARB", "AMB", "GNB", "MIL", "sin_vinculo"])
+    .optional()
+    .openapi({
+      description:
+        "Filter by FANB component (`EJB`, `ARB`, `AMB`, `GNB`, `MIL`) or `sin_vinculo` for users without a SIGEFANB link.",
+    }),
+  grado: z.string().trim().max(120).optional().openapi({
+    description: "Case-insensitive filter against military rank (`grado`).",
+  }),
   page: pagingNumber(1, 1_000_000, 1),
   limit: pagingNumber(1, 100, 20),
 });
@@ -92,7 +102,7 @@ const instanceRoleName = z.string().min(1).max(64).openapi({
 
 export const createAdminUserBody = z
   .object({
-    name: z.string().trim().min(1).max(200),
+    name: z.string().trim().min(1).max(200).optional(),
     email: z.email().max(254).optional().openapi({
       description:
         "The new user's email address. They sign in with it and receive their password link there.",
@@ -101,13 +111,33 @@ export const createAdminUserBody = z
       description:
         "Instance role, as for updates. Defaults to the instance's default role for new users.",
     }),
+    desdeSigefanb: z.boolean().optional(),
     cedula: z.string().trim().min(5).max(20).optional(),
     nacionalidad: z.string().trim().max(4).optional(),
     grado: z.string().trim().max(120).optional(),
+    categoria: z.string().trim().max(80).optional(),
     componente: z.string().trim().max(40).optional(),
     unidad: z.string().trim().max(300).optional(),
+    cargo: z.string().trim().max(200).optional(),
+    telefono: z.string().trim().max(40).nullable().optional(),
+    correo: z.string().trim().max(254).nullable().optional(),
     generarContrasenaTemporal: z.boolean().optional(),
     workspaceId: z.string().min(1).optional(),
+    workspaces: z
+      .array(
+        z.object({
+          workspaceId: z.string().min(1),
+          role: z.string().min(1).max(100),
+        }),
+      )
+      .max(50)
+      .optional(),
+  })
+  .refine((body) => Boolean(body.desdeSigefanb || body.name?.trim()), {
+    message: "Debe indicar el nombre completo o consultar desde SIGEFANB.",
+  })
+  .refine((body) => !body.desdeSigefanb || Boolean(body.cedula?.trim()), {
+    message: "Debe indicar la cédula cuando crea el usuario desde SIGEFANB.",
   })
   .refine((body) => Boolean(body.email?.trim() || body.cedula?.trim()), {
     message: "Debe indicar correo electrónico o cédula de identidad.",
@@ -121,7 +151,20 @@ export const updateAdminUserBody = z
         "A new address must be verified again. It can't belong to another user.",
     }),
     role: instanceRoleName.optional(),
+    telefono: z.string().trim().max(40).nullable().optional(),
+    correoContacto: z.string().trim().max(254).nullable().optional(),
   })
   .refine((body) => Object.values(body).some((value) => value !== undefined), {
     message: "Nothing to update",
+  });
+
+export const linkAdminUserSigefanbBody = z
+  .object({
+    nacionalidad: z.enum(["V", "E"]).optional(),
+    cedula: z.string().trim().min(5).max(20).optional(),
+    personaToken: z.string().trim().min(10).max(512).optional(),
+    reemplazar: z.boolean().optional(),
+  })
+  .refine((body) => Boolean(body.cedula || body.personaToken), {
+    message: "Debe indicar la cédula de identidad o el token de persona.",
   });

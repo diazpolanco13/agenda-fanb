@@ -5,6 +5,7 @@ import type {
   ProjectColumnSummary,
 } from "@/fetchers/task/get-assigned-tasks";
 import { useLocalDay } from "@/hooks/use-local-day";
+import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 import { cn } from "@/lib/cn";
 import { groupMyTasks, type MyTasksGroupBy } from "./my-tasks-filters";
 import {
@@ -36,6 +37,9 @@ export function MyTasksListView({
   onOpenDetail,
 }: MyTasksListViewProps) {
   const day = useLocalDay();
+  const { canUpdateTasks, canAssignTasks } = useWorkspacePermission();
+  const canEdit = canUpdateTasks();
+  const canAssign = canAssignTasks();
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
 
   const groups = useMemo(
@@ -70,16 +74,38 @@ export function MyTasksListView({
               type="button"
               onClick={() => toggleGroup(group.id)}
               aria-expanded={!isCollapsed}
-              className="flex h-9 w-full items-center gap-2 border-border/50 border-b bg-muted/40 px-4 text-left text-xs transition-colors hover:bg-muted/70 sm:px-5"
+              className="flex min-h-11 w-full items-center gap-2 border-border/50 border-b bg-muted/40 px-4 py-2 text-left text-xs transition-colors hover:bg-muted/70 sm:px-5 xl:h-9 xl:min-h-0 xl:py-0"
             >
               {isCollapsed ? (
                 <ChevronRight className="size-3.5 text-muted-foreground" />
               ) : (
                 <ChevronDown className="size-3.5 text-muted-foreground" />
               )}
+              {group.color ? (
+                <span
+                  aria-hidden="true"
+                  className="size-2.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: group.color }}
+                />
+              ) : null}
+              {group.sigla ? (
+                <span
+                  className="inline-flex shrink-0 items-center rounded-sm border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase leading-none text-foreground"
+                  style={
+                    group.color
+                      ? {
+                          borderColor: `${group.color}55`,
+                          backgroundColor: `${group.color}16`,
+                        }
+                      : undefined
+                  }
+                >
+                  {group.sigla}
+                </span>
+              ) : null}
               <span
                 className={cn(
-                  "font-semibold",
+                  "truncate font-semibold",
                   group.tone === "overdue"
                     ? "text-destructive-foreground"
                     : group.tone === "done"
@@ -98,10 +124,12 @@ export function MyTasksListView({
               <div className="flex flex-col">
                 {group.tasks.map((task) => (
                   <MyTasksInlineRow
-                    key={task.id}
+                    key={`${group.id}:${task.id}`}
                     task={task}
                     projectColumns={columnsByProject[task.projectId]}
                     workspaceMembers={workspaceMembers}
+                    canEdit={canEdit}
+                    canAssign={canAssign}
                     selected={selectedTaskIds.has(task.id)}
                     focused={focusedTaskId === task.id}
                     onToggleSelect={onToggleSelect}

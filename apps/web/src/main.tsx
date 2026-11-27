@@ -25,7 +25,6 @@ import { routeTree } from "./routeTree.gen";
 // router runs and strips it across the sign-up → onboarding redirect chain.
 captureCheckoutIntent();
 
-console.info("AGENDA · MPPD — SIGEFANB");
 registerServiceWorker();
 
 const router = createRouter({

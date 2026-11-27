@@ -12,6 +12,11 @@ export type CreateTaskRequest = CreateTaskJson &
     isOrder?: boolean;
     orderOrigin?: string;
     orderQuote?: string;
+    granUnidadIds?: string[];
+    ejeId?: string | null;
+    objetivoId?: string | null;
+    ejeAccion?: string | null;
+    objetivoEstrategico?: string | null;
   };
 
 async function createTask(
@@ -30,6 +35,12 @@ async function createTask(
   isOrder?: boolean,
   orderOrigin?: string,
   orderQuote?: string,
+  responsablePersonaId?: string | null,
+  granUnidadIds?: string[],
+  objetivoId?: string | null,
+  ejeAccion?: string | null,
+  objetivoEstrategico?: string | null,
+  ejeId?: string | null,
 ) {
   if (!projectId) {
     throw new Error("No project selected for task creation");
@@ -39,6 +50,7 @@ async function createTask(
     title,
     description,
     ...(userId ? { userId } : {}),
+    ...(responsablePersonaId ? { responsablePersonaId } : {}),
     status,
     startDate: startDate?.toISOString() || undefined,
     dueDate: dueDate?.toISOString() || undefined,
@@ -50,6 +62,11 @@ async function createTask(
     ...(isOrder ? { isOrder } : {}),
     ...(orderOrigin ? { orderOrigin } : {}),
     ...(orderQuote ? { orderQuote } : {}),
+    ...(granUnidadIds && granUnidadIds.length > 0 ? { granUnidadIds } : {}),
+    ...(ejeId ? { ejeId } : {}),
+    ...(objetivoId ? { objetivoId } : {}),
+    ...(ejeAccion ? { ejeAccion } : {}),
+    ...(objetivoEstrategico ? { objetivoEstrategico } : {}),
   } as CreateTaskJson;
 
   const response = await client.task[":projectId"].$post({

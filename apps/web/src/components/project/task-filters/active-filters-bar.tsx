@@ -58,7 +58,7 @@ export function ActiveFiltersBar({
         variant="ghost"
         size="xs"
         onClick={onClear}
-        className="h-7 shrink-0"
+        className="min-h-11 shrink-0 xl:h-7 xl:min-h-0"
       >
         {t("common:actions.clearAll")}
       </Button>

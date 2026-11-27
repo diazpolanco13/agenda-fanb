@@ -33,7 +33,7 @@ export function ProjectScopeLink({
         onSelect(view);
       }}
       className={cn(
-        "inline-flex h-6 items-center rounded-[calc(var(--radius-lg)-3px)] px-2.5 text-[13px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+        "inline-flex min-h-11 items-center rounded-[calc(var(--radius-lg)-3px)] px-2.5 text-[13px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring xl:h-6 xl:min-h-0",
         active
           ? "bg-accent text-foreground shadow-xs/5"
           : "text-muted-foreground hover:text-foreground",

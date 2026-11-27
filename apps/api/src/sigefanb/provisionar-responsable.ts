@@ -1,14 +1,17 @@
-import { randomUUID } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { recordAdminAction } from "../admin/audit/record-admin-action";
 import db, { schema } from "../database";
 import type { DbOrTx } from "../project-access/db-or-tx";
-import { normalizeCedulaInput } from "./military-assets";
+import { generateOpaqueInternalEmail } from "../utils/internal-email";
+import { buildUserFotoUrl, resolveCedulaOrToken } from "./foto-token";
+import { maskCedula } from "./military-assets";
 import { obtenerPersonalPorCedula } from "./personal-query";
+import { isBanActive } from "../utils/user-ban";
 
 export type ProvisionarResponsableInput = {
-  cedula: string;
+  cedula?: string | null;
+  personaToken?: string | null;
   workspaceId: string;
   actorUserId: string | null;
   ipAddress?: string | null;
@@ -20,7 +23,9 @@ export type ProvisionedUserDto = {
   name: string;
   email: string;
   image: string | null;
+  fotoUrl?: string | null;
   cedula: string;
+  cedulaEnmascarada?: string;
   nacionalidad: string | null;
   grado: string | null;
   componente: string | null;
@@ -43,6 +48,8 @@ async function findLinkedUserByCedula(
       name: schema.userTable.name,
       email: schema.userTable.email,
       image: schema.userTable.image,
+      banned: schema.userTable.banned,
+      banExpires: schema.userTable.banExpires,
       cedula: schema.militarPerfilTable.cedula,
       nacionalidad: schema.militarPerfilTable.nacionalidad,
       grado: schema.militarPerfilTable.grado,
@@ -58,7 +65,28 @@ async function findLinkedUserByCedula(
     .where(eq(schema.militarPerfilTable.cedula, cedula))
     .limit(1);
 
-  return row ?? null;
+  if (!row) return null;
+  if (isBanActive(row)) {
+    throw new HTTPException(409, {
+      message:
+        "La cuenta vinculada a esta persona está desactivada y no puede asignarse como usuario del sistema",
+    });
+  }
+  const masked = maskCedula(row.cedula, row.nacionalidad);
+  return {
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    image: row.image,
+    cedula: masked,
+    cedulaEnmascarada: masked,
+    nacionalidad: row.nacionalidad,
+    grado: row.grado,
+    componente: row.componente,
+    unidad: row.unidad,
+    pendiente: row.pendiente,
+    fotoUrl: buildUserFotoUrl(row.id),
+  };
 }
 
 async function ensureWorkspaceExists(
@@ -104,22 +132,19 @@ async function ensureWorkspaceMember(
   }
 }
 
-async function resolveUniqueSyntheticEmail(
-  nacionalidad: "V" | "E",
-  cedula: string,
-  tx: DbOrTx,
-): Promise<string> {
-  const baseLocal = `${nacionalidad.toLowerCase()}${cedula}`;
-  const primary = `${baseLocal}@agenda.mppd.local`;
-
-  const [existing] = await tx
-    .select({ id: schema.userTable.id })
-    .from(schema.userTable)
-    .where(eq(schema.userTable.email, primary))
-    .limit(1);
-
-  if (!existing) return primary;
-  return `${baseLocal}.${randomUUID().slice(0, 8)}@agenda.mppd.local`;
+async function resolveUniqueSyntheticEmail(tx: DbOrTx): Promise<string> {
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const candidate = generateOpaqueInternalEmail();
+    const [existing] = await tx
+      .select({ id: schema.userTable.id })
+      .from(schema.userTable)
+      .where(eq(schema.userTable.email, candidate))
+      .limit(1);
+    if (!existing) return candidate;
+  }
+  throw new HTTPException(500, {
+    message: "No se pudo generar un identificador interno único",
+  });
 }
 
 /**
@@ -128,15 +153,13 @@ async function resolveUniqueSyntheticEmail(
  */
 export async function provisionarResponsable({
   cedula,
+  personaToken,
   workspaceId,
   actorUserId,
   ipAddress = null,
   userAgent = null,
 }: ProvisionarResponsableInput): Promise<ProvisionarResponsableResult> {
-  const normalizedCedula = normalizeCedulaInput(cedula);
-  if (!normalizedCedula) {
-    throw new HTTPException(400, { message: "Cédula inválida" });
-  }
+  const normalizedCedula = resolveCedulaOrToken({ cedula, personaToken });
 
   await ensureWorkspaceExists(workspaceId);
 
@@ -160,11 +183,7 @@ export async function provisionarResponsable({
       return { user: existingInTx, created: false };
     }
 
-    const email = await resolveUniqueSyntheticEmail(
-      persona.nacionalidad,
-      persona.cedula,
-      tx,
-    );
+    const email = await resolveUniqueSyntheticEmail(tx);
     const now = new Date();
 
     const [createdUser] = await tx
@@ -192,13 +211,36 @@ export async function provisionarResponsable({
       userId: createdUser.id,
       cedula: persona.cedula,
       nacionalidad: persona.nacionalidad,
+      nombres: persona.nombres ?? null,
+      apellidos: persona.apellidos ?? null,
       grado: persona.grado,
+      categoria: persona.categoria ?? null,
       componente: persona.componente,
       unidad: persona.unidad,
+      cargo: persona.cargo ?? null,
       sexo: persona.sexo,
+      origenBd: persona.origenBd ?? null,
       pendiente: true,
       sincronizadoEn: now,
     });
+
+    const [linkedPersona] = await tx
+      .update(schema.personaSigefanbTable)
+      .set({ userId: createdUser.id })
+      .where(eq(schema.personaSigefanbTable.cedula, persona.cedula))
+      .returning({ id: schema.personaSigefanbTable.id });
+
+    if (linkedPersona) {
+      await tx
+        .update(schema.taskTable)
+        .set({ userId: createdUser.id })
+        .where(
+          and(
+            eq(schema.taskTable.responsablePersonaId, linkedPersona.id),
+            isNull(schema.taskTable.userId),
+          ),
+        );
+    }
 
     await tx.insert(schema.workspaceUserTable).values({
       workspaceId,
@@ -213,7 +255,7 @@ export async function provisionarResponsable({
         action: "sigefanb.user_provisioned",
         targetType: "user",
         targetId: createdUser.id,
-        targetLabel: persona.cedula,
+        targetLabel: maskCedula(persona.cedula, persona.nacionalidad),
         metadata: {
           workspaceId,
           nacionalidad: persona.nacionalidad,
@@ -226,13 +268,16 @@ export async function provisionarResponsable({
       tx,
     );
 
+    const maskedCedula = maskCedula(persona.cedula, persona.nacionalidad);
     return {
       user: {
         id: createdUser.id,
         name: createdUser.name,
         email: createdUser.email,
         image: createdUser.image,
-        cedula: persona.cedula,
+        fotoUrl: buildUserFotoUrl(createdUser.id),
+        cedula: maskedCedula,
+        cedulaEnmascarada: maskedCedula,
         nacionalidad: persona.nacionalidad,
         grado: persona.grado,
         componente: persona.componente,

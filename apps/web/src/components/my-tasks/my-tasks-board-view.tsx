@@ -10,7 +10,16 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import { useMemo, useState } from "react";
+import { UnidadChips } from "@/components/grandes-unidades/unidad-chips";
 import { DueDateText } from "@/components/my-work/due-date-text";
+import { ResponsableTarjeta } from "@/components/responsables/responsable-tarjeta";
+import {
+  getTaskResponsableDisplay,
+  isResponsableAssigned,
+  isResponsableExterno,
+} from "@/components/responsables/responsable-utils";
+import { PersonaFoto } from "@/components/shared/persona-foto";
+import { PersonaNombre } from "@/components/shared/persona-nombre";
 import { ResponsableAvatar } from "@/components/responsable-avatar";
 import { Checkbox } from "@/components/ui/checkbox";
 import type {
@@ -20,6 +29,7 @@ import type {
 import { cn } from "@/lib/cn";
 import { getColumnIcon } from "@/lib/column";
 import { getStatusDisplayLabel } from "@/lib/i18n/domain";
+import { isOwnDomEvent } from "@/lib/is-own-dom-event";
 import { getPriorityIcon } from "@/lib/priority";
 import { toast } from "@/lib/toast";
 import { useMyTasksMutations } from "./use-my-tasks-mutations";
@@ -66,18 +76,42 @@ function BoardTaskCard({
     : undefined;
 
   const code =
-    task.number == null ? task.projectSlug : `${task.projectSlug}-${task.number}`;
+    task.number == null
+      ? task.projectSlug
+      : `${task.projectSlug}-${task.number}`;
+
+  const handleCardClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!isOwnDomEvent(e)) return;
+    if (e.target instanceof Element && e.target.closest("[data-card-action]")) {
+      return;
+    }
+    onOpenDetail(task.id);
+  };
+
+  const handleCardKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!isOverlay) {
+      listeners?.onKeyDown?.(e);
+    }
+    if (e.defaultPrevented || e.target !== e.currentTarget) return;
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      onOpenDetail(task.id);
+    }
+  };
 
   return (
     <div
       ref={isOverlay ? undefined : setNodeRef}
       style={style}
+      role="button"
+      tabIndex={isOverlay ? undefined : 0}
       {...(isOverlay ? {} : attributes)}
       {...(isOverlay ? {} : listeners)}
       data-task-id={task.id}
-      onClick={() => onOpenDetail(task.id)}
+      onClick={handleCardClick}
+      onKeyDown={handleCardKeyDown}
       className={cn(
-        "cursor-grab rounded-lg border border-board-card-border bg-board-card p-3 shadow-xs transition-colors active:cursor-grabbing",
+        "cursor-grab rounded-lg border border-board-card-border bg-board-card p-3 shadow-xs transition-colors active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         "hover:border-board-card-border-hover",
         selected && "border-board-card-selected-border bg-board-card-selected",
         isDragging && "opacity-40",
@@ -86,16 +120,14 @@ function BoardTaskCard({
     >
       <div className="mb-1.5 flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-1.5">
-          <div
+          <Checkbox
+            data-card-action
+            checked={selected}
+            onCheckedChange={() => onToggleSelect(task.id)}
             onClick={(e) => e.stopPropagation()}
             onPointerDown={(e) => e.stopPropagation()}
-          >
-            <Checkbox
-              checked={selected}
-              onCheckedChange={() => onToggleSelect(task.id)}
-              aria-label={`Seleccionar ${task.title}`}
-            />
-          </div>
+            aria-label={`Seleccionar ${task.title}`}
+          />
           <span className="truncate font-mono text-[11px] font-medium text-board-id">
             {code}
           </span>
@@ -114,23 +146,50 @@ function BoardTaskCard({
         {task.title}
       </p>
 
+      {task.unidades && task.unidades.length > 0 ? (
+        <UnidadChips unidades={task.unidades} max={3} className="mt-2" />
+      ) : null}
+
       <div className="mt-2.5 flex items-center justify-between gap-2">
         <span className="truncate text-[11px] text-muted-foreground">
           {task.projectName}
         </span>
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex min-w-0 items-center gap-1.5">
           <DueDateText dueDate={task.dueDate} />
-          <ResponsableAvatar
-            size="xs"
-            userId={task.userId}
-            name={task.assigneeName}
-            image={task.assigneeImage}
-            cedula={task.assigneeCedula}
-            grado={task.assigneeGrado}
-            componente={task.assigneeComponente}
-            unidad={task.assigneeUnidad}
-            assigned={Boolean(task.userId)}
-          />
+          {isResponsableAssigned(task) ? (
+            <ResponsableTarjeta
+              responsable={getTaskResponsableDisplay(task)}
+              triggerClassName="flex max-w-[11rem] min-w-0 items-center gap-1.5 rounded-md px-1 py-0.5 hover:bg-muted/60"
+            >
+              <PersonaFoto
+                size="xs"
+                userId={task.userId}
+                personaId={task.responsablePersonaId}
+                esExterno={isResponsableExterno(task)}
+                name={task.assigneeName}
+                fotoUrl={task.assigneeFotoUrl}
+                image={task.assigneeImage}
+                cedula={task.assigneeCedula}
+              />
+              <PersonaNombre
+                grado={task.assigneeGrado}
+                apellidos={task.assigneeApellidos}
+                nombres={task.assigneeNombres}
+                nombreCompleto={task.assigneeName}
+                cedula={task.assigneeCedula}
+                tieneCedula={Boolean(
+                  task.assigneeCedula ||
+                  task.assigneeGrado ||
+                  task.assigneeApellidos ||
+                  task.assigneeNombres ||
+                  task.responsablePersonaId,
+                )}
+                className="text-[11px] font-medium text-foreground/85"
+              />
+            </ResponsableTarjeta>
+          ) : (
+            <ResponsableAvatar size="xs" assigned={false} />
+          )}
         </div>
       </div>
     </div>
@@ -230,7 +289,10 @@ export function MyTasksBoardView({
       } else {
         map.set(task.status, {
           slug: task.status,
-          label: getStatusDisplayLabel(task.status, task.statusName ?? undefined),
+          label: getStatusDisplayLabel(
+            task.status,
+            task.statusName ?? undefined,
+          ),
           icon: task.statusIcon,
           isFinal: Boolean(task.isFinal),
           position: 99,
@@ -280,7 +342,7 @@ export function MyTasksBoardView({
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
     >
-      <div className="flex h-full min-h-[26rem] items-start gap-3 overflow-x-auto p-4 pb-24 sm:p-5">
+      <div className="flex h-full min-h-[26rem] min-w-0 max-w-full items-start gap-3 overflow-x-auto p-4 pb-24 sm:p-5">
         {buckets.map((bucket) => (
           <BoardColumn
             key={bucket.slug}

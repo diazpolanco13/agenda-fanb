@@ -1,6 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useState } from "react";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { getInitials } from "@/lib/get-initials";
+import { PersonaFoto } from "@/components/shared/persona-foto";
 
 export type MentionMember = {
   id: string;
@@ -60,12 +59,13 @@ const MentionList = forwardRef<MentionListRef, MentionListProps>(
             onClick={() => select(index)}
             onMouseEnter={() => setSelected(index)}
           >
-            <Avatar className="h-5 w-5">
-              <AvatarImage src={item.image ?? ""} alt={item.label} />
-              <AvatarFallback className="text-[9px] font-medium">
-                {getInitials(item.label)}
-              </AvatarFallback>
-            </Avatar>
+            <PersonaFoto
+              userId={item.id}
+              name={item.label}
+              image={item.image}
+              size="xs"
+              className="size-5"
+            />
             <span className="truncate">{item.label}</span>
           </button>
         ))}

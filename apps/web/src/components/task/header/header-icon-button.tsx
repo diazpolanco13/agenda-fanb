@@ -34,7 +34,7 @@ export function HeaderIconButton({
             aria-label={label}
             onClick={onClick}
             className={cn(
-              "text-muted-foreground hover:text-foreground [&_svg]:size-[15px]",
+              "size-11 xl:size-8 text-muted-foreground hover:text-foreground [&_svg]:size-[15px]",
               className,
             )}
           />

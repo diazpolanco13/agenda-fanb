@@ -19,6 +19,7 @@ import {
 export type UseOrdenesFilters = {
   closureStatus?: OrderClosureStatus;
   origin?: OrderOrigin;
+  granUnidadId?: string;
   search?: string;
 };
 
@@ -43,6 +44,7 @@ export function useOrdenes(
       workspaceId,
       filters?.closureStatus ?? null,
       filters?.origin ?? null,
+      filters?.granUnidadId ?? null,
       filters?.search?.trim() ?? "",
     ],
     queryFn: () =>
@@ -50,6 +52,7 @@ export function useOrdenes(
         workspaceId: workspaceId ?? "",
         closureStatus: filters?.closureStatus,
         origin: filters?.origin,
+        granUnidadId: filters?.granUnidadId,
         search: filters?.search,
       }),
     enabled: Boolean(workspaceId),

@@ -1,6 +1,11 @@
 import { Link } from "@tanstack/react-router";
 import { CalendarCheck2, CheckCircle2 } from "lucide-react";
-import { ResponsableAvatar } from "@/components/responsable-avatar";
+import { ResponsableContactActions } from "@/components/responsables/responsable-contact-actions";
+import { ResponsableTarjeta } from "@/components/responsables/responsable-tarjeta";
+import { ResponsableTypeBadge } from "@/components/responsables/responsable-type-badge";
+import { toResponsableDisplay } from "@/components/responsables/responsable-utils";
+import { PersonaFoto } from "@/components/shared/persona-foto";
+import { PersonaNombre } from "@/components/shared/persona-nombre";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ExecutiveAgendaHoyItem } from "@/fetchers/executive";
 import { cn } from "@/lib/cn";
@@ -25,7 +30,7 @@ export function AgendaTodayCard({
     <section className="flex min-w-0 flex-col rounded-xl border border-border/80 bg-card">
       <div className="flex items-center justify-between gap-3 border-border/70 border-b px-4 py-3 sm:px-5">
         <div className="flex min-w-0 items-center gap-2">
-          <h2 className="truncate font-semibold text-[15px] text-foreground">
+          <h2 className="font-semibold text-[15px] leading-snug text-foreground">
             Agenda de hoy
           </h2>
           {items && items.length > 0 ? (
@@ -37,7 +42,7 @@ export function AgendaTodayCard({
         <Link
           to="/dashboard/workspace/$workspaceId/my-tasks"
           params={{ workspaceId }}
-          className="shrink-0 font-medium text-xs text-muted-foreground transition-colors hover:text-foreground"
+          className="inline-flex min-h-11 shrink-0 items-center font-medium text-xs text-muted-foreground transition-colors hover:text-foreground xl:min-h-8"
         >
           Mis tareas
         </Link>
@@ -79,47 +84,59 @@ export function AgendaTodayCard({
               formatCaracasTime(item.dueDate) ??
               formatCaracasTime(item.startDate);
 
+            const resp = item.responsable;
+            const respEsExterno = resp
+              ? typeof resp.esExterno === "boolean"
+                ? resp.esExterno
+                : Boolean(resp.personaId && !resp.userId)
+              : false;
+
             return (
-              <li key={item.id}>
-                <Link
-                  to="/dashboard/workspace/$workspaceId/project/$projectId/task/$taskId"
-                  params={{
-                    workspaceId,
-                    projectId: item.projectId,
-                    taskId: item.id,
-                  }}
-                  className="flex min-w-0 items-center gap-2.5 px-4 py-2.5 outline-none transition-colors hover:bg-accent/40 focus-visible:bg-accent/40 sm:px-5"
-                >
-                  <span className="flex w-4 shrink-0 justify-center [&_svg]:size-3.5">
-                    {getPriorityIcon(item.priority)}
-                  </span>
-
-                  <span
-                    className="shrink-0"
-                    title={item.statusName ?? item.status}
+              <li
+                key={item.id}
+                className="transition-colors hover:bg-accent/40"
+              >
+                <div className="flex min-h-11 min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 px-4 py-2.5 sm:flex-nowrap sm:px-5 xl:min-h-10">
+                  <Link
+                    to="/dashboard/workspace/$workspaceId/project/$projectId/task/$taskId"
+                    params={{
+                      workspaceId,
+                      projectId: item.projectId,
+                      taskId: item.id,
+                    }}
+                    className="flex min-w-0 flex-1 items-center gap-2.5 outline-none focus-visible:underline"
                   >
-                    {item.completada ? (
-                      <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400" />
-                    ) : (
-                      getColumnIcon(item.status, false)
-                    )}
-                  </span>
+                    <span className="flex w-4 shrink-0 justify-center [&_svg]:size-3.5">
+                      {getPriorityIcon(item.priority)}
+                    </span>
 
-                  <div className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-2">
-                    <span className="hidden shrink-0 font-medium text-muted-foreground text-xs sm:inline">
-                      {ticketCode}
-                    </span>
                     <span
-                      className={cn(
-                        "min-w-0 truncate text-sm",
-                        item.completada
-                          ? "text-muted-foreground line-through"
-                          : "font-medium text-foreground",
-                      )}
+                      className="shrink-0"
+                      title={item.statusName ?? item.status}
                     >
-                      {item.title}
+                      {item.completada ? (
+                        <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400" />
+                      ) : (
+                        getColumnIcon(item.status, false)
+                      )}
                     </span>
-                  </div>
+
+                    <div className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-2">
+                      <span className="hidden shrink-0 font-medium text-muted-foreground text-xs sm:inline">
+                        {ticketCode}
+                      </span>
+                      <span
+                        className={cn(
+                          "min-w-0 truncate text-sm",
+                          item.completada
+                            ? "text-muted-foreground line-through"
+                            : "font-medium text-foreground",
+                        )}
+                      >
+                        {item.title}
+                      </span>
+                    </div>
+                  </Link>
 
                   <div className="flex shrink-0 items-center gap-2">
                     {item.esOrden ? (
@@ -132,25 +149,70 @@ export function AgendaTodayCard({
                       {item.projectName}
                     </span>
 
-                    {item.responsable ? (
-                      <ResponsableAvatar
-                        userId={item.responsable.userId}
-                        name={item.responsable.name}
-                        image={item.responsable.fotoUrl}
-                        cedula={item.responsable.cedula}
-                        grado={item.responsable.grado}
-                        componente={item.responsable.componente}
-                        unidad={item.responsable.unidad}
-                        size="xs"
-                        showHoverCard
-                      />
+                    {resp ? (
+                      <ResponsableTarjeta
+                        responsable={toResponsableDisplay({
+                          ...resp,
+                          esExterno: respEsExterno,
+                        })}
+                        workspaceId={workspaceId}
+                        triggerClassName="flex max-w-[12rem] min-w-0 items-center gap-1.5 rounded-md px-1 py-0.5 hover:bg-muted/70"
+                      >
+                        <PersonaFoto
+                          userId={resp.userId}
+                          personaId={resp.personaId}
+                          esExterno={respEsExterno}
+                          name={resp.name}
+                          fotoUrl={resp.fotoUrl}
+                          image={resp.fotoUrl}
+                          cedula={resp.cedula}
+                          size="xs"
+                        />
+                        <PersonaNombre
+                          grado={resp.grado}
+                          apellidos={resp.apellidos}
+                          nombres={resp.nombres}
+                          nombreCompleto={resp.name}
+                          cedula={resp.cedula}
+                          tieneCedula={Boolean(
+                            resp.cedula ||
+                            resp.grado ||
+                            resp.apellidos ||
+                            resp.nombres ||
+                            resp.personaId,
+                          )}
+                          className="hidden text-xs text-foreground/85 sm:inline-flex"
+                        />
+                        {respEsExterno ? (
+                          <ResponsableTypeBadge
+                            esExterno
+                            compact
+                            className="hidden text-[10px] md:inline-flex"
+                          />
+                        ) : null}
+                      </ResponsableTarjeta>
                     ) : null}
 
                     <span className="w-14 shrink-0 text-right text-muted-foreground text-xs tabular-nums">
                       {timeLabel ?? "Hoy"}
                     </span>
                   </div>
-                </Link>
+                </div>
+                {resp && (resp.telefono || resp.correo) ? (
+                  <div className="px-4 pb-2.5 pl-10 sm:px-5 sm:pl-12">
+                    <ResponsableContactActions
+                      personaId={resp.personaId}
+                      workspaceId={workspaceId}
+                      esExterno={respEsExterno}
+                      name={resp.name}
+                      telefono={resp.telefono}
+                      correo={resp.correo}
+                      compact
+                      canEditContact={false}
+                      canInvite={false}
+                    />
+                  </div>
+                ) : null}
               </li>
             );
           })}

@@ -1,8 +1,14 @@
 import { isInstitutionalRole } from "@kaneo/permissions";
 import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import db from "../../database";
-import { userTable, workspaceUserTable } from "../../database/schema";
+import {
+  militarPerfilTable,
+  personaSigefanbTable,
+  userTable,
+  workspaceUserTable,
+} from "../../database/schema";
 import { ApiError } from "../../errors/api-error";
+import { z } from "../../openapi";
 import { isOwnerRole } from "../../project-access/is-owner-role";
 import getManagedProfile from "../../user/controllers/get-managed-profile";
 import {
@@ -11,6 +17,7 @@ import {
 } from "../../user/managed-profile";
 import { hasOtherInstanceAdmin } from "../../utils/has-other-instance-admin";
 import { hasInstanceAdminRole } from "../../utils/instance-admin-role";
+import { isInternalEmail } from "../../utils/internal-email";
 import type { AdminAuditRequest } from "../audit/admin-audit-request";
 import { recordAdminAction } from "../audit/record-admin-action";
 import { assertAssignableRole } from "../roles/assert-assignable-role";
@@ -25,7 +32,11 @@ type UpdateUserInput = {
   name?: string;
   email?: string;
   role?: string;
+  telefono?: string | null;
+  correoContacto?: string | null;
 };
+
+const emailValidator = z.email().max(254);
 
 async function assertNameNotManaged(userId: string, name: string | undefined) {
   if (name === undefined) return;
@@ -37,7 +48,7 @@ async function assertNameNotManaged(userId: string, name: string | undefined) {
     throw new ApiError(403, { ...PROFILE_FIELD_MANAGED_BY_PROVIDER });
 }
 
-/** Change a user's name, email, or instance role. */
+/** Change a user's name, email, role, or contact fields. */
 async function updateUser(input: UpdateUserInput, audit: AdminAuditRequest) {
   const { userId, actorId, role } = input;
   if (role !== undefined) {
@@ -49,6 +60,31 @@ async function updateUser(input: UpdateUserInput, audit: AdminAuditRequest) {
     );
   }
   await assertNameNotManaged(userId, input.name);
+
+  const normalizedTelefono =
+    input.telefono === undefined
+      ? undefined
+      : input.telefono === null
+        ? null
+        : input.telefono.trim() || null;
+
+  const normalizedCorreoContacto =
+    input.correoContacto === undefined
+      ? undefined
+      : input.correoContacto === null
+        ? null
+        : input.correoContacto.trim().toLowerCase() || null;
+
+  if (
+    normalizedCorreoContacto &&
+    !emailValidator.safeParse(normalizedCorreoContacto).success
+  ) {
+    throw new ApiError(400, {
+      code: "INVALID_EMAIL",
+      message: "El correo electrónico de contacto no es válido.",
+    });
+  }
+
   const actor = await getUserAccess(actorId);
 
   return db.transaction(async (tx) => {
@@ -56,6 +92,28 @@ async function updateUser(input: UpdateUserInput, audit: AdminAuditRequest) {
     const otherAdminRemains =
       role === undefined ? true : await hasOtherInstanceAdmin(tx);
     const target = await lockAdminTargetUser(userId, tx);
+
+    const [perfil] = await tx
+      .select({
+        userId: militarPerfilTable.userId,
+        cedula: militarPerfilTable.cedula,
+        sincronizadoEn: militarPerfilTable.sincronizadoEn,
+      })
+      .from(militarPerfilTable)
+      .where(eq(militarPerfilTable.userId, userId))
+      .limit(1);
+
+    if (
+      perfil?.sincronizadoEn &&
+      input.name !== undefined &&
+      input.name.trim() !== target.name.trim()
+    ) {
+      throw new ApiError(403, {
+        code: "SIGEFANB_PROFILE_READONLY",
+        message: "El nombre proviene de SIGEFANB y es de solo lectura.",
+      });
+    }
+
     const update: Partial<typeof userTable.$inferInsert> = {};
 
     if (input.name !== undefined && input.name !== target.name) {
@@ -84,7 +142,26 @@ async function updateUser(input: UpdateUserInput, audit: AdminAuditRequest) {
         update.emailVerified = false;
       }
       update.email = email;
+    } else if (
+      normalizedCorreoContacto &&
+      email === undefined &&
+      isInternalEmail(target.email)
+    ) {
+      const [taken] = await tx
+        .select({ id: userTable.id })
+        .from(userTable)
+        .where(
+          and(
+            eq(sql`lower(${userTable.email})`, normalizedCorreoContacto),
+            ne(userTable.id, userId),
+          ),
+        )
+        .limit(1);
+      if (!taken) {
+        update.email = normalizedCorreoContacto;
+      }
     }
+
     if (role !== undefined && role !== target.role) {
       await assertAssignableRole(role, actor, tx);
       if (
@@ -98,6 +175,50 @@ async function updateUser(input: UpdateUserInput, audit: AdminAuditRequest) {
         });
       }
       update.role = role;
+    }
+
+    const contactChanged =
+      normalizedTelefono !== undefined ||
+      normalizedCorreoContacto !== undefined;
+
+    if (contactChanged) {
+      if (perfil) {
+        await tx
+          .update(militarPerfilTable)
+          .set({
+            ...(normalizedTelefono !== undefined
+              ? { telefono: normalizedTelefono }
+              : {}),
+            ...(normalizedCorreoContacto !== undefined
+              ? { correo: normalizedCorreoContacto }
+              : {}),
+          })
+          .where(eq(militarPerfilTable.userId, userId));
+      }
+
+      const [existingPersona] = await tx
+        .select({ id: personaSigefanbTable.id })
+        .from(personaSigefanbTable)
+        .where(
+          perfil
+            ? eq(personaSigefanbTable.cedula, perfil.cedula)
+            : eq(personaSigefanbTable.userId, userId),
+        )
+        .limit(1);
+
+      if (existingPersona) {
+        await tx
+          .update(personaSigefanbTable)
+          .set({
+            ...(normalizedTelefono !== undefined
+              ? { telefono: normalizedTelefono }
+              : {}),
+            ...(normalizedCorreoContacto !== undefined
+              ? { correo: normalizedCorreoContacto }
+              : {}),
+          })
+          .where(eq(personaSigefanbTable.id, existingPersona.id));
+      }
     }
 
     if (Object.keys(update).length > 0) {
@@ -121,6 +242,25 @@ async function updateUser(input: UpdateUserInput, audit: AdminAuditRequest) {
         }
       }
       await recordUserUpdate(target, update, audit, tx);
+    } else if (contactChanged) {
+      await recordAdminAction(
+        {
+          ...audit,
+          targetType: "user",
+          targetId: target.id,
+          targetLabel: target.email,
+          action: "user.contact_updated",
+          metadata: {
+            fields: [
+              ...(normalizedTelefono !== undefined ? ["telefono"] : []),
+              ...(normalizedCorreoContacto !== undefined
+                ? ["correoContacto"]
+                : []),
+            ],
+          },
+        },
+        tx,
+      );
     }
     return readAdminUser(userId, tx);
   });

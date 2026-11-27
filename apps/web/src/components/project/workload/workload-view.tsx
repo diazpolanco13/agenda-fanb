@@ -15,7 +15,9 @@ import {
   isTaskOverdue,
   type WorkspaceMemberEntry,
 } from "@/components/project/views/task-metrics";
-import { ResponsableAvatar } from "@/components/responsable-avatar";
+import { ResponsableTarjeta } from "@/components/responsables/responsable-tarjeta";
+import { PersonaFoto } from "@/components/shared/persona-foto";
+import { PersonaNombre } from "@/components/shared/persona-nombre";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -169,7 +171,7 @@ export function WorkloadView({
       : "";
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-background">
+    <div className="flex h-full min-h-0 min-w-0 max-w-full flex-col bg-background">
       <div className="flex flex-wrap items-center justify-between gap-3 border-border/60 border-b px-4 py-3.5 sm:px-6">
         <div>
           <h1 className="font-semibold text-base tracking-tight text-foreground">
@@ -181,7 +183,7 @@ export function WorkloadView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="hidden items-center gap-2 text-xs text-muted-foreground sm:flex">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <span className="inline-flex items-center gap-1.5">
               <span className="size-2.5 rounded-xs border border-emerald-500/35 bg-emerald-500/20" />
               {t("tasks:workload.legendOptimal")}
@@ -207,7 +209,10 @@ export function WorkloadView({
                 if (Number.isFinite(parsed) && parsed > 0) setCapacity(parsed);
               }}
             >
-              <SelectTrigger size="sm" className="w-32 min-w-0">
+              <SelectTrigger
+                size="sm"
+                className="min-h-11 w-36 min-w-0 xl:min-h-7 xl:w-32"
+              >
                 <SelectValue>
                   {t("tasks:workload.tasksPerWeek", { count: capacity })}
                 </SelectValue>
@@ -227,6 +232,7 @@ export function WorkloadView({
               type="button"
               variant="ghost"
               size="icon-xs"
+              className="size-11 xl:size-6"
               aria-label={t("tasks:workload.previousWeeks")}
               onClick={() => setWeekOffset((current) => current - 1)}
             >
@@ -238,7 +244,7 @@ export function WorkloadView({
               size="xs"
               onClick={() => setWeekOffset(0)}
               disabled={weekOffset === 0}
-              className="gap-1 px-2 text-xs"
+              className="min-h-11 gap-1 px-3 text-xs xl:min-h-0 xl:px-2"
             >
               <Calendar className="size-3" />
               {t("tasks:workload.today")}
@@ -247,6 +253,7 @@ export function WorkloadView({
               type="button"
               variant="ghost"
               size="icon-xs"
+              className="size-11 xl:size-6"
               aria-label={t("tasks:workload.nextWeeks")}
               onClick={() => setWeekOffset((current) => current + 1)}
             >
@@ -276,11 +283,11 @@ export function WorkloadView({
           {t("tasks:filterBar.noMatches")}
         </div>
       ) : (
-        <div className="min-h-0 flex-1 overflow-auto">
+        <div className="min-h-0 min-w-0 max-w-full flex-1 overflow-auto overscroll-x-contain touch-pan-x">
           <table className="w-full min-w-[760px] border-collapse text-sm">
             <thead className="sticky top-0 z-20 bg-card/95 backdrop-blur">
               <tr className="border-border/60 border-b">
-                <th className="sticky left-0 z-30 w-64 min-w-56 border-border/60 border-r bg-card/95 px-4 py-2.5 text-left font-medium text-xs text-muted-foreground">
+                <th className="sticky left-0 z-30 w-[8.25rem] min-w-[8.25rem] max-w-[8.25rem] border-border/60 border-r bg-card/95 px-2.5 py-2.5 text-left font-medium text-xs text-muted-foreground sm:w-52 sm:min-w-52 sm:max-w-52 sm:px-4">
                   {t("tasks:workload.person")}
                 </th>
                 {weeks.map((week) => (
@@ -313,37 +320,85 @@ export function WorkloadView({
                   militaryByUserId,
                   row.tasks,
                 );
+                const mergedResponsable = row.person.responsable
+                  ? {
+                      ...row.person.responsable,
+                      cedula: row.person.cedula ?? military.cedula ?? null,
+                      nacionalidad:
+                        row.person.nacionalidad ??
+                        military.nacionalidad ??
+                        null,
+                      grado: row.person.grado ?? military.grado ?? null,
+                      categoria:
+                        row.person.categoria ?? military.categoria ?? null,
+                      componente:
+                        row.person.componente ?? military.componente ?? null,
+                      unidad: row.person.unidad ?? military.unidad ?? null,
+                      cargo: row.person.cargo ?? military.cargo ?? null,
+                      fotoUrl: row.person.fotoUrl ?? military.fotoUrl ?? null,
+                    }
+                  : null;
                 return (
                   <tr
                     key={row.person.key}
                     className="border-border/45 border-b transition-colors hover:bg-muted/20"
                   >
-                    <td className="sticky left-0 z-10 border-border/60 border-r bg-background px-4 py-2.5">
-                      <div className="flex items-center gap-2.5">
-                        <ResponsableAvatar
-                          userId={row.person.userId}
-                          name={row.person.name}
-                          image={row.person.image}
-                          cedula={military.cedula}
-                          nacionalidad={military.nacionalidad}
-                          grado={military.grado}
-                          componente={military.componente}
-                          unidad={military.unidad}
-                          showHoverCard
-                          assigned={row.person.isAssigned}
-                          size="sm"
-                        />
-                        <div className="min-w-0">
-                          <div className="truncate font-medium text-sm text-foreground">
-                            {row.person.name}
+                    <td className="sticky left-0 z-10 w-[10.5rem] min-w-[10.5rem] max-w-[10.5rem] border-border/60 border-r bg-background px-2.5 py-2.5 sm:w-56 sm:min-w-56 sm:max-w-56 sm:px-4">
+                      {row.person.isAssigned && mergedResponsable ? (
+                        <ResponsableTarjeta
+                          responsable={mergedResponsable}
+                          workspaceId={project?.workspaceId}
+                          triggerClassName="flex w-full min-w-0 max-w-full items-center gap-2 overflow-hidden rounded-md px-1 py-0.5 hover:bg-muted/60"
+                        >
+                          <PersonaFoto
+                            userId={row.person.userId}
+                            personaId={row.person.personaId}
+                            esExterno={row.person.esExterno}
+                            name={row.person.name}
+                            fotoUrl={mergedResponsable.fotoUrl}
+                            image={row.person.image}
+                            cedula={mergedResponsable.cedula}
+                            size="sm"
+                          />
+                          <div className="min-w-0 flex-1 text-left">
+                            <PersonaNombre
+                              grado={mergedResponsable.grado}
+                              apellidos={row.person.apellidos}
+                              nombres={row.person.nombres}
+                              nombreCompleto={row.person.name}
+                              cedula={mergedResponsable.cedula}
+                              tieneCedula={Boolean(
+                                mergedResponsable.cedula ||
+                                mergedResponsable.grado ||
+                                row.person.apellidos ||
+                                row.person.nombres ||
+                                row.person.personaId,
+                              )}
+                              className="font-medium text-sm text-foreground"
+                            />
+                            {row.person.subtitle ? (
+                              <div
+                                title={row.person.subtitle}
+                                className="truncate text-[11px] text-muted-foreground"
+                              >
+                                {row.person.subtitle}
+                              </div>
+                            ) : null}
                           </div>
-                          {row.person.subtitle ? (
-                            <div className="truncate text-[11px] text-muted-foreground">
-                              {row.person.subtitle}
+                        </ResponsableTarjeta>
+                      ) : (
+                        <div className="flex min-w-0 max-w-full items-center gap-2 overflow-hidden">
+                          <PersonaFoto name={null} size="sm" />
+                          <div className="min-w-0">
+                            <div
+                              title={row.person.name}
+                              className="truncate font-medium text-sm text-foreground"
+                            >
+                              {row.person.name}
                             </div>
-                          ) : null}
+                          </div>
                         </div>
-                      </div>
+                      )}
                     </td>
 
                     {weeks.map((week, weekIndex) => {
@@ -363,14 +418,17 @@ export function WorkloadView({
                                 type="button"
                                 aria-label={`${row.person.name} (${week.label}): ${count}`}
                                 className={cn(
-                                  "inline-flex h-8 w-full items-center justify-center rounded-md border text-xs transition-colors tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                  "inline-flex min-h-11 min-w-11 w-full items-center justify-center rounded-md border text-xs transition-colors tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring xl:h-8 xl:min-h-0 xl:min-w-0",
                                   getCellTone(count, capacity),
                                 )}
                               >
                                 {count > 0 ? count : "–"}
                               </button>
                             </PopoverTrigger>
-                            <PopoverContent align="center" className="w-80 p-2">
+                            <PopoverContent
+                              align="center"
+                              className="w-[min(20rem,calc(100vw-2rem))] p-2"
+                            >
                               <div className="mb-2 flex items-center justify-between gap-2 border-border/70 border-b px-1 pb-1.5">
                                 <div className="min-w-0">
                                   <p className="truncate font-semibold text-xs text-foreground">

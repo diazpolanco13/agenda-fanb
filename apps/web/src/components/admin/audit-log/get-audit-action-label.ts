@@ -27,6 +27,11 @@ const ACTION_LABEL_KEYS = new Map([
   ["user.email_verified", "settings:adminAuditLog.actions.userEmailVerified"],
   ["user.avatar_changed", "settings:adminAuditLog.actions.userAvatarChanged"],
   ["user.avatar_removed", "settings:adminAuditLog.actions.userAvatarRemoved"],
+  ["user.sigefanb_linked", "settings:adminAuditLog.actions.userSigefanbLinked"],
+  [
+    "user.sigefanb_unlinked",
+    "settings:adminAuditLog.actions.userSigefanbUnlinked",
+  ],
   ["session.revoked", "settings:adminAuditLog.actions.sessionRevoked"],
   ["session.revoked_all", "settings:adminAuditLog.actions.sessionRevokedAll"],
   ["api_key.revoked", "settings:adminAuditLog.actions.apiKeyRevoked"],

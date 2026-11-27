@@ -16,18 +16,18 @@ export function ThemePreviewWindow({
   return (
     <span
       className={cn(
-        "flex h-full pt-2.5 pl-2.5",
+        "flex h-full min-w-0 overflow-hidden pt-1.5 pl-1.5 sm:pt-2.5 sm:pl-2.5",
         dark ? "bg-neutral-950" : "bg-neutral-100",
         className,
       )}
     >
       <span
         className={cn(
-          "flex flex-1 gap-2 rounded-tl-md border-t border-l p-2.5",
+          "flex min-w-0 flex-1 gap-1 rounded-tl-md border-t border-l p-1.5 sm:gap-2 sm:p-2.5",
           dark ? "border-white/10 bg-neutral-900" : "border-black/5 bg-white",
         )}
       >
-        <span className="flex w-8 shrink-0 flex-col gap-1.5">
+        <span className="flex w-4 shrink-0 flex-col gap-1.5 sm:w-8">
           <span
             className={cn(
               "h-1.5 rounded-full",
@@ -36,13 +36,13 @@ export function ThemePreviewWindow({
           />
           <span
             className={cn(
-              "h-1.5 w-6 rounded-full",
+              "h-1.5 w-3 rounded-full sm:w-6",
               dark ? "bg-white/10" : "bg-black/5",
             )}
           />
           <span
             className={cn(
-              "h-1.5 w-7 rounded-full",
+              "h-1.5 w-3.5 rounded-full sm:w-7",
               dark ? "bg-white/10" : "bg-black/5",
             )}
           />

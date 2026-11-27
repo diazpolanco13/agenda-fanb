@@ -70,7 +70,7 @@ export default function TaskDueDatePicker({
             size="sm"
             aria-pressed={Boolean(recurrence)}
             className={cn(
-              "gap-2 text-muted-foreground hover:text-foreground",
+              "min-h-11 xl:min-h-8 w-full justify-start gap-2 text-muted-foreground hover:text-foreground",
               recurrence && "bg-accent text-foreground",
             )}
             onClick={() =>

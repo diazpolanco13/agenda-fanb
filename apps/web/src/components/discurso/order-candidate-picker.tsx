@@ -1,6 +1,7 @@
 import { Check, Search, Sparkles, UserX } from "lucide-react";
 import { useState } from "react";
 import { ResponsableAvatar } from "@/components/responsable-avatar";
+import { ResponsableTypeBadge } from "@/components/responsables/responsable-type-badge";
 import { SigefanbPersonSearch } from "@/components/sigefanb/sigefanb-person-search";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,7 +23,16 @@ type OrderCandidatePickerProps = {
   onChange: (patch: Partial<DiscursoOrdenBorrador>) => void;
 };
 
-function toCandidate(item: SigefanbPersonalItem): DiscursoCandidatoResponsable {
+type CandidateWithAgenda = DiscursoCandidatoResponsable & {
+  agendaUserId?: string | null;
+  agendaPersonaId?: string | null;
+  tieneCuentaAgenda?: boolean;
+  cuentaInactiva?: boolean;
+  telefono?: string | null;
+  correo?: string | null;
+};
+
+function toCandidate(item: SigefanbPersonalItem): CandidateWithAgenda {
   return {
     ...item,
     componente:
@@ -45,25 +55,71 @@ export function OrderCandidatePicker({
 }: OrderCandidatePickerProps) {
   const [searchOpen, setSearchOpen] = useState(false);
 
-  const selectedCandidate =
-    orden.responsableCedula != null
-      ? (orden.candidatos.find((c) => c.cedula === orden.responsableCedula) ??
-        null)
-      : null;
+  const selectedCandidate = (
+    orden.responsablePersonaToken != null
+      ? (orden.candidatos.find(
+          (c) => c.personaToken === orden.responsablePersonaToken,
+        ) ??
+        (orden.responsableCedula != null
+          ? (orden.candidatos.find(
+              (c) => c.cedula === orden.responsableCedula,
+            ) ?? null)
+          : null))
+      : orden.responsableCedula != null
+        ? (orden.candidatos.find((c) => c.cedula === orden.responsableCedula) ??
+          null)
+        : null
+  ) as CandidateWithAgenda | null;
+
+  const hasAssignedPerson = Boolean(
+    selectedCandidate ||
+    orden.responsablePersonaId ||
+    orden.responsableUserId ||
+    orden.responsableNombre,
+  );
+
+  const selectedEsExterno = selectedCandidate
+    ? selectedCandidate.cuentaInactiva
+      ? true
+      : typeof selectedCandidate.tieneCuentaAgenda === "boolean"
+        ? !selectedCandidate.tieneCuentaAgenda
+        : Boolean(orden.responsableEsExterno ?? !orden.responsableUserId)
+    : Boolean(
+        orden.responsableEsExterno ??
+        (orden.responsablePersonaId && !orden.responsableUserId),
+      );
 
   const selectCandidate = (
-    candidate: DiscursoCandidatoResponsable,
+    candidate: CandidateWithAgenda,
     modo: "auto" | "manual",
   ) => {
-    const exists = orden.candidatos.some((c) => c.cedula === candidate.cedula);
+    const exists = orden.candidatos.some((c) =>
+      candidate.personaToken && c.personaToken
+        ? c.personaToken === candidate.personaToken
+        : c.cedula === candidate.cedula,
+    );
     const nextCandidatos = exists
       ? orden.candidatos
       : [candidate, ...orden.candidatos].slice(0, 4);
 
+    const esExterno = candidate.cuentaInactiva
+      ? true
+      : typeof candidate.tieneCuentaAgenda === "boolean"
+        ? !candidate.tieneCuentaAgenda
+        : true;
+
     onChange({
       asignacionModo: modo,
       responsableCedula: candidate.cedula,
-      responsableUserId: null,
+      responsablePersonaToken: candidate.personaToken ?? null,
+      responsableUserId: candidate.cuentaInactiva
+        ? null
+        : (candidate.agendaUserId ?? null),
+      responsablePersonaId: candidate.agendaPersonaId ?? null,
+      responsableNombre: candidate.nombreCompleto,
+      responsableEsExterno: esExterno,
+      responsableTelefono: candidate.telefono ?? null,
+      responsableCorreo: candidate.correo ?? null,
       candidatos: nextCandidatos,
     });
   };
@@ -72,7 +128,13 @@ export function OrderCandidatePicker({
     onChange({
       asignacionModo: "sin_responsable",
       responsableCedula: null,
+      responsablePersonaToken: null,
       responsableUserId: null,
+      responsablePersonaId: null,
+      responsableNombre: null,
+      responsableEsExterno: undefined,
+      responsableTelefono: null,
+      responsableCorreo: null,
     });
   };
 
@@ -84,19 +146,38 @@ export function OrderCandidatePicker({
             <>
               <ResponsableAvatar
                 size="sm"
+                userId={
+                  selectedCandidate.agendaUserId ?? orden.responsableUserId
+                }
+                personaId={
+                  selectedCandidate.agendaPersonaId ??
+                  orden.responsablePersonaId
+                }
+                esExterno={selectedEsExterno}
                 name={selectedCandidate.nombreCompleto}
+                fotoUrl={selectedCandidate.fotoUrl}
                 image={selectedCandidate.fotoUrl}
                 cedula={selectedCandidate.cedula}
                 nacionalidad={selectedCandidate.nacionalidad}
                 grado={selectedCandidate.grado}
                 componente={selectedCandidate.componente}
                 unidad={selectedCandidate.unidad}
+                telefono={
+                  selectedCandidate.telefono ?? orden.responsableTelefono
+                }
+                correo={selectedCandidate.correo ?? orden.responsableCorreo}
               />
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="truncate font-medium text-xs text-foreground">
                     {selectedCandidate.grado} {selectedCandidate.nombreCompleto}
                   </span>
+                  <ResponsableTypeBadge
+                    esExterno={selectedEsExterno}
+                    cuentaInactiva={Boolean(selectedCandidate?.cuentaInactiva)}
+                    compact
+                    className="text-[10px]"
+                  />
                   {orden.asignacionModo === "auto" ? (
                     <Badge
                       variant="outline"
@@ -119,6 +200,31 @@ export function OrderCandidatePicker({
                 ) : null}
               </div>
             </>
+          ) : hasAssignedPerson ? (
+            <>
+              <ResponsableAvatar
+                size="sm"
+                userId={orden.responsableUserId}
+                personaId={orden.responsablePersonaId}
+                esExterno={selectedEsExterno}
+                name={orden.responsableNombre ?? orden.responsableMencionado}
+                cedula={orden.responsableCedula}
+                telefono={orden.responsableTelefono}
+                correo={orden.responsableCorreo}
+              />
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="truncate font-medium text-xs text-foreground">
+                    {orden.responsableNombre ?? orden.responsableMencionado}
+                  </span>
+                  <ResponsableTypeBadge
+                    esExterno={selectedEsExterno}
+                    compact
+                    className="text-[10px]"
+                  />
+                </div>
+              </div>
+            </>
           ) : (
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               <ResponsableAvatar assigned={false} size="sm" />
@@ -139,6 +245,7 @@ export function OrderCandidatePicker({
                 type="button"
                 variant="outline"
                 size="xs"
+                className="h-11 min-h-11 xl:h-7 xl:min-h-7"
                 disabled={disabled}
               >
                 <Search className="size-3" />
@@ -159,14 +266,14 @@ export function OrderCandidatePicker({
             </PopoverContent>
           </Popover>
 
-          {selectedCandidate ? (
+          {hasAssignedPerson ? (
             <Button
               type="button"
               variant="ghost"
               size="xs"
               disabled={disabled}
               onClick={clearResponsible}
-              className="text-muted-foreground"
+              className="h-11 min-h-11 text-muted-foreground xl:h-7 xl:min-h-7"
             >
               <UserX className="size-3" />
               Sin responsable
@@ -177,16 +284,26 @@ export function OrderCandidatePicker({
 
       {orden.candidatos.length > 0 ? (
         <div className="flex flex-wrap gap-1.5">
-          {orden.candidatos.slice(0, 3).map((candidate) => {
-            const isSelected = orden.responsableCedula === candidate.cedula;
+          {orden.candidatos.slice(0, 3).map((candidateItem) => {
+            const candidate = candidateItem as CandidateWithAgenda;
+            const isSelected =
+              candidate.personaToken && orden.responsablePersonaToken
+                ? orden.responsablePersonaToken === candidate.personaToken
+                : orden.responsableCedula === candidate.cedula;
+            const candidateIsExternal = candidate.cuentaInactiva
+              ? true
+              : typeof candidate.tieneCuentaAgenda === "boolean"
+                ? !candidate.tieneCuentaAgenda
+                : !candidate.agendaUserId;
+
             return (
               <button
-                key={candidate.cedula}
+                key={candidate.personaToken ?? candidate.fotoUrl}
                 type="button"
                 disabled={disabled}
                 onClick={() => selectCandidate(candidate, "manual")}
                 className={cn(
-                  "flex max-w-full min-w-0 items-center gap-2 rounded-md border px-2 py-1 text-left transition-colors",
+                  "flex min-h-11 max-w-full min-w-0 items-center gap-2 rounded-md border px-2.5 py-1.5 text-left transition-colors xl:min-h-9 xl:px-2 xl:py-1",
                   isSelected
                     ? "border-[#4B5D3A]/60 bg-[#4B5D3A]/10 text-foreground"
                     : "border-border/80 bg-background hover:bg-accent/50",
@@ -194,7 +311,13 @@ export function OrderCandidatePicker({
               >
                 <ResponsableAvatar
                   size="xs"
+                  userId={
+                    candidate.cuentaInactiva ? null : candidate.agendaUserId
+                  }
+                  personaId={candidate.agendaPersonaId}
+                  esExterno={candidateIsExternal}
                   name={candidate.nombreCompleto}
+                  fotoUrl={candidate.fotoUrl}
                   image={candidate.fotoUrl}
                   cedula={candidate.cedula}
                   nacionalidad={candidate.nacionalidad}
@@ -203,11 +326,17 @@ export function OrderCandidatePicker({
                   unidad={candidate.unidad}
                 />
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1">
+                  <div className="flex flex-wrap items-center gap-1">
                     <span className="truncate font-medium text-[11px] text-foreground">
                       {candidate.grado ? `${candidate.grado} ` : ""}
                       {candidate.nombreCompleto}
                     </span>
+                    <ResponsableTypeBadge
+                      esExterno={candidateIsExternal}
+                      cuentaInactiva={Boolean(candidate.cuentaInactiva)}
+                      compact
+                      className="text-[9px]"
+                    />
                     <span className="shrink-0 rounded bg-muted px-1 py-0.2 font-mono text-[10px] text-muted-foreground">
                       {Math.round(candidate.score * 100)}%
                     </span>

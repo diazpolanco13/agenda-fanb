@@ -14,7 +14,10 @@ import {
   isTaskOverdue,
   type WorkspaceMemberEntry,
 } from "@/components/project/views/task-metrics";
-import { ResponsableAvatar } from "@/components/responsable-avatar";
+import { ResponsableTarjeta } from "@/components/responsables/responsable-tarjeta";
+import { getTaskResponsableDisplay } from "@/components/responsables/responsable-utils";
+import { PersonaFoto } from "@/components/shared/persona-foto";
+import { PersonaNombre } from "@/components/shared/persona-nombre";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import CircularProgress from "@/components/ui/circular-progress";
@@ -184,7 +187,7 @@ export function ProjectDashboardView({
   }, [members, project?.columns, t, tasks]);
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-y-auto bg-background">
+    <div className="flex h-full min-h-0 min-w-0 max-w-full flex-col overflow-y-auto bg-background">
       <div className="border-border/60 border-b px-4 py-3.5 sm:px-6">
         <h1 className="font-semibold text-base tracking-tight text-foreground">
           {t("tasks:dashboard.title")}
@@ -212,7 +215,7 @@ export function ProjectDashboardView({
         </div>
       ) : (
         <div className="flex flex-col gap-5 p-4 sm:p-6">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             <Card className="border-border/70 p-4">
               <div className="flex items-center justify-between gap-3">
                 <div>
@@ -431,29 +434,81 @@ export function ProjectDashboardView({
                     militaryByUserId,
                     item.tasks,
                   );
+                  const mergedResponsable = item.person.responsable
+                    ? {
+                        ...item.person.responsable,
+                        cedula: item.person.cedula ?? military.cedula ?? null,
+                        nacionalidad:
+                          item.person.nacionalidad ??
+                          military.nacionalidad ??
+                          null,
+                        grado: item.person.grado ?? military.grado ?? null,
+                        categoria:
+                          item.person.categoria ?? military.categoria ?? null,
+                        componente:
+                          item.person.componente ?? military.componente ?? null,
+                        unidad: item.person.unidad ?? military.unidad ?? null,
+                        cargo: item.person.cargo ?? military.cargo ?? null,
+                        fotoUrl:
+                          item.person.fotoUrl ?? military.fotoUrl ?? null,
+                      }
+                    : null;
                   return (
                     <div
                       key={item.person.key}
                       className="flex items-center gap-3"
                     >
-                      <ResponsableAvatar
-                        userId={item.person.userId}
-                        name={item.person.name}
-                        image={item.person.image}
-                        cedula={military.cedula}
-                        nacionalidad={military.nacionalidad}
-                        grado={military.grado}
-                        componente={military.componente}
-                        unidad={military.unidad}
-                        showHoverCard
-                        assigned={item.person.isAssigned}
-                        size="sm"
-                      />
+                      {item.person.isAssigned && mergedResponsable ? (
+                        <ResponsableTarjeta
+                          responsable={mergedResponsable}
+                          workspaceId={project?.workspaceId}
+                          triggerClassName="shrink-0 rounded-md"
+                        >
+                          <PersonaFoto
+                            userId={item.person.userId}
+                            personaId={item.person.personaId}
+                            esExterno={item.person.esExterno}
+                            name={item.person.name}
+                            fotoUrl={mergedResponsable.fotoUrl}
+                            image={item.person.image}
+                            cedula={mergedResponsable.cedula}
+                            size="sm"
+                          />
+                        </ResponsableTarjeta>
+                      ) : (
+                        <PersonaFoto name={null} size="sm" />
+                      )}
                       <div className="min-w-0 flex-1">
                         <div className="mb-1 flex items-center justify-between gap-2 text-xs">
-                          <span className="truncate font-medium text-foreground">
-                            {item.person.name}
-                          </span>
+                          {item.person.isAssigned && mergedResponsable ? (
+                            <ResponsableTarjeta
+                              responsable={mergedResponsable}
+                              workspaceId={project?.workspaceId}
+                              triggerClassName="min-w-0 font-medium text-foreground"
+                            >
+                              <PersonaNombre
+                                grado={mergedResponsable.grado}
+                                apellidos={item.person.apellidos}
+                                nombres={item.person.nombres}
+                                nombreCompleto={item.person.name}
+                                cedula={mergedResponsable.cedula}
+                                tieneCedula={Boolean(
+                                  mergedResponsable.cedula ||
+                                  mergedResponsable.grado ||
+                                  item.person.apellidos ||
+                                  item.person.nombres ||
+                                  item.person.personaId,
+                                )}
+                              />
+                            </ResponsableTarjeta>
+                          ) : (
+                            <span
+                              title={item.person.name}
+                              className="truncate font-medium text-foreground"
+                            >
+                              {item.person.name}
+                            </span>
+                          )}
                           <span className="shrink-0 text-muted-foreground tabular-nums">
                             {item.completed}/{item.total}
                           </span>
@@ -509,39 +564,86 @@ export function ProjectDashboardView({
                             count: item.diffDays,
                           });
 
-                    const deadlineMilitary = resolvePersonMilitary(
-                      item.assigneeId,
-                      militaryByUserId,
-                      [item.task],
+                    const deadlineResponsable = getTaskResponsableDisplay(
+                      item.task,
                     );
                     return (
-                      <button
+                      <div
                         key={item.task.id}
-                        type="button"
+                        role="button"
+                        tabIndex={0}
                         onClick={() => onOpenTask(item.task.id)}
-                        className="flex items-center justify-between gap-3 rounded-lg border border-transparent px-2.5 py-2 text-left transition-colors hover:border-border/70 hover:bg-accent/55"
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter" || event.key === " ") {
+                            event.preventDefault();
+                            onOpenTask(item.task.id);
+                          }
+                        }}
+                        className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-lg border border-transparent px-2.5 py-2 text-left transition-colors hover:border-border/70 hover:bg-accent/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring xl:min-h-0"
                       >
                         <div className="flex min-w-0 items-center gap-2.5">
-                          <ResponsableAvatar
-                            userId={item.assigneeId}
-                            name={item.assigneeName}
-                            image={item.assigneeImage}
-                            cedula={deadlineMilitary.cedula}
-                            nacionalidad={deadlineMilitary.nacionalidad}
-                            grado={deadlineMilitary.grado}
-                            componente={deadlineMilitary.componente}
-                            unidad={deadlineMilitary.unidad}
-                            showHoverCard
-                            assigned={Boolean(item.assigneeId)}
-                            size="xs"
-                          />
+                          {deadlineResponsable ? (
+                            <ResponsableTarjeta
+                              responsable={deadlineResponsable}
+                              workspaceId={project?.workspaceId}
+                              triggerClassName="shrink-0 rounded-md"
+                            >
+                              <PersonaFoto
+                                userId={deadlineResponsable.userId}
+                                personaId={deadlineResponsable.personaId}
+                                esExterno={deadlineResponsable.esExterno}
+                                name={deadlineResponsable.name}
+                                fotoUrl={deadlineResponsable.fotoUrl}
+                                image={
+                                  item.assigneeImage ??
+                                  deadlineResponsable.image
+                                }
+                                cedula={deadlineResponsable.cedula}
+                                size="xs"
+                              />
+                            </ResponsableTarjeta>
+                          ) : (
+                            <PersonaFoto name={null} size="xs" />
+                          )}
                           <div className="min-w-0">
-                            <p className="truncate font-medium text-xs text-foreground">
+                            <p
+                              title={item.task.title}
+                              className="truncate font-medium text-xs text-foreground"
+                            >
                               {item.task.title}
                             </p>
-                            <p className="truncate text-[11px] text-muted-foreground">
-                              {item.assigneeName} · {formatDateShort(item.due)}
-                            </p>
+                            <div className="flex min-w-0 items-center gap-1 text-[11px] text-muted-foreground">
+                              {deadlineResponsable ? (
+                                <ResponsableTarjeta
+                                  responsable={deadlineResponsable}
+                                  workspaceId={project?.workspaceId}
+                                  triggerClassName="min-w-0"
+                                >
+                                  <PersonaNombre
+                                    grado={deadlineResponsable.grado}
+                                    apellidos={deadlineResponsable.apellidos}
+                                    nombres={deadlineResponsable.nombres}
+                                    nombreCompleto={deadlineResponsable.name}
+                                    cedula={deadlineResponsable.cedula}
+                                    tieneCedula={Boolean(
+                                      deadlineResponsable.cedula ||
+                                      deadlineResponsable.grado ||
+                                      deadlineResponsable.apellidos ||
+                                      deadlineResponsable.nombres ||
+                                      deadlineResponsable.personaId,
+                                    )}
+                                  />
+                                </ResponsableTarjeta>
+                              ) : (
+                                <span className="truncate">
+                                  {item.assigneeName}
+                                </span>
+                              )}
+                              <span aria-hidden="true">·</span>
+                              <span className="shrink-0">
+                                {formatDateShort(item.due)}
+                              </span>
+                            </div>
                           </div>
                         </div>
                         <Badge
@@ -551,7 +653,7 @@ export function ProjectDashboardView({
                         >
                           {badgeText}
                         </Badge>
-                      </button>
+                      </div>
                     );
                   })
                 )}

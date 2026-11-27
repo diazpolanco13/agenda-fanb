@@ -8,6 +8,7 @@ import {
   type ConfidentialityLevel,
 } from "@/components/confidentiality/confidentiality-badge";
 import { ExternalLinksAccordion } from "@/components/external-links/external-links-accordion";
+import { TaskUnidadesSection } from "@/components/grandes-unidades/task-unidades-section";
 import { OrderClosureCard } from "@/components/ordenes/order-closure-card";
 import useAuth from "@/components/providers/auth-provider/hooks/use-auth";
 import useExternalLinks from "@/hooks/queries/external-link/use-external-links";
@@ -112,14 +113,19 @@ export default function TaskDetailsContent({
   const isConfidential = effectiveConfidentiality === "confidencial";
 
   return (
-    <div className={cn("relative flex flex-col overflow-hidden", className)}>
+    <div
+      className={cn(
+        "relative flex min-w-0 flex-col overflow-x-hidden",
+        className,
+      )}
+    >
       {isConfidential ? <TaskConfidentialWatermark /> : null}
 
-      <div className="flex flex-col gap-2.5 pb-4">
+      <div className="flex min-w-0 flex-col gap-2.5 pb-4">
         {parentTask && (
           <button
             type="button"
-            className="flex w-fit min-w-0 items-center gap-1.5 rounded-sm text-muted-foreground text-xs outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex min-h-11 xl:min-h-7 w-fit max-w-full min-w-0 items-center gap-1.5 rounded-sm text-muted-foreground text-xs outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
             onClick={() =>
               navigate({
                 to: "/dashboard/workspace/$workspaceId/project/$projectId/task/$taskId",
@@ -138,7 +144,7 @@ export default function TaskDetailsContent({
                 {parentProject.slug}-{parentTask.number}
               </span>
             )}
-            <span className="truncate font-medium text-foreground/80">
+            <span className="min-w-0 flex-1 truncate font-medium text-foreground/80">
               {parentTask.title}
             </span>
           </button>
@@ -172,6 +178,12 @@ export default function TaskDetailsContent({
           task={{ ...task, isOrder: task.isOrder ?? undefined }}
         />
       ) : null}
+
+      <TaskUnidadesSection
+        taskId={taskId}
+        projectId={projectId}
+        workspaceId={workspaceId}
+      />
 
       <div className="mt-6 flex flex-col gap-6">
         {task && (

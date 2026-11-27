@@ -26,24 +26,30 @@ function emptyCapabilityMap(): CapabilityMap {
   return out;
 }
 
+function getRouteWorkspaceId(): string | undefined {
+  if (typeof window === "undefined") return undefined;
+  return window.location.pathname.match(
+    /^\/dashboard\/workspace\/([^/]+)/,
+  )?.[1];
+}
+
 export function useWorkspacePermission() {
   const { data: activeWorkspace } = useActiveWorkspace();
   const { data: activeMember } = useGetActiveWorkspaceUser();
-  const workspaceId = activeWorkspace?.id;
+  const workspaceId = getRouteWorkspaceId() ?? activeWorkspace?.id;
   const role = activeMember?.role as string | undefined;
 
-  // Cached by (workspaceId, role). Refetches when either changes, e.g., when
-  // the admin edits the role's permissions in the Roles UI and we invalidate
-  // this key.
+  // Cached by workspaceId. Refetches when invalidated (e.g., when an admin
+  // edits role permissions or reassigns a member's role).
   const {
     data: capabilities,
     isLoading,
     isError,
     isFetching,
   } = useQuery({
-    queryKey: ["workspace-capabilities", workspaceId, role],
-    enabled: Boolean(workspaceId && role),
-    staleTime: 5 * 60 * 1000,
+    queryKey: ["workspace-capabilities", workspaceId],
+    enabled: Boolean(workspaceId),
+    staleTime: 60_000,
     queryFn: (): Promise<CapabilityMap> =>
       getMyCapabilities(workspaceId as string),
   });
@@ -100,8 +106,7 @@ export function useWorkspacePermission() {
     // off when the server check resolves. A failed check settles to
     // "nothing allowed" instead of loading forever.
     isCheckingPermissions:
-      Boolean(workspaceId && role) &&
-      (isLoading || (!capabilities && !isError)),
+      Boolean(workspaceId) && (isLoading || (!capabilities && !isError)),
     isRefetchingPermissions: isFetching,
   };
 }

@@ -58,7 +58,7 @@ export function UserAccountFacts({ user }: UserAccountFactsProps) {
       {facts.map((fact) => (
         <div key={fact.label} className="contents">
           <dt className="text-muted-foreground">{fact.label}</dt>
-          <dd className="min-w-0 truncate">{fact.value}</dd>
+          <dd className="min-w-0 break-words">{fact.value}</dd>
         </div>
       ))}
     </dl>

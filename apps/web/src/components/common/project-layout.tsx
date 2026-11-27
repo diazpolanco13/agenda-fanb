@@ -48,6 +48,8 @@ function resolveRouteFromPathname(pathname: string): ProjectRoute {
   if (/\/workload\/?$/.test(pathname)) return "workload";
   if (/\/people\/?$/.test(pathname)) return "people";
   if (/\/dashboard\/?$/.test(pathname)) return "dashboard";
+  if (/\/unidades\/?$/.test(pathname)) return "unidades";
+  if (/\/matriz\/?$/.test(pathname)) return "matriz";
   return "board";
 }
 
@@ -101,7 +103,7 @@ export default function ProjectLayout({
   return (
     <>
       <Layout.Header
-        className={cn("h-11 border-border/60 px-2.5 sm:px-3", {
+        className={cn("min-h-12 xl:h-11 border-border/60 px-2.5 sm:px-3", {
           "bg-card/90 backdrop-blur": !!background,
         })}
       >
@@ -109,7 +111,7 @@ export default function ProjectLayout({
           <TooltipProvider>
             <Tooltip>
               <TooltipTrigger asChild>
-                <SidebarTrigger className="-ml-1 h-7 w-7 shrink-0 cursor-pointer text-foreground/85 hover:text-foreground" />
+                <SidebarTrigger className="-ml-1 size-11 xl:size-7 shrink-0 cursor-pointer text-foreground/85 hover:text-foreground" />
               </TooltipTrigger>
               <TooltipContent>
                 <p className="flex items-center gap-2 text-[10px]">
@@ -160,7 +162,7 @@ export default function ProjectLayout({
           {(summary || toolbar) && (
             <div
               className={cn(
-                "flex h-10 shrink-0 items-center gap-2.5 border-border/60 border-b px-2.5 sm:px-3",
+                "flex min-h-12 flex-wrap xl:h-10 xl:min-h-10 xl:flex-nowrap shrink-0 items-center gap-2.5 border-border/60 border-b px-2.5 py-1 xl:py-0 sm:px-3",
                 { "bg-card/80 backdrop-blur": !!background },
               )}
             >

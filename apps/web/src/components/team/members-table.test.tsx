@@ -106,6 +106,11 @@ vi.mock("@/hooks/queries/project/use-get-projects", () => ({
 }));
 
 const canInviteUsers = vi.fn(() => true);
+const invitacionesPorCorreo = vi.fn(() => true);
+
+vi.mock("@/hooks/use-alta-usuarios-access", () => ({
+  useInvitacionesPorCorreo: () => invitacionesPorCorreo(),
+}));
 
 vi.mock("@/hooks/use-workspace-permission", () => ({
   useWorkspacePermission: () => ({
@@ -120,13 +125,17 @@ vi.mock("../providers/auth-provider/hooks/use-auth", () => ({
   useAuth: () => ({ user: { id: "current-user" } }),
 }));
 
+const originalMatchMedia = window.matchMedia;
+
 beforeEach(() => {
   canInviteUsers.mockReturnValue(true);
+  invitacionesPorCorreo.mockReturnValue(true);
 });
 
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  window.matchMedia = originalMatchMedia;
 });
 
 const pendingInvitation = {
@@ -210,6 +219,35 @@ describe("MembersTable pending invitation row menu", () => {
     expect(
       screen.queryByRole("button", {
         name: "team:membersTable.ariaInvitationActions",
+      }),
+    ).toBeNull();
+  });
+
+  it("hides Copy link when email invitations are disabled", async () => {
+    invitacionesPorCorreo.mockReturnValue(false);
+
+    render(
+      <MembersTable
+        workspaceId="workspace-1"
+        invitations={[pendingInvitation]}
+        users={[] as WorkspaceUser[]}
+      />,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "team:membersTable.ariaInvitationActions",
+      }),
+    );
+
+    expect(
+      await screen.findByRole("menuitem", {
+        name: "team:membersTable.cancelInvitation",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("menuitem", {
+        name: "team:invitations.copyLink",
       }),
     ).toBeNull();
   });
@@ -330,5 +368,64 @@ describe("MembersTable project access", () => {
       await screen.findByText("team:projectAccess.selectAtLeastOne"),
     ).toBeVisible();
     expect(updateProjectAccess).not.toHaveBeenCalled();
+  });
+
+  it("renders compact card layout without duplicate buttons when matchMedia matches", () => {
+    window.matchMedia = vi.fn().mockImplementation(() => ({
+      matches: true,
+      media: "(max-width: 1279px)",
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+
+    render(
+      <MembersTable
+        workspaceId="workspace-1"
+        invitations={[pendingInvitation]}
+        users={members}
+      />,
+    );
+
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(
+      screen.getAllByRole("button", { name: "team:projectAccess.editAria" }),
+    ).toHaveLength(2);
+    expect(
+      screen.getByRole("button", {
+        name: "team:membersTable.ariaInvitationActions",
+      }),
+    ).toBeVisible();
+    const dates = screen.getAllByText("Sep 1, 2026");
+    expect(dates.length).toBeGreaterThan(0);
+    expect(dates[0]).toHaveClass("whitespace-nowrap");
+  });
+
+  it("shows inactive account badge for deactivated members", () => {
+    const deactivated = {
+      ...makeMember("banned-user", "member", "Carlos Inactivo"),
+      user: {
+        id: "banned-user",
+        name: "Carlos Inactivo",
+        email: "banned@example.com",
+        image: null,
+        banned: true,
+      },
+    } as unknown as WorkspaceUser;
+
+    render(
+      <MembersTable
+        workspaceId="workspace-1"
+        invitations={[]}
+        users={[deactivated]}
+      />,
+    );
+
+    expect(
+      screen.getByText("team:membersTable.inactiveBadge"),
+    ).toBeInTheDocument();
   });
 });

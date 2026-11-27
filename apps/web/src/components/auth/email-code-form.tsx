@@ -107,6 +107,7 @@ export function EmailCodeForm({
                     size="lg"
                     autoComplete="name"
                     placeholder={t("auth:forms.namePlaceholder")}
+                    className="min-h-11 [&_[data-slot=input]]:h-11"
                     {...field}
                   />
                 </FormControl>
@@ -129,6 +130,7 @@ export function EmailCodeForm({
                   type="email"
                   autoComplete="email"
                   placeholder={t("auth:forms.emailPlaceholder")}
+                  className="min-h-11 [&_[data-slot=input]]:h-11"
                   {...field}
                 />
               </FormControl>
@@ -140,7 +142,7 @@ export function EmailCodeForm({
         <Button
           type="submit"
           size="lg"
-          className="w-full"
+          className="h-11 min-h-11 w-full text-sm font-semibold shadow-xs"
           loading={isPending}
           disabled={disabled || captcha.pending}
         >

@@ -7,7 +7,8 @@ export type UiReduceMotion = "system" | "always" | "never";
 
 export type UiPreferences = {
   fontScale: UiFontScale;
-  highContrast: boolean;
+  /** null = sin elección explícita (usa el ajuste institucional). */
+  highContrast: boolean | null;
   reduceMotion: UiReduceMotion;
 };
 
@@ -50,7 +51,7 @@ export async function getUiPreferences(userId: string): Promise<UiPreferences> {
 
   return {
     fontScale: normalizeFontScale(row?.fontScale),
-    highContrast: Boolean(row?.highContrast ?? false),
+    highContrast: row?.highContrast ?? null,
     reduceMotion: normalizeReduceMotion(row?.reduceMotion),
   };
 }
@@ -65,7 +66,7 @@ export async function updateUiPreferences(
       ? normalizeFontScale(input.fontScale)
       : current.fontScale,
     highContrast:
-      typeof input.highContrast === "boolean"
+      typeof input.highContrast === "boolean" || input.highContrast === null
         ? input.highContrast
         : current.highContrast,
     reduceMotion: input.reduceMotion

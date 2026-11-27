@@ -8,9 +8,17 @@ export function reconcileProjectAccess(
   client: QueryClient,
   workspaceId: string,
   isActive: () => boolean,
+  force = false,
 ) {
   const before = collectCachedProjects(client, workspaceId);
   if (before.length === 0) return;
+  if (!force) {
+    const updatedAt = client.getQueryState?.([
+      "projects",
+      workspaceId,
+    ])?.dataUpdatedAt;
+    if (updatedAt && Date.now() - updatedAt <= 10_000) return;
+  }
   void client
     .fetchQuery({
       queryKey: ["projects", workspaceId, "including-archived"],

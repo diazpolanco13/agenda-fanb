@@ -31,7 +31,16 @@ vi.mock("@tanstack/react-router", () => ({
   ),
 }));
 
-afterEach(cleanup);
+const canAltaPorCedula = vi.fn(() => false);
+vi.mock("@/hooks/use-alta-usuarios-access", () => ({
+  useInvitacionesPorCorreo: () => false,
+  useCanAltaPorCedula: () => canAltaPorCedula(),
+}));
+
+afterEach(() => {
+  canAltaPorCedula.mockReturnValue(false);
+  cleanup();
+});
 
 const projects = [
   { id: "eng", name: "Engineering", detail: "ENG · 412 issues" },
@@ -106,16 +115,50 @@ describe("ImportProjectPicker", () => {
     expect(importButton(0)).toBeDisabled();
   });
 
-  it("links to the members page in a new tab", () => {
-    renderPicker();
+  it("links to the members page in a new tab for non-admin and to admin users for instance admin", () => {
+    const { rerender } = render(
+      <ImportProjectPicker
+        source={getImportSource("linear")}
+        workspaceId="ws1"
+        workspaceName="Acme"
+        projects={projects}
+        error={null}
+        isStarting={false}
+        onBack={vi.fn()}
+        onStart={vi.fn()}
+      />,
+    );
 
-    const invite = screen.getByRole("link", {
-      name: /settings:workspaceImport\.select\.inviteMembers/,
+    const viewMembers = screen.getByRole("link", {
+      name: /settings:workspaceImport\.select\.viewMembers/,
     });
-    expect(invite).toHaveAttribute(
+    expect(viewMembers).toHaveAttribute(
       "href",
       "/dashboard/workspace/$workspaceId/members",
     );
-    expect(invite).toHaveAttribute("target", "_blank");
+    expect(viewMembers).toHaveAttribute("target", "_blank");
+
+    canAltaPorCedula.mockReturnValue(true);
+    rerender(
+      <ImportProjectPicker
+        source={getImportSource("linear")}
+        workspaceId="ws1"
+        workspaceName="Acme"
+        projects={projects}
+        error={null}
+        isStarting={false}
+        onBack={vi.fn()}
+        onStart={vi.fn()}
+      />,
+    );
+
+    const registerLink = screen.getByRole("link", {
+      name: /settings:workspaceImport\.select\.registerByCedula/,
+    });
+    expect(registerLink).toHaveAttribute(
+      "href",
+      "/dashboard/settings/admin/users",
+    );
+    expect(registerLink).toHaveAttribute("target", "_blank");
   });
 });

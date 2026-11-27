@@ -6,6 +6,7 @@ function useGetCustomFieldsByProject(projectId: string) {
     queryKey: ["custom-fields", projectId],
     queryFn: () => getCustomFieldsByProject({ projectId }),
     enabled: !!projectId,
+    staleTime: 60_000,
   });
 }
 

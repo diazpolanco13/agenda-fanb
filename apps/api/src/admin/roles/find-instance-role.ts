@@ -14,6 +14,10 @@ export const instanceRoleColumns = {
   id: instanceRoleTable.id,
   name: instanceRoleTable.name,
   permissions: instanceRoleTable.permissions,
+  veConfidencial: instanceRoleTable.veConfidencial,
+  apruebaOrdenes: instanceRoleTable.apruebaOrdenes,
+  recibeEscalamiento: instanceRoleTable.recibeEscalamiento,
+  restringidoAAsignadas: instanceRoleTable.restringidoAAsignadas,
   createdAt: instanceRoleTable.createdAt,
   updatedAt: instanceRoleTable.updatedAt,
   userCount,
@@ -23,6 +27,10 @@ type InstanceRoleRow = {
   id: string;
   name: string;
   permissions: string[];
+  veConfidencial: boolean;
+  apruebaOrdenes: boolean;
+  recibeEscalamiento: boolean;
+  restringidoAAsignadas: boolean;
   createdAt: Date;
   updatedAt: Date;
   userCount: number;

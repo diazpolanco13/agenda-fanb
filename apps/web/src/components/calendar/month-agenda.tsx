@@ -2,6 +2,13 @@ import CalendarSubtasks from "./calendar-subtasks";
 import { isBefore, isToday, startOfToday } from "date-fns";
 import { type JSX, useLayoutEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { ResponsableTarjeta } from "@/components/responsables/responsable-tarjeta";
+import {
+  getTaskResponsableDisplay,
+  isResponsableAssigned,
+} from "@/components/responsables/responsable-utils";
+import { PersonaFoto } from "@/components/shared/persona-foto";
+import { PersonaNombre } from "@/components/shared/persona-nombre";
 import { cn } from "@/lib/cn";
 import { formatDate, formatDateShort } from "@/lib/format";
 import {
@@ -85,29 +92,71 @@ export default function MonthAgenda({
                     ? `${projectSlug}-${task.number}`
                     : undefined;
                 const range = `${formatDateShort(task.scheduleStart)} – ${formatDateShort(task.scheduleEnd)}`;
+                const responsable = isResponsableAssigned(task)
+                  ? getTaskResponsableDisplay(task)
+                  : null;
                 return (
                   <li key={task.id}>
-                    <button
-                      type="button"
+                    <div
+                      role="button"
+                      tabIndex={0}
                       onClick={() => onOpenTask(task.id)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter" || event.key === " ") {
+                          event.preventDefault();
+                          onOpenTask(task.id);
+                        }
+                      }}
                       aria-label={t("tasks:calendar.taskAriaLabel", {
                         title: task.title,
                         range,
                       })}
                       data-task-status={task.status}
                       className={cn(
-                        "flex min-h-11 w-full flex-col justify-center gap-0.5 rounded-md border px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        "flex min-h-11 w-full cursor-pointer flex-col justify-center gap-1 rounded-md border px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                         getCalendarTaskStatusClass(task.status),
                       )}
                     >
                       <span className="text-sm font-medium text-foreground">
                         {task.title}
                       </span>
-                      <span className="text-xs text-muted-foreground">
-                        {taskKey ? `${taskKey} · ${range}` : range}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                        <span>{taskKey ? `${taskKey} · ${range}` : range}</span>
+                        {responsable ? (
+                          <ResponsableTarjeta
+                            responsable={responsable}
+                            triggerClassName="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded px-1 py-0.5 hover:bg-muted/70"
+                          >
+                            <PersonaFoto
+                              size="xs"
+                              userId={responsable.userId}
+                              personaId={responsable.personaId}
+                              esExterno={responsable.esExterno}
+                              name={responsable.name}
+                              fotoUrl={responsable.fotoUrl}
+                              image={responsable.image}
+                              cedula={responsable.cedula}
+                            />
+                            <PersonaNombre
+                              grado={responsable.grado}
+                              apellidos={responsable.apellidos}
+                              nombres={responsable.nombres}
+                              nombreCompleto={responsable.name}
+                              cedula={responsable.cedula}
+                              tieneCedula={Boolean(
+                                responsable.cedula ||
+                                responsable.grado ||
+                                responsable.apellidos ||
+                                responsable.nombres ||
+                                responsable.personaId,
+                              )}
+                              className="text-xs text-foreground/85"
+                            />
+                          </ResponsableTarjeta>
+                        ) : null}
+                      </div>
                       <CalendarSubtasks subtasks={task.subtasks} />
-                    </button>
+                    </div>
                   </li>
                 );
               })}

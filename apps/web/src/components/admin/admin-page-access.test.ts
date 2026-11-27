@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
 import { INSTANCE_PERMISSIONS } from "@kaneo/permissions";
-import { getAdminPageRedirect } from "./admin-page-access";
+import {
+  getAdminPageRedirect,
+  resolveAdminPageAccess,
+} from "./admin-page-access";
 
 const root = "/dashboard/settings/admin";
 
@@ -30,28 +33,31 @@ describe("admin page redirects", () => {
 
   it("requires instance settings permission for webhooks", () => {
     expect(
-      getAdminPageRedirect(`${root}/webhooks`, ["instance:settings"]),
-    ).toBeNull();
-    expect(getAdminPageRedirect(`${root}/webhooks`, [])).toBe(
-      "/dashboard/settings/account/information",
-    );
+      resolveAdminPageAccess(`${root}/webhooks`, ["instance:settings"]),
+    ).toEqual({ status: "allowed" });
+    expect(resolveAdminPageAccess(`${root}/webhooks`, [])).toEqual({
+      status: "denied",
+    });
   });
 
-  it("keeps allowed pages and sends accounts without a page to account settings", () => {
-    expect(getAdminPageRedirect(`${root}/users`, ["users:read"])).toBeNull();
+  it("keeps allowed pages and marks accounts without any admin page as denied", () => {
+    expect(resolveAdminPageAccess(`${root}/users`, ["users:read"])).toEqual({
+      status: "allowed",
+    });
     expect(
-      getAdminPageRedirect(`${root}/overview`, INSTANCE_PERMISSIONS),
-    ).toBeNull();
+      resolveAdminPageAccess(`${root}/overview`, INSTANCE_PERMISSIONS),
+    ).toEqual({ status: "allowed" });
     expect(getAdminPageRedirect(`${root}/users`, ["system:read"])).toBe(
       `${root}/system`,
     );
     expect(getAdminPageRedirect(root, ["instance:settings"])).toBe(
-      `${root}/settings`,
+      `${root}/institucion`,
     );
     for (const permissions of [[], ["users:create"]] as const) {
-      expect(getAdminPageRedirect(root, permissions)).toBe(
-        "/dashboard/settings/account/information",
-      );
+      expect(resolveAdminPageAccess(root, permissions)).toEqual({
+        status: "denied",
+      });
+      expect(getAdminPageRedirect(root, permissions)).toBeNull();
     }
   });
 });

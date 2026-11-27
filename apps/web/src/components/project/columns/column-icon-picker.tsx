@@ -53,7 +53,7 @@ export function ColumnIconPicker({
           aria-label={label}
           title={label}
           disabled={disabled}
-          className="shrink-0 disabled:opacity-100"
+          className="size-11 shrink-0 disabled:opacity-100 xl:size-7"
         >
           {children}
         </Button>

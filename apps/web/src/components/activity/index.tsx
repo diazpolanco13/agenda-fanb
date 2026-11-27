@@ -9,12 +9,11 @@ import {
   UserRound,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { PersonaFoto } from "@/components/shared/persona-foto";
 import useActiveWorkspace from "@/hooks/queries/workspace/use-active-workspace";
 import useGetWorkspaceUsers from "@/hooks/queries/workspace-users/use-get-workspace-users";
 import { formatDateMedium, formatRelativeTime } from "@/lib/format";
-import { getInitials } from "@/lib/get-initials";
 import { getPriorityLabel, getStatusLabel } from "@/lib/i18n/domain";
-import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar";
 import {
   HoverCard,
   HoverCardContent,
@@ -138,15 +137,12 @@ function UserHoverName({
       </HoverCardTrigger>
       <HoverCardContent className="w-52 p-3">
         <div className="flex items-center gap-3">
-          <Avatar className="h-8 w-8">
-            <AvatarImage
-              src={user.user.image ?? ""}
-              alt={user.user.name || ""}
-            />
-            <AvatarFallback className="bg-muted text-xs font-medium">
-              {getInitials(user.user.name)}
-            </AvatarFallback>
-          </Avatar>
+          <PersonaFoto
+            userId={user.user.id}
+            name={user.user.name}
+            image={user.user.image}
+            size="md"
+          />
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium text-foreground leading-none">
               {user.user.name}
@@ -169,12 +165,12 @@ function ActorAvatar({
   fallbackName: string;
 }) {
   return (
-    <Avatar className="size-4.5">
-      <AvatarImage src={user?.user?.image ?? ""} alt={fallbackName} />
-      <AvatarFallback className="bg-muted font-semibold text-[8px]">
-        {getInitials(fallbackName)}
-      </AvatarFallback>
-    </Avatar>
+    <PersonaFoto
+      userId={user?.user?.id}
+      name={fallbackName}
+      image={user?.user?.image}
+      size="xs"
+    />
   );
 }
 
@@ -304,8 +300,19 @@ function renderActivityContent({
   }
 
   if (activity.type === "unassigned") {
+    const removedName =
+      typeof eventData?.oldAssigneeName === "string"
+        ? eventData.oldAssigneeName.trim()
+        : "";
     return (
-      <span className="text-muted-foreground">{t("activity:unassigned")}</span>
+      <span className="text-muted-foreground">
+        {removedName
+          ? t("activity:unassignedPerson", {
+              name: removedName,
+              defaultValue: "quitó al responsable {{name}}",
+            })
+          : t("activity:unassigned")}
+      </span>
     );
   }
 

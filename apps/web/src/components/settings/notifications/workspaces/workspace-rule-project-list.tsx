@@ -38,7 +38,7 @@ export function WorkspaceRuleProjectList({
         return (
           <label
             key={project.id}
-            className="flex min-h-8 cursor-pointer items-center gap-2.5 rounded-[calc(var(--radius-lg)-5px)] px-2 py-1 text-sm hover:bg-accent/50"
+            className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-[calc(var(--radius-lg)-5px)] px-2 py-1 text-sm hover:bg-accent/50 xl:min-h-8"
             htmlFor={id}
           >
             <Checkbox
@@ -47,7 +47,12 @@ export function WorkspaceRuleProjectList({
               id={id}
               onCheckedChange={(checked) => onToggle(project.id, checked)}
             />
-            <span className="min-w-0 truncate">{project.name}</span>
+            <span
+              title={project.name}
+              className="min-w-0 line-clamp-2 break-words leading-snug"
+            >
+              {project.name}
+            </span>
           </label>
         );
       })}

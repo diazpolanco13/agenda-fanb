@@ -11,7 +11,7 @@ import type Task from "@/types/task";
 import { stopCardEvents } from "./stop-card-events";
 import { SubtaskProgressGlyph } from "./subtask-progress-glyph";
 import { SubtasksHoverList } from "./subtasks-hover-list";
-import { taskChipClass } from "./task-chip-class";
+import { taskChipClass, taskChipTouchButtonClass } from "./task-chip-class";
 
 type SubtasksChipProps = {
   task: Task;
@@ -60,18 +60,20 @@ export function SubtasksChip({
             completed: counts.completed,
             total: counts.total,
           })}
-          className={cn(taskChipClass, "tabular-nums", className)}
+          className={cn(taskChipTouchButtonClass, className)}
           {...stopCardEvents}
           onClick={(event) => {
             event.stopPropagation();
             setOpen(true);
           }}
         >
-          <SubtaskProgressGlyph
-            completed={counts.completed}
-            total={counts.total}
-          />
-          {counts.completed}/{counts.total}
+          <span className={cn(taskChipClass, "tabular-nums")}>
+            <SubtaskProgressGlyph
+              completed={counts.completed}
+              total={counts.total}
+            />
+            {counts.completed}/{counts.total}
+          </span>
         </button>
       </HoverCardTrigger>
       <HoverCardContent

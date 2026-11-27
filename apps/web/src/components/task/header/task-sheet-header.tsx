@@ -43,7 +43,7 @@ export function TaskSheetHeader({
     icons[project?.icon as keyof typeof icons] || icons.Layout;
 
   return (
-    <div className="flex h-11 shrink-0 items-center gap-1 border-border border-b px-2 sm:h-12 sm:gap-2 sm:pr-2.5 sm:pl-5">
+    <div className="flex min-h-11 shrink-0 items-center gap-1 border-border border-b px-2 sm:min-h-12 sm:gap-2 sm:pr-2.5 sm:pl-5">
       <div className="flex min-w-0 flex-1 items-center gap-1.5 max-sm:justify-center sm:gap-2">
         <ProjectIcon
           aria-hidden="true"
@@ -70,7 +70,7 @@ export function TaskSheetHeader({
                   <button
                     type="button"
                     onClick={copyId}
-                    className="shrink-0 rounded-sm font-medium font-mono text-foreground text-xs outline-none hover:text-foreground/80 focus-visible:ring-2 focus-visible:ring-ring"
+                    className="inline-flex min-h-11 xl:min-h-8 shrink-0 items-center rounded-sm px-1.5 font-medium font-mono text-foreground text-xs outline-none hover:text-foreground/80 focus-visible:ring-2 focus-visible:ring-ring"
                   />
                 }
               >
@@ -91,6 +91,7 @@ export function TaskSheetHeader({
         projectId={projectId}
         workspaceId={workspaceId}
         deleteHandle={deleteHandle}
+        onMoved={onClose}
       />
       <span
         aria-hidden="true"
@@ -109,7 +110,7 @@ export function TaskSheetHeader({
         size="icon-sm"
         onClick={onClose}
         aria-label={t("common:actions.close")}
-        className="text-muted-foreground hover:text-foreground focus-visible:bg-accent focus-visible:ring-0 max-sm:order-first max-sm:size-9 max-sm:text-foreground/80 [&_svg]:size-[15px] max-sm:[&_svg]:size-4.5"
+        className="size-11 xl:size-8 text-muted-foreground hover:text-foreground focus-visible:bg-accent focus-visible:ring-0 max-sm:order-first max-sm:text-foreground/80 [&_svg]:size-[15px] max-sm:[&_svg]:size-4.5"
       >
         <ChevronDown className="sm:hidden" />
         <X className="max-sm:hidden" />

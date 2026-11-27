@@ -3,15 +3,44 @@ export type ReduceMotionPreference = "system" | "always" | "never";
 
 export type AccessibilityPreferences = {
   fontScale: FontScalePreset;
-  highContrast: boolean;
+  /** null = sin elección explícita: se usa el ajuste institucional. */
+  highContrast: boolean | null;
   reduceMotion: ReduceMotionPreference;
 };
 
 export const ACCESSIBILITY_STORAGE_KEY = "agenda-accessibility";
+/** Copia local del ajuste institucional para aplicarlo antes de cargar config (index.html). */
+export const HC_DEFAULT_STORAGE_KEY = "agenda-alto-contraste-defecto";
+
+export function readInstitutionalHighContrastDefault(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(HC_DEFAULT_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function writeInstitutionalHighContrastDefault(value: boolean): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(HC_DEFAULT_STORAGE_KEY, value ? "1" : "0");
+  } catch {
+    // ignore
+  }
+}
+
+export function resolveHighContrast(
+  value: boolean | null | undefined,
+): boolean {
+  return typeof value === "boolean"
+    ? value
+    : readInstitutionalHighContrastDefault();
+}
 
 export const DEFAULT_ACCESSIBILITY_PREFERENCES: AccessibilityPreferences = {
   fontScale: "normal",
-  highContrast: false,
+  highContrast: null,
   reduceMotion: "system",
 };
 
@@ -83,7 +112,10 @@ export function isEffectiveReducedMotion(
 ): boolean {
   if (reduceMotion === "always") return true;
   if (reduceMotion === "never") return false;
-  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+  if (
+    typeof window === "undefined" ||
+    typeof window.matchMedia !== "function"
+  ) {
     return false;
   }
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -101,7 +133,8 @@ export function readAccessibilityLocal(): AccessibilityPreferences {
       fontScale: isValidFontScale(parsed.fontScale)
         ? parsed.fontScale
         : DEFAULT_ACCESSIBILITY_PREFERENCES.fontScale,
-      highContrast: Boolean(parsed.highContrast),
+      highContrast:
+        typeof parsed.highContrast === "boolean" ? parsed.highContrast : null,
       reduceMotion: isValidReduceMotion(parsed.reduceMotion)
         ? parsed.reduceMotion
         : DEFAULT_ACCESSIBILITY_PREFERENCES.reduceMotion,
@@ -133,7 +166,10 @@ export function applyAccessibilityToDocument(
   const factor = getFontScaleFactor(prefs.fontScale);
   root.style.setProperty("--agenda-font-scale", String(factor));
   root.dataset.fontScale = prefs.fontScale;
-  root.classList.toggle("high-contrast", prefs.highContrast);
+  root.classList.toggle(
+    "high-contrast",
+    resolveHighContrast(prefs.highContrast),
+  );
   root.classList.toggle(
     "reduce-motion",
     isEffectiveReducedMotion(prefs.reduceMotion),

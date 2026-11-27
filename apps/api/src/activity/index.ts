@@ -257,7 +257,9 @@ subscribeToEvent<{
   toProjectName: string;
   oldStatus: string;
   newStatus: string;
+  activityRecorded?: boolean;
 }>("task.moved", async (data) => {
+  if (data.activityRecorded) return;
   const {
     fromProjectId,
     fromProjectName,
@@ -311,8 +313,17 @@ subscribeToEvent<{
   userId: string;
   title: string;
   type: string;
+  oldAssignee?: string | null;
+  oldAssigneeName?: string | null;
+  oldResponsablePersonaId?: string | null;
 }>("task.unassigned", async (data) => {
-  await createActivity(data.taskId, data.type, data.userId, null, {});
+  await createActivity(data.taskId, data.type, data.userId, null, {
+    ...(data.oldAssigneeName ? { oldAssigneeName: data.oldAssigneeName } : {}),
+    ...(data.oldAssignee ? { oldAssigneeId: data.oldAssignee } : {}),
+    ...(data.oldResponsablePersonaId
+      ? { oldResponsablePersonaId: data.oldResponsablePersonaId }
+      : {}),
+  });
 });
 
 subscribeToEvent<{

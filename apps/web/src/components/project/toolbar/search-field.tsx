@@ -45,7 +45,7 @@ export function SearchField({
             event.currentTarget.blur();
           }
         }}
-        className="[&_[data-slot=input]]:h-7 [&_[data-slot=input]]:pr-7 [&_[data-slot=input]]:pl-8 [&_[data-slot=input]]:text-[13px] [&_[data-slot=input]]:leading-7"
+        className="[&_[data-slot=input]]:h-11 [&_[data-slot=input]]:min-h-11 [&_[data-slot=input]]:pr-11 [&_[data-slot=input]]:pl-8 [&_[data-slot=input]]:text-[13px] [&_[data-slot=input]]:leading-7 xl:[&_[data-slot=input]]:h-7 xl:[&_[data-slot=input]]:min-h-0 xl:[&_[data-slot=input]]:pr-7"
       />
       {value && (
         <Button
@@ -53,7 +53,7 @@ export function SearchField({
           size="icon-xs"
           aria-label={t("tasks:toolbar.clearSearch")}
           onClick={() => onChange("")}
-          className="-translate-y-1/2 absolute top-1/2 right-0.5 sm:size-6"
+          className="-translate-y-1/2 absolute top-1/2 right-0 size-11 xl:right-0.5 xl:size-6"
         >
           <X />
         </Button>

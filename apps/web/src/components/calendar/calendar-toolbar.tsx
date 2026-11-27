@@ -23,20 +23,27 @@ export default function CalendarToolbar({
     <div className="border-b border-border/80 px-3 py-2 sm:px-4">
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
-          <h1 className="sr-only">{t("tasks:calendar.title")}</h1>
-          <span
+          <h1
             className="truncate text-sm font-semibold text-foreground"
-            data-testid="calendar-month-label"
+            title={`${t("tasks:calendar.title")} · ${formatDate(visibleMonth, { month: "long", year: "numeric" })}`}
           >
-            {formatDate(visibleMonth, { month: "long", year: "numeric" })}
-          </span>
+            <span className="hidden sm:inline">
+              {t("tasks:calendar.title")} ·{" "}
+            </span>
+            <span
+              className="inline-block first-letter:uppercase"
+              data-testid="calendar-month-label"
+            >
+              {formatDate(visibleMonth, { month: "long", year: "numeric" })}
+            </span>
+          </h1>
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
           <Button
             variant="outline"
             size="icon-xs"
-            className="min-h-11 touch-manipulation sm:min-h-0"
+            className="size-11 touch-manipulation xl:size-6"
             aria-label={t("tasks:calendar.previousMonth")}
             onClick={onPreviousMonth}
           >
@@ -45,7 +52,7 @@ export default function CalendarToolbar({
           <Button
             variant="outline"
             size="xs"
-            className="min-h-11 touch-manipulation sm:min-h-0"
+            className="min-h-11 touch-manipulation px-3 xl:min-h-0 xl:px-2"
             onClick={onToday}
           >
             {t("tasks:calendar.today")}
@@ -53,7 +60,7 @@ export default function CalendarToolbar({
           <Button
             variant="outline"
             size="icon-xs"
-            className="min-h-11 touch-manipulation sm:min-h-0"
+            className="size-11 touch-manipulation xl:size-6"
             aria-label={t("tasks:calendar.nextMonth")}
             onClick={onNextMonth}
           >

@@ -12,7 +12,7 @@ export default function WorkspaceCrumbSelect() {
     <Button
       variant="ghost"
       size="xs"
-      className="h-7 justify-between px-2 text-xs text-foreground"
+      className="min-h-11 xl:min-h-0 xl:h-7 justify-between px-2 text-xs text-foreground"
       onClick={() => {
         navigate({
           to: "/dashboard/workspace/$workspaceId",

@@ -28,17 +28,17 @@ export function InboxDetail({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-border/60 border-b px-4 lg:px-8">
+      <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-border/60 border-b px-3 xl:h-12 xl:px-8">
         <Button
           variant="ghost"
           size="xs"
           onClick={onBack}
-          className="text-muted-foreground lg:hidden"
+          className="h-11 min-h-11 whitespace-nowrap text-muted-foreground xl:hidden"
         >
           <ArrowLeft />
           {t("notifications:inbox.back")}
         </Button>
-        <span className="hidden text-muted-foreground text-xs lg:block">
+        <span className="whitespace-nowrap text-muted-foreground text-xs">
           <time
             dateTime={notification.createdAt}
             title={formatDateTime(notification.createdAt)}
@@ -49,7 +49,7 @@ export function InboxDetail({
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="flex w-full max-w-3xl flex-col gap-7 px-4 py-8 lg:px-8">
+        <div className="flex w-full max-w-3xl flex-col gap-7 px-4 py-6 md:px-8 md:py-8">
           <div className="flex gap-2.5 rounded-lg bg-muted/50 px-3 py-2.5">
             <NotificationIcon type={notification.type} />
             <div className="flex min-w-0 flex-col gap-0.5">

@@ -39,8 +39,8 @@ export function TaskDetailsSkeleton({ className }: TaskDetailsSkeletonProps) {
         <div className="space-y-3">
           {["row-1", "row-2", "row-3"].map((row) => (
             <div key={row} className="flex items-center gap-3">
-              <Skeleton className="h-6 w-6 rounded-full" />
-              <Skeleton className="h-6 w-6 rounded-full" />
+              <Skeleton className="h-6 w-6 rounded-md" />
+              <Skeleton className="h-6 w-6 rounded-md" />
               <Skeleton className="h-4 w-full max-w-[28rem]" />
             </div>
           ))}

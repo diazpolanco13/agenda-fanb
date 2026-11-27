@@ -6,9 +6,12 @@ import {
   CheckCircle2,
   ClipboardList,
   ExternalLink,
+  Landmark,
   Mic,
+  MoreVertical,
   RefreshCw,
   RotateCcw,
+  Shield,
   ShieldAlert,
   Stamp,
 } from "lucide-react";
@@ -26,13 +29,22 @@ import {
   getCaracasGreeting,
   stripRankPrefix,
 } from "@/components/executive/rank-format";
-import { ResponsableAvatar } from "@/components/responsable-avatar";
+import { SemaforoBadge } from "@/components/grandes-unidades/semaforo-badge";
+import { ResponsableContactActions } from "@/components/responsables/responsable-contact-actions";
+import { ResponsableTarjeta } from "@/components/responsables/responsable-tarjeta";
+import { ResponsableTypeBadge } from "@/components/responsables/responsable-type-badge";
+import { toResponsableDisplay } from "@/components/responsables/responsable-utils";
+import { PersonaFoto } from "@/components/shared/persona-foto";
+import { PersonaNombre } from "@/components/shared/persona-nombre";
 import TaskDetailsSheet from "@/components/task/task-details-sheet";
+import { formatPersonaNombre } from "@/lib/persona-nombre";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "@/components/ui/menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import type { DespachoUsuario, OrderItem } from "@/fetchers/ordenes";
+import { useSeguimientoPorUnidad } from "@/hooks/queries/grandes-unidades/use-grandes-unidades";
 import {
   useApproveOrder,
   useDespacho,
@@ -41,6 +53,7 @@ import {
 import { cn } from "@/lib/cn";
 import { getPriorityIcon } from "@/lib/priority";
 import { toast } from "@/lib/toast";
+import { useInstitucionStore } from "@/store/institucion";
 
 type DespachoPageProps = {
   workspaceId: string;
@@ -64,9 +77,22 @@ function buildGreetingName(usuario: DespachoUsuario): string {
 function formatResponsableShort(item: OrderItem): string | null {
   const resp = item.responsable;
   if (!resp) return null;
-  const rank = resp.gradoCorto ?? abbreviateMilitaryRank(resp.grado) ?? null;
-  const cleanName = stripRankPrefix(resp.name) || resp.name;
-  return rank ? `${rank} ${cleanName}` : cleanName;
+  return (
+    formatPersonaNombre({
+      grado: resp.grado,
+      apellidos: resp.apellidos,
+      nombres: resp.nombres,
+      nombreCompleto: resp.name,
+      cedula: resp.cedula,
+      tieneCedula: Boolean(
+        resp.cedula ||
+        resp.grado ||
+        resp.apellidos ||
+        resp.nombres ||
+        resp.personaId,
+      ),
+    }).display || null
+  );
 }
 
 function isRestrictedConfidentiality(
@@ -91,7 +117,6 @@ function DespachoItemCard({
     item.isFinal || item.orderClosureStatus === "aprobada",
   );
   const hora = formatCaracasTime(item.dueDate ?? item.startDate);
-  const respLabel = formatResponsableShort(item);
 
   return (
     <div className="space-y-2.5 rounded-xl border border-border/80 bg-background p-3.5 transition-colors hover:border-border">
@@ -148,50 +173,87 @@ function DespachoItemCard({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-        {item.responsable ? (
-          <div className="flex min-w-0 items-center gap-2">
-            <ResponsableAvatar
-              assigned
-              userId={item.responsable.userId}
-              name={item.responsable.name}
-              image={item.responsable.fotoUrl}
-              cedula={item.responsable.cedula}
-              grado={item.responsable.grado}
-              componente={item.responsable.componente}
-              unidad={item.responsable.unidad}
-              size="sm"
-            />
-            <span className="truncate text-xs text-foreground/85">
-              {respLabel}
-            </span>
-          </div>
-        ) : (
-          <span className="text-xs text-muted-foreground">Sin asignar</span>
-        )}
+      <div className="space-y-2 pt-1">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {item.responsable ? (
+            <ResponsableTarjeta
+              responsable={toResponsableDisplay(item.responsable)}
+              workspaceId={workspaceId}
+              triggerClassName="flex min-w-0 flex-wrap items-center gap-2 rounded-md px-1 py-0.5 hover:bg-muted/60"
+            >
+              <PersonaFoto
+                userId={item.responsable.userId}
+                personaId={item.responsable.personaId}
+                esExterno={Boolean(item.responsable.esExterno)}
+                name={item.responsable.name}
+                fotoUrl={item.responsable.fotoUrl}
+                image={item.responsable.fotoUrl}
+                cedula={item.responsable.cedula}
+                size="sm"
+              />
+              <PersonaNombre
+                grado={item.responsable.grado}
+                apellidos={item.responsable.apellidos}
+                nombres={item.responsable.nombres}
+                nombreCompleto={item.responsable.name}
+                cedula={item.responsable.cedula}
+                tieneCedula={Boolean(
+                  item.responsable.cedula ||
+                  item.responsable.grado ||
+                  item.responsable.apellidos ||
+                  item.responsable.nombres ||
+                  item.responsable.personaId,
+                )}
+                className="max-w-52 text-xs text-foreground/85"
+              />
+              <ResponsableTypeBadge
+                esExterno={Boolean(item.responsable.esExterno)}
+                compact
+                className="text-[10px]"
+              />
+            </ResponsableTarjeta>
+          ) : (
+            <span className="text-xs text-muted-foreground">Sin asignar</span>
+          )}
 
-        <div className="flex items-center gap-1.5">
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-12 px-3.5 text-sm"
-            onClick={() => onOpenSheet(item)}
-          >
-            Abrir
-          </Button>
-          <Link
-            to="/dashboard/workspace/$workspaceId/project/$projectId/task/$taskId"
-            params={{
-              workspaceId,
-              projectId: item.projectId,
-              taskId: item.id,
-            }}
-            aria-label={`Ir a tarea ${item.title}`}
-            className="inline-flex min-h-12 min-w-12 items-center justify-center rounded-lg border border-input bg-popover text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-          >
-            <ExternalLink className="size-4" />
-          </Link>
+          <div className="flex items-center gap-1.5">
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-12 px-3.5 text-sm"
+              onClick={() => onOpenSheet(item)}
+            >
+              Abrir
+            </Button>
+            <Link
+              to="/dashboard/workspace/$workspaceId/project/$projectId/task/$taskId"
+              params={{
+                workspaceId,
+                projectId: item.projectId,
+                taskId: item.id,
+              }}
+              aria-label={`Ir a tarea ${item.title}`}
+              className="inline-flex min-h-12 min-w-12 items-center justify-center rounded-lg border border-input bg-popover text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            >
+              <ExternalLink className="size-4" />
+            </Link>
+          </div>
         </div>
+
+        {item.responsable &&
+        (item.responsable.telefono || item.responsable.correo) ? (
+          <ResponsableContactActions
+            personaId={item.responsable.personaId}
+            workspaceId={workspaceId}
+            esExterno={Boolean(item.responsable.esExterno)}
+            name={item.responsable.name}
+            telefono={item.responsable.telefono}
+            correo={item.responsable.correo}
+            compact
+            canEditContact={false}
+            canInvite={false}
+          />
+        ) : null}
       </div>
     </div>
   );
@@ -200,12 +262,16 @@ function DespachoItemCard({
 export function DespachoPage({ workspaceId }: DespachoPageProps) {
   const navigate = useNavigate();
   const despachoQuery = useDespacho(workspaceId);
+  const unidadesQuery = useSeguimientoPorUnidad({ workspaceId });
   const approveMutation = useApproveOrder();
   const returnMutation = useReturnOrder();
 
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [returningTaskId, setReturningTaskId] = useState<string | null>(null);
   const [returnReason, setReturnReason] = useState("");
+  const logoUrl = useInstitucionStore((s) => s.logoUrl);
+  const nombreInstitucion = useInstitucionStore((s) => s.nombreInstitucion);
+  const nombreApp = useInstitucionStore((s) => s.nombreApp);
   const [activeDetailTask, setActiveDetailTask] = useState<{
     id: string;
     projectId: string;
@@ -267,14 +333,20 @@ export function DespachoPage({ workspaceId }: DespachoPageProps) {
 
   return (
     <div className="min-h-dvh w-full overflow-x-hidden bg-background">
-      <header className="sticky top-0 z-20 border-border/80 border-b bg-background/95 backdrop-blur">
+      <header className="static border-border/80 border-b bg-background/95 backdrop-blur xl:sticky xl:top-0 xl:z-20">
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 px-4 py-3.5 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex min-w-0 items-center gap-3">
-            <img
-              src="/marca/mppd.png"
-              alt="MPPD"
-              className="size-10 shrink-0 object-contain sm:size-11"
-            />
+            {logoUrl ? (
+              <img
+                src={logoUrl}
+                alt={nombreInstitucion.trim() || nombreApp.trim() || "Agenda"}
+                className="size-10 shrink-0 object-contain sm:size-11"
+              />
+            ) : (
+              <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border/80 bg-muted/40 text-foreground sm:size-11">
+                <Landmark className="size-5" aria-hidden="true" />
+              </div>
+            )}
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="font-semibold text-lg text-foreground tracking-tight sm:text-xl">
@@ -294,10 +366,10 @@ export function DespachoPage({ workspaceId }: DespachoPageProps) {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <Button
               type="button"
-              className="min-h-12 flex-1 bg-[#4B5D3A] border-[#4B5D3A] px-4 text-white hover:bg-[#3F4E30] sm:flex-none"
+              className="min-h-11 flex-1 whitespace-nowrap bg-[#4B5D3A] border-[#4B5D3A] px-4 text-white hover:bg-[#3F4E30] sm:flex-none"
               onClick={() => setVoiceOpen(true)}
             >
               <Mic className="size-4" />
@@ -307,7 +379,22 @@ export function DespachoPage({ workspaceId }: DespachoPageProps) {
             <Button
               type="button"
               variant="outline"
-              className="min-h-12 px-4"
+              className="hidden min-h-11 whitespace-nowrap px-4 xl:inline-flex"
+              onClick={() =>
+                navigate({
+                  to: "/dashboard/workspace/$workspaceId/unidades",
+                  params: { workspaceId },
+                })
+              }
+            >
+              <Shield className="size-4" />
+              Por unidad
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              className="hidden min-h-11 whitespace-nowrap px-4 xl:inline-flex"
               onClick={() =>
                 navigate({
                   to: "/dashboard/workspace/$workspaceId/ordenes",
@@ -322,7 +409,7 @@ export function DespachoPage({ workspaceId }: DespachoPageProps) {
             <Button
               type="button"
               variant="outline"
-              className="min-h-12 px-4"
+              className="hidden min-h-11 whitespace-nowrap px-4 xl:inline-flex"
               onClick={() =>
                 navigate({
                   to: "/dashboard/workspace/$workspaceId",
@@ -333,11 +420,132 @@ export function DespachoPage({ workspaceId }: DespachoPageProps) {
               <ArrowLeft className="size-4" />
               Salir al panel
             </Button>
+
+            <Menu>
+              <MenuTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    aria-label="Más opciones del despacho"
+                    className="size-11 shrink-0 xl:hidden"
+                  />
+                }
+              >
+                <MoreVertical className="size-4" />
+              </MenuTrigger>
+              <MenuPopup align="end">
+                <MenuItem
+                  onClick={() =>
+                    navigate({
+                      to: "/dashboard/workspace/$workspaceId/unidades",
+                      params: { workspaceId },
+                    })
+                  }
+                >
+                  <Shield className="size-4" />
+                  Por unidad
+                </MenuItem>
+                <MenuItem
+                  onClick={() =>
+                    navigate({
+                      to: "/dashboard/workspace/$workspaceId/ordenes",
+                      params: { workspaceId },
+                    })
+                  }
+                >
+                  <Stamp className="size-4" />
+                  Órdenes
+                </MenuItem>
+                <MenuItem
+                  onClick={() =>
+                    navigate({
+                      to: "/dashboard/workspace/$workspaceId",
+                      params: { workspaceId },
+                    })
+                  }
+                >
+                  <ArrowLeft className="size-4" />
+                  Salir al panel
+                </MenuItem>
+              </MenuPopup>
+            </Menu>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-7xl px-4 py-5 sm:px-6 sm:py-6">
+      <main className="mx-auto w-full max-w-7xl space-y-5 px-4 py-5 sm:px-6 sm:py-6">
+        {unidadesQuery.data &&
+        unidadesQuery.data.unidades.some((u) => u.totalAsignadas > 0) ? (
+          <section
+            aria-label="Pulso por gran unidad"
+            className="flex flex-col gap-3 rounded-2xl border border-border/80 bg-card p-3.5 sm:p-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Shield className="size-4 text-[#4B5D3A]" aria-hidden="true" />
+                <h2 className="font-semibold text-sm text-foreground">
+                  Pulso por gran unidad
+                </h2>
+                <div className="flex flex-wrap items-center gap-1.5 text-xs tabular-nums">
+                  {unidadesQuery.data.resumen.rojo > 0 ? (
+                    <SemaforoBadge
+                      semaforo="rojo"
+                      compact
+                      className="px-2 py-0.5"
+                    />
+                  ) : null}
+                  <span className="text-muted-foreground">
+                    {unidadesQuery.data.resumen.rojo} rojo ·{" "}
+                    {unidadesQuery.data.resumen.ambar} ámbar ·{" "}
+                    {unidadesQuery.data.resumen.verde} verde
+                  </span>
+                </div>
+              </div>
+              <Link
+                to="/dashboard/workspace/$workspaceId/unidades"
+                params={{ workspaceId }}
+                className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-input bg-background px-3 text-xs font-medium text-foreground transition-colors hover:bg-accent xl:min-h-8"
+              >
+                Ver tablero por unidad
+              </Link>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {unidadesQuery.data.unidades
+                .filter((u) => u.totalAsignadas > 0)
+                .slice(0, 8)
+                .map((u) => (
+                  <Link
+                    key={u.granUnidadId}
+                    to="/dashboard/workspace/$workspaceId/unidades"
+                    params={{ workspaceId }}
+                    search={{ unidadId: u.granUnidadId }}
+                    className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border/80 bg-background px-3 py-1.5 text-xs transition-colors hover:bg-muted/50 xl:min-h-9"
+                  >
+                    <span
+                      className="size-2 shrink-0 rounded-full"
+                      style={{ backgroundColor: u.color }}
+                      aria-hidden="true"
+                    />
+                    <span className="font-mono font-semibold text-foreground">
+                      {u.sigla}
+                    </span>
+                    <span className="font-mono tabular-nums text-muted-foreground">
+                      {u.porcentajePromedio ?? 0}%
+                    </span>
+                    <SemaforoBadge
+                      semaforo={u.semaforo}
+                      motivo={u.semaforoMotivo}
+                      compact
+                    />
+                  </Link>
+                ))}
+            </div>
+          </section>
+        ) : null}
+
         {despachoQuery.isError && !data ? (
           <div
             role="alert"
@@ -355,7 +563,7 @@ export function DespachoPage({ workspaceId }: DespachoPageProps) {
             </Button>
           </div>
         ) : despachoQuery.isLoading && !data ? (
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
             {[1, 2, 3].map((col) => (
               <div
                 key={col}
@@ -368,7 +576,7 @@ export function DespachoPage({ workspaceId }: DespachoPageProps) {
             ))}
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
             <section className="flex min-w-0 flex-col rounded-2xl border border-border/80 bg-card">
               <div className="flex items-center justify-between gap-2 border-border/70 border-b px-4 py-3.5">
                 <div className="flex items-center gap-2">
@@ -480,11 +688,39 @@ export function DespachoPage({ workspaceId }: DespachoPageProps) {
                           <p className="font-medium text-sm text-foreground leading-snug">
                             {item.title}
                           </p>
-                          <p className="mt-0.5 text-xs text-muted-foreground">
-                            {item.projectName}
-                            {respLabel ? ` · ${respLabel}` : ""}
-                          </p>
+                          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                            <span>{item.projectName}</span>
+                            {respLabel ? (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span>{respLabel}</span>
+                              </>
+                            ) : null}
+                            {item.responsable ? (
+                              <ResponsableTypeBadge
+                                esExterno={Boolean(item.responsable.esExterno)}
+                                compact
+                                className="text-[10px]"
+                              />
+                            ) : null}
+                          </div>
                         </div>
+
+                        {item.responsable &&
+                        (item.responsable.telefono ||
+                          item.responsable.correo) ? (
+                          <ResponsableContactActions
+                            personaId={item.responsable.personaId}
+                            workspaceId={workspaceId}
+                            esExterno={Boolean(item.responsable.esExterno)}
+                            name={item.responsable.name}
+                            telefono={item.responsable.telefono}
+                            correo={item.responsable.correo}
+                            compact
+                            canEditContact={false}
+                            canInvite={false}
+                          />
+                        ) : null}
 
                         {item.orderEvidenceText ? (
                           <p className="line-clamp-3 rounded-lg bg-muted/35 px-2.5 py-2 text-xs text-foreground/90">
@@ -590,7 +826,7 @@ export function DespachoPage({ workspaceId }: DespachoPageProps) {
               </div>
             </section>
 
-            <section className="flex min-w-0 flex-col rounded-2xl border border-red-500/30 bg-card md:col-span-2 lg:col-span-1">
+            <section className="flex min-w-0 flex-col rounded-2xl border border-red-500/30 bg-card md:col-span-2 xl:col-span-1">
               <div className="flex items-center justify-between gap-2 border-border/70 border-b px-4 py-3.5">
                 <div className="flex items-center gap-2">
                   <ShieldAlert className="size-4.5 text-red-600 dark:text-red-400" />

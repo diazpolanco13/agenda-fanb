@@ -136,14 +136,12 @@ describe.each([
 
 describe("sign-in password form", () => {
   it("sends the CAPTCHA token with a password sign-in", async () => {
-    const fetchSpy = vi
-      .spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ message: "Retry" }), {
-          status: 401,
-          headers: { "Content-Type": "application/json" },
-        }),
-      );
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(JSON.stringify({ message: "Retry" }), {
+        status: 401,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
     const Page = signin.options.component as ComponentType;
     render(<Page />);
     fireEvent.change(screen.getByLabelText("auth:forms.identifier"), {

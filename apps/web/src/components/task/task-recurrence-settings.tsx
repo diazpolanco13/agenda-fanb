@@ -91,7 +91,7 @@ export default function TaskRecurrenceSettings({
         >
           <SelectTrigger
             size="sm"
-            className="w-36 min-w-0"
+            className="min-h-11 xl:min-h-8 w-36 min-w-0"
             aria-label={t("tasks:popover.recurrence.repeats")}
           >
             <SelectValue>{patternLabels[pattern]}</SelectValue>
@@ -138,7 +138,7 @@ export default function TaskRecurrenceSettings({
           >
             <SelectTrigger
               size="sm"
-              className="min-w-0 flex-1"
+              className="min-h-11 xl:min-h-8 min-w-0 flex-1"
               aria-label={t("tasks:popover.recurrence.unit.label")}
             >
               <SelectValue>{unitLabel(recurrence.frequency)}</SelectValue>

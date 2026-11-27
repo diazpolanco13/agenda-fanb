@@ -1,4 +1,5 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
+import { ForcePasswordChange } from "@/components/account/change-password/force-password-change";
 import { GlobalShortcuts } from "@/components/shortcuts/global-shortcuts";
 import { useSyncUiPreferences } from "@/hooks/queries/user/use-ui-preferences";
 import { useTrackSignup } from "@/hooks/use-track-signup";
@@ -54,6 +55,7 @@ function AuthenticatedLayout() {
   return (
     <>
       <GlobalShortcuts />
+      <ForcePasswordChange />
       <Outlet />
     </>
   );

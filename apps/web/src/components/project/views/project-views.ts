@@ -3,8 +3,10 @@ import {
   BarChart3,
   CalendarDays,
   ChartGantt,
+  Grid3x3,
   LayoutDashboard,
   Rows3,
+  Shield,
   SquareKanban,
   SquircleDashed,
   Users,
@@ -18,7 +20,9 @@ export type ProjectRoute =
   | "calendar"
   | "workload"
   | "people"
-  | "dashboard";
+  | "dashboard"
+  | "unidades"
+  | "matriz";
 
 export type ProjectView =
   | "gantt"
@@ -28,6 +32,8 @@ export type ProjectView =
   | "workload"
   | "people"
   | "dashboard"
+  | "unidades"
+  | "matriz"
   | "backlog";
 
 export const PROJECT_ROUTE_PATHS = {
@@ -38,6 +44,8 @@ export const PROJECT_ROUTE_PATHS = {
   workload: "/dashboard/workspace/$workspaceId/project/$projectId/workload",
   people: "/dashboard/workspace/$workspaceId/project/$projectId/people",
   dashboard: "/dashboard/workspace/$workspaceId/project/$projectId/dashboard",
+  unidades: "/dashboard/workspace/$workspaceId/project/$projectId/unidades",
+  matriz: "/dashboard/workspace/$workspaceId/project/$projectId/matriz",
 } as const;
 
 export type ProjectViewDefinition = {
@@ -91,6 +99,17 @@ export const PROJECT_VIEWS: ReadonlyArray<ProjectViewDefinition> = [
     shortcut: "7",
   },
   {
+    id: "unidades",
+    labelKey: "tasks:view.unidades",
+    icon: Shield,
+    shortcut: "8",
+  },
+  {
+    id: "matriz",
+    labelKey: "tasks:view.matriz",
+    icon: Grid3x3,
+  },
+  {
     id: "backlog",
     labelKey: "tasks:view.backlog",
     icon: SquircleDashed,
@@ -98,7 +117,7 @@ export const PROJECT_VIEWS: ReadonlyArray<ProjectViewDefinition> = [
 ];
 
 export const QUICK_VIEW_TABS = PROJECT_VIEWS.filter(
-  (view) => view.id !== "backlog",
+  (view) => view.id !== "backlog" && view.id !== "matriz",
 );
 
 export const TASK_LAYOUTS = QUICK_VIEW_TABS;

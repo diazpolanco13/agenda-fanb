@@ -128,7 +128,7 @@ export function WorkspaceRuleForm({
         <DialogFooter>
           {rule ? (
             <Button
-              className="text-destructive-foreground hover:text-destructive-foreground sm:me-auto"
+              className="min-h-11 text-destructive-foreground hover:text-destructive-foreground sm:me-auto xl:min-h-8"
               disabled={busy}
               onClick={() => setConfirmStopOpen(true)}
               type="button"
@@ -139,11 +139,17 @@ export function WorkspaceRuleForm({
           ) : null}
           <DialogClose
             disabled={busy}
-            render={<Button type="button" variant="outline" />}
+            render={
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11 xl:min-h-8"
+              />
+            }
           >
             {t("common:actions.cancel")}
           </DialogClose>
-          <Button disabled={busy} type="submit">
+          <Button className="min-h-11 xl:min-h-8" disabled={busy} type="submit">
             {t("settings:notificationsPage.save")}
           </Button>
         </DialogFooter>

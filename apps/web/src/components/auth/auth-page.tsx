@@ -1,8 +1,10 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { TricolorBar } from "@/components/common/brand-mark";
 import { cn } from "@/lib/cn";
+import { useInstitucionStore } from "@/store/institucion";
+import { AuthBrandPanel } from "./auth-brand-panel";
 import { hasAuthEntered, markAuthEntered } from "./auth-entrance";
+import "./auth-page.css";
 
 type AuthPageProps = {
   title: string;
@@ -19,52 +21,51 @@ export function AuthPage({
 }: AuthPageProps) {
   const { t } = useTranslation();
   const [isEntering] = useState(() => !hasAuthEntered());
+  const configuredFooter = useInstitucionStore((s) => s.pie);
 
   useEffect(markAuthEntered, []);
 
   return (
-    <main
+    <div
       className={cn(
-        "min-h-dvh w-full flex flex-col items-center justify-center bg-background text-foreground px-5 py-10 overflow-y-auto",
+        "min-h-dvh w-full overflow-x-clip bg-background text-foreground flex flex-col lg:grid lg:grid-cols-[minmax(0,46%)_minmax(0,54%)] xl:grid-cols-[minmax(0,47%)_minmax(0,53%)]",
         isEntering && "motion-shell-enter",
       )}
     >
-      <div
-        className={cn(
-          "w-full max-w-[380px] space-y-6",
-          isEntering && "motion-shell-rise",
-        )}
-      >
-        <div className="flex flex-col items-center gap-3">
-          <img
-            src="/marca/mppd.png"
-            alt="Ministerio del Poder Popular para la Defensa"
-            className="h-9 w-auto object-contain"
-          />
-          <TricolorBar className="w-12" />
-        </div>
+      <AuthBrandPanel />
 
-        <div className="rounded-xl border border-border/60 bg-card px-6 py-7 sm:px-7 sm:py-8 space-y-5">
-          <div className="space-y-1.5 text-center sm:text-left">
-            <h1 className="text-xl font-semibold tracking-tight text-foreground">
-              {title}
-            </h1>
-            {description ? (
-              <p className="text-sm text-muted-foreground">{description}</p>
-            ) : null}
+      <main className="flex min-w-0 flex-1 flex-col justify-between px-5 py-6 sm:px-8 sm:py-10 lg:px-12 lg:py-10 xl:px-16">
+        <div
+          className={cn(
+            "my-auto mx-auto w-full max-w-[400px] sm:max-w-[440px] lg:max-w-[400px]",
+            isEntering && "motion-shell-rise",
+          )}
+        >
+          <div className="auth-form-card sm:rounded-2xl sm:border sm:border-border/80 sm:bg-card sm:px-8 sm:py-8 sm:shadow-sm lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
+            <div className="space-y-1.5">
+              <h1 className="text-[1.5rem] font-semibold tracking-tight leading-tight text-foreground sm:text-[1.65rem]">
+                {title}
+              </h1>
+              {description ? (
+                <p className="text-sm leading-relaxed text-muted-foreground">
+                  {description}
+                </p>
+              ) : null}
+            </div>
+
+            {notice ? <div className="mt-5 space-y-3">{notice}</div> : null}
+
+            {children ? <div className="mt-6">{children}</div> : null}
           </div>
-
-          {notice}
-
-          {children ? <div>{children}</div> : null}
         </div>
 
-        <p className="text-center text-[11px] text-muted-foreground/75">
-          {t("auth:institutional.footerLine", {
-            defaultValue: "Ministerio del Poder Popular para la Defensa · Uso oficial",
-          })}
+        <p className="mt-8 text-center text-xs text-muted-foreground/75">
+          {configuredFooter.trim() ||
+            t("auth:institutional.footerLine", {
+              defaultValue: "Uso oficial",
+            })}
         </p>
-      </div>
-    </main>
+      </main>
+    </div>
   );
 }

@@ -51,7 +51,7 @@ export function ProviderButtons({
               variant={primary ? "default" : "outline"}
               size="lg"
               className={cn(
-                "w-full",
+                "h-11 min-h-11 w-full",
                 isLastUsed && "border-foreground/50 dark:border-foreground/50",
               )}
               loading={pending === provider}

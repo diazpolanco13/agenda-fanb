@@ -10,23 +10,34 @@ import { boundedRequestBody } from "../utils/bounded-request-body";
 import { requireInstancePermission } from "./roles/require-instance-permission";
 import { requireManageableUser } from "./roles/require-manageable-user";
 import { requireUserSession } from "../utils/require-user-session";
+import { sincronizarTodosDesdeSigefanb } from "../sigefanb/sync-all";
 import { adminAuditRequest } from "./audit/admin-audit-request";
 import createUser from "./controllers/create-user";
 import generateTemporaryPassword from "./controllers/generate-temporary-password";
+import linkUserSigefanb from "./controllers/link-user-sigefanb";
+import listUserWorkspaceOptions from "./controllers/list-user-workspace-options";
 import markEmailVerified from "./controllers/mark-email-verified";
 import removeUserAvatar from "./controllers/remove-user-avatar";
 import sendPasswordResetEmail from "./controllers/send-password-reset-email";
 import sendVerificationEmail from "./controllers/send-verification-email";
 import setUserAvatar from "./controllers/set-user-avatar";
+import unlinkUserSigefanb from "./controllers/unlink-user-sigefanb";
 import {
   adminEmailSentSchema,
   adminEmailVerifiedSchema,
+  adminSigefanbSyncResultSchema,
   adminTemporaryPasswordSchema,
   adminUserAvatarRemovedSchema,
   adminUserAvatarSchema,
+  adminUserSchema,
+  adminUserWorkspaceOptionsSchema,
   createdAdminUserSchema,
 } from "./response";
-import { adminUserParam, createAdminUserBody } from "./schema";
+import {
+  adminUserParam,
+  createAdminUserBody,
+  linkAdminUserSigefanbBody,
+} from "./schema";
 
 const forbidden = errorResponse(
   "The caller lacks the instance permission or is authenticated with an API key",
@@ -39,6 +50,25 @@ const emailErrors = {
   502: errorResponse("The SMTP server did not accept the email"),
   503: errorResponse("Email delivery is not configured on this instance"),
 };
+
+const listUserWorkspaceOptionsRoute = createRoute({
+  method: "get",
+  operationId: "listAdminUserWorkspaceOptions",
+  path: "/workspace-options",
+  tags: ["Admin"],
+  summary: "Listar espacios de trabajo y roles asignables al crear usuarios",
+  middleware: [
+    requireUserSession,
+    requireInstancePermission("users:create"),
+  ] as const,
+  responses: {
+    200: jsonResponse(
+      "Espacios disponibles y configuración por defecto",
+      adminUserWorkspaceOptionsSchema,
+    ),
+    403: forbidden,
+  },
+});
 
 const createUserRoute = createRoute({
   method: "post",
@@ -62,7 +92,30 @@ const createUserRoute = createRoute({
     201: jsonResponse("The new user", createdAdminUserSchema),
     400: errorResponse("Invalid name, email, or role, or a disposable address"),
     403: forbidden,
+    404: errorResponse("Personal no encontrado en SIGEFANB"),
     409: errorResponse("A user with this email already exists"),
+    503: errorResponse("Servicio SIGEFANB temporalmente no disponible"),
+  },
+});
+
+const sincronizarSigefanbRoute = createRoute({
+  method: "post",
+  operationId: "sincronizarUsuariosSigefanb",
+  path: "/sincronizar-sigefanb",
+  tags: ["Admin"],
+  summary: "Sincronizar perfiles militares desde SIGEFANB",
+  description:
+    "Actualiza grados, categorías, componentes, unidades y cargos desde SIGEFANB en lotes, conservando teléfonos y correos editados en AGENDA.",
+  middleware: [
+    requireUserSession,
+    requireInstancePermission("users:update"),
+  ] as const,
+  responses: {
+    200: jsonResponse(
+      "Resultado de la sincronización",
+      adminSigefanbSyncResultSchema,
+    ),
+    403: forbidden,
   },
 });
 
@@ -210,9 +263,72 @@ const removeAvatarRoute = createRoute({
   },
 });
 
+const linkUserSigefanbRoute = createRoute({
+  method: "post",
+  operationId: "linkAdminUserSigefanb",
+  path: "/{userId}/vincular-sigefanb",
+  tags: ["Admin"],
+  summary: "Vincular una cédula SIGEFANB a una cuenta existente",
+  description:
+    "Consulta el registro activo en SIGEFANB y vincula o reemplaza el perfil militar de la cuenta sin alterar su rol, contraseña ni correo real. Permite la autovinculación del administrador.",
+  middleware: [
+    requireUserSession,
+    requireInstancePermission("users:update"),
+    requireManageableUser,
+  ] as const,
+  request: {
+    params: adminUserParam,
+    body: {
+      required: true,
+      content: { "application/json": { schema: linkAdminUserSigefanbBody } },
+    },
+  },
+  responses: {
+    200: jsonResponse(
+      "Usuario actualizado con vínculo SIGEFANB",
+      adminUserSchema,
+    ),
+    400: errorResponse("Cédula o token de persona inválido"),
+    403: forbidden,
+    404: errorResponse("Usuario o personal activo en SIGEFANB no encontrado"),
+    409: errorResponse(
+      "La cédula ya está vinculada a otra cuenta o el usuario ya tiene otra cédula vinculada",
+    ),
+    503: errorResponse("Servicio SIGEFANB temporalmente no disponible"),
+  },
+});
+
+const unlinkUserSigefanbRoute = createRoute({
+  method: "post",
+  operationId: "unlinkAdminUserSigefanb",
+  path: "/{userId}/desvincular-sigefanb",
+  tags: ["Admin"],
+  summary: "Desvincular cédula SIGEFANB de una cuenta",
+  description:
+    "Elimina el perfil militar vinculado de la cuenta y libera el enlace en `persona_sigefanb` sin eliminar el usuario.",
+  middleware: [
+    requireUserSession,
+    requireInstancePermission("users:update"),
+    requireManageableUser,
+  ] as const,
+  request: { params: adminUserParam },
+  responses: {
+    200: jsonResponse("Usuario desvinculado de SIGEFANB", adminUserSchema),
+    403: forbidden,
+    404: notFound,
+    409: errorResponse("La cuenta no tiene una cédula SIGEFANB vinculada"),
+  },
+});
+
 const adminUserRoutes = apiRouter()
+  .openapi(listUserWorkspaceOptionsRoute, async (c) =>
+    c.json(await listUserWorkspaceOptions(), 200),
+  )
   .openapi(createUserRoute, async (c) =>
     c.json(await createUser(c.req.valid("json"), adminAuditRequest(c)), 201),
+  )
+  .openapi(sincronizarSigefanbRoute, async (c) =>
+    c.json(await sincronizarTodosDesdeSigefanb(adminAuditRequest(c)), 200),
   )
   .openapi(generateTemporaryPasswordRoute, async (c) =>
     c.json(
@@ -262,6 +378,24 @@ const adminUserRoutes = apiRouter()
   .openapi(removeAvatarRoute, async (c) =>
     c.json(
       await removeUserAvatar(c.req.valid("param").userId, adminAuditRequest(c)),
+      200,
+    ),
+  )
+  .openapi(linkUserSigefanbRoute, async (c) =>
+    c.json(
+      await linkUserSigefanb(
+        { userId: c.req.valid("param").userId, ...c.req.valid("json") },
+        adminAuditRequest(c),
+      ),
+      200,
+    ),
+  )
+  .openapi(unlinkUserSigefanbRoute, async (c) =>
+    c.json(
+      await unlinkUserSigefanb(
+        c.req.valid("param").userId,
+        adminAuditRequest(c),
+      ),
       200,
     ),
   );

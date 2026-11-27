@@ -28,8 +28,8 @@ export function SettingsRow({
   return (
     <div
       className={cn(
-        "flex gap-3.5 px-4 py-3.5 sm:gap-6",
-        stack ? "flex-col gap-3 sm:flex-row sm:items-center" : "items-center",
+        "flex gap-3.5 px-4 py-3.5 xl:gap-6",
+        stack ? "flex-col gap-3 xl:flex-row xl:items-center" : "items-center",
         className,
       )}
     >
@@ -39,7 +39,12 @@ export function SettingsRow({
         ) : null}
         <div className="min-w-0 flex-1 space-y-0.5">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <div className={cn("truncate text-sm font-medium", titleClassName)}>
+            <div
+              className={cn(
+                "break-words leading-snug text-sm font-medium",
+                titleClassName,
+              )}
+            >
               {title}
             </div>
             {badge}
@@ -50,7 +55,9 @@ export function SettingsRow({
         </div>
       </div>
       {children ? (
-        <div className="flex shrink-0 items-center gap-2">{children}</div>
+        <div className="flex min-w-0 max-w-full shrink-0 items-center gap-2">
+          {children}
+        </div>
       ) : null}
     </div>
   );

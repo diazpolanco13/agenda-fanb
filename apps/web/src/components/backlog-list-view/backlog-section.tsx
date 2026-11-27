@@ -56,7 +56,7 @@ const BacklogSection = memo(function BacklogSection({
             onToggle(sectionId);
           }}
           aria-expanded={isExpanded}
-          className="touch-hitbox relative flex items-center gap-2 text-sm font-medium text-foreground hover:text-foreground transition-colors"
+          className="touch-hitbox relative flex min-h-11 items-center gap-2 text-sm font-medium text-foreground transition-colors hover:text-foreground xl:min-h-0"
         >
           <ChevronRight
             className={cn(
@@ -84,7 +84,7 @@ const BacklogSection = memo(function BacklogSection({
             <button
               type="button"
               onClick={onAddTask}
-              className="touch-hitbox relative p-1 hover:bg-accent rounded text-muted-foreground hover:text-foreground transition-colors"
+              className="touch-hitbox relative flex size-11 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground xl:size-6"
               title={t("tasks:backlog.addTask")}
               aria-label={t("tasks:backlog.addTask")}
             >

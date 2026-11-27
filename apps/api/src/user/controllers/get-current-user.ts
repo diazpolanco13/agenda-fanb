@@ -2,7 +2,8 @@ import { eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import { militarPerfilTable, userTable } from "../../database/schema";
-import { rankInsignia } from "../../sigefanb/military-assets";
+import { buildUserFotoUrl } from "../../sigefanb/foto-token";
+import { maskCedula, rankInsignia } from "../../sigefanb/military-assets";
 import getManagedProfile from "./get-managed-profile";
 
 export async function getCurrentUser(userId: string) {
@@ -13,8 +14,11 @@ export async function getCurrentUser(userId: string) {
       email: userTable.email,
       image: userTable.image,
       role: userTable.role,
+      debeCambiarContrasena: userTable.debeCambiarContrasena,
       cedula: militarPerfilTable.cedula,
       nacionalidad: militarPerfilTable.nacionalidad,
+      nombres: militarPerfilTable.nombres,
+      apellidos: militarPerfilTable.apellidos,
       grado: militarPerfilTable.grado,
       componente: militarPerfilTable.componente,
       unidad: militarPerfilTable.unidad,
@@ -32,17 +36,23 @@ export async function getCurrentUser(userId: string) {
   }
 
   const managed = await getManagedProfile(userId);
-  const militar = row.cedula
+  const maskedCedula = row.cedula
+    ? maskCedula(row.cedula, row.nacionalidad)
+    : null;
+  const militar = maskedCedula
     ? {
-        cedula: row.cedula,
+        cedula: maskedCedula,
+        cedulaEnmascarada: maskedCedula,
         nacionalidad: row.nacionalidad,
+        nombres: row.nombres,
+        apellidos: row.apellidos,
         grado: row.grado,
         componente: row.componente,
         unidad: row.unidad,
         sexo: row.sexo,
         insignia:
           rankInsignia(row.grado, row.componente, row.unidad)?.src ?? null,
-        fotoUrl: `/api/sigefanb/foto/${row.cedula}`,
+        fotoUrl: buildUserFotoUrl(row.id),
         pendiente: row.pendiente ?? false,
         sincronizadoEn: row.sincronizadoEn ?? null,
       }
@@ -54,6 +64,7 @@ export async function getCurrentUser(userId: string) {
     email: row.email,
     image: row.image,
     role: row.role,
+    debeCambiarContrasena: row.debeCambiarContrasena ?? false,
     managedProfileFields: managed?.fields ?? [],
     militar,
   };

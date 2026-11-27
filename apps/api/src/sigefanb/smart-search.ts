@@ -1,12 +1,15 @@
 import { HTTPException } from "hono/http-exception";
 import {
+  deriveCategoria,
   deriveComponent,
   type FanbComponentCode,
   formatGrado,
   formatNombreCompleto,
+  maskCedula,
   normalizeCedulaInput,
   rankInsignia,
 } from "./military-assets";
+import { buildTokenFotoUrl, signFotoToken } from "./foto-token";
 import type { SigefanbPersonalItem } from "./personal-query";
 import {
   getSigefanbPools,
@@ -930,7 +933,10 @@ function countNonEmptyParts(parts: (string | null | undefined)[]): number {
   return count;
 }
 
-function mapRowToPersonalItem(row: PersonalQueryRow): {
+function mapRowToPersonalItem(
+  row: PersonalQueryRow,
+  databaseName?: string | null,
+): {
   item: SigefanbPersonalItem;
   surnameStartIndex: number;
 } {
@@ -940,6 +946,18 @@ function mapRowToPersonalItem(row: PersonalQueryRow): {
   const unidad = row.unidad?.trim() || null;
   const componente = deriveComponent(row.tipo_personal);
   const grado = formatGrado(row.descripcion_cargo, componente, unidad);
+  const categoria = deriveCategoria({
+    databaseName,
+    tipoPersonal: row.tipo_personal,
+    descripcionCargo: row.descripcion_cargo,
+  });
+  const rawCargo = row.descripcion_cargo?.trim() || null;
+  const insigniaMatch = rankInsignia(row.descripcion_cargo, componente, unidad);
+  const cargo = rawCargo && !insigniaMatch ? rawCargo : null;
+  const nombres =
+    formatNombreCompleto([row.primer_nombre, row.segundo_nombre]) || null;
+  const apellidos =
+    formatNombreCompleto([row.primer_apellido, row.segundo_apellido]) || null;
   const nombreCompleto = formatNombreCompleto([
     row.primer_nombre,
     row.segundo_nombre,
@@ -947,8 +965,7 @@ function mapRowToPersonalItem(row: PersonalQueryRow): {
     row.segundo_apellido,
   ]);
   const sexo = row.sexo?.trim() || null;
-  const insignia =
-    rankInsignia(row.descripcion_cargo, componente, unidad)?.src ?? null;
+  const insignia = insigniaMatch?.src ?? null;
 
   const surnameStartIndex = countNonEmptyParts([
     row.primer_nombre,
@@ -958,14 +975,21 @@ function mapRowToPersonalItem(row: PersonalQueryRow): {
   return {
     item: {
       cedula,
+      cedulaEnmascarada: maskCedula(cedula, nacionalidad),
+      personaToken: signFotoToken(cedula),
       nacionalidad,
       nombreCompleto,
+      nombres,
+      apellidos,
       grado,
+      categoria,
       componente,
       unidad,
+      cargo,
       sexo,
       insignia,
-      fotoUrl: `/api/sigefanb/foto/${cedula}`,
+      fotoUrl: buildTokenFotoUrl(cedula),
+      origenBd: databaseName ?? null,
     },
     surnameStartIndex,
   };
@@ -1165,10 +1189,10 @@ LIMIT 1`;
     const results = await queryPoolsInParallel(cedulaSql, [
       Number.parseInt(parsed.cedula, 10),
     ]);
-    for (const { rows } of results) {
+    for (const { entry, rows } of results) {
       const first = rows[0];
       if (first) {
-        const { item } = mapRowToPersonalItem(first);
+        const { item } = mapRowToPersonalItem(first, entry.database);
         if (explicitComponente && item.componente !== explicitComponente) {
           return [];
         }
@@ -1202,9 +1226,9 @@ LIMIT 1`;
   const collectRows = (
     results: { entry: SigefanbPoolEntry; rows: PersonalQueryRow[] }[],
   ) => {
-    for (const { rows } of results) {
+    for (const { entry, rows } of results) {
       for (const row of rows) {
-        const mapped = mapRowToPersonalItem(row);
+        const mapped = mapRowToPersonalItem(row, entry.database);
         if (
           explicitComponente &&
           mapped.item.componente !== explicitComponente

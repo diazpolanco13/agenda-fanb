@@ -1,3 +1,4 @@
+import type { InstancePermission } from "@kaneo/permissions";
 import {
   BadgeCheckIcon,
   BanIcon,
@@ -7,6 +8,7 @@ import {
   MailIcon,
   MonitorSmartphoneIcon,
   PencilIcon,
+  PhoneIcon,
   ShieldPlusIcon,
   Trash2Icon,
 } from "lucide-react";
@@ -16,16 +18,24 @@ import {
   type RowAction,
   RowActionsMenu,
 } from "@/components/settings/row-actions-menu";
+import { Badge } from "@/components/ui/badge";
 import type { AdminUser } from "@/hooks/queries/admin/use-admin-users";
 import { cn } from "@/lib/cn";
 import { formatDateTime, formatRelativeTime } from "@/lib/format";
-import { rankInsignia } from "@/lib/military-assets";
-import type { InstancePermission } from "@kaneo/permissions";
+import {
+  componentLogo,
+  deriveMilitaryCategory,
+  maskCedula,
+  rankInsignia,
+} from "@/lib/military-assets";
 import { getPrimaryInstanceRole } from "./get-primary-instance-role";
 import { getUserActionTypes } from "./get-user-action-types";
 import type { UserActionType } from "./pending-user-action";
 import { USER_ACTION_COPY } from "./user-action-copy";
-import { USER_DIRECTORY_COLUMNS } from "./user-directory-columns";
+import {
+  USER_DIRECTORY_COLUMNS,
+  USER_DIRECTORY_GRID_CLASS,
+} from "./user-directory-columns";
 import { UserRoleBadge } from "./user-role-badge";
 import { UserStatus } from "./user-status";
 
@@ -52,8 +62,6 @@ type UserDirectoryRowProps = {
   onOpenSecurity: () => void;
 };
 
-const CELL_CLASS = "hidden shrink-0 sm:flex";
-
 export function UserDirectoryRow({
   user,
   isSelf,
@@ -68,12 +76,25 @@ export function UserDirectoryRow({
   const role = getPrimaryInstanceRole(user.role);
   const isDeactivated = user.banned === true;
   const isPending = user.pendiente === true;
-  const cedulaLabel = user.cedula
-    ? `${user.nacionalidad === "E" ? "E" : "V"}-${user.cedula}`
-    : null;
+  const cedulaLabel =
+    user.cedulaEnmascarada ??
+    (user.cedula ? maskCedula(user.cedula, user.nacionalidad) : null);
   const insignia = user.grado
     ? rankInsignia(user.grado, user.componente, user.unidad)
     : null;
+  const compLogo = user.componente ? componentLogo(user.componente) : null;
+  const subtitleMilitary =
+    user.cargo?.trim() ||
+    user.categoria?.trim() ||
+    deriveMilitaryCategory(user.grado);
+
+  const displayEmail =
+    user.correoContacto?.trim() ||
+    (!user.esCorreoInterno &&
+    !user.email.toLowerCase().endsWith("@agenda.mppd.local")
+      ? user.email
+      : null);
+  const displayPhone = user.telefono?.trim() || null;
 
   const can = (permission: InstancePermission) =>
     canManage && permissions.includes(permission);
@@ -120,73 +141,94 @@ export function UserDirectoryRow({
     }),
   ];
 
+  const hasUnitOrContact = Boolean(
+    compLogo || user.componente || user.unidad || displayPhone || displayEmail,
+  );
+
   return (
     <div
       role="row"
-      className="flex items-center gap-4 px-4 py-3 transition-colors hover:bg-muted/30"
+      className={cn(
+        "grid grid-cols-[1fr_auto] gap-x-3 gap-y-2.5 px-4 py-3.5 transition-colors hover:bg-muted/30",
+        USER_DIRECTORY_GRID_CLASS,
+      )}
     >
-      <div role="cell" className="flex min-w-0 flex-1 items-center gap-3">
+      {/* Columna 1: Avatar + Nombre (2 líneas) + (Tú) + Cédula o Sin vínculo */}
+      <div
+        role="cell"
+        className="col-start-1 row-start-1 flex min-w-0 items-start gap-3 lg:items-center"
+      >
         <ResponsableAvatar
           userId={user.id}
           name={user.name}
+          fotoUrl={user.fotoUrl}
           image={user.image}
           cedula={user.cedula}
           nacionalidad={user.nacionalidad}
           grado={user.grado}
           componente={user.componente}
           unidad={user.unidad}
-          size="sm"
-          className="size-8"
+          size="md"
           showHoverCard={Boolean(user.cedula)}
         />
-        <div className="min-w-0">
-          <div className="flex min-w-0 items-center gap-1.5">
-            <span className="truncate text-sm font-medium">{user.name}</span>
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <div className="flex items-start gap-1.5">
+            <span
+              className="line-clamp-2 break-words text-sm font-medium leading-snug text-foreground"
+              title={user.name || undefined}
+            >
+              {user.name}
+            </span>
             {isSelf ? (
               <span className="shrink-0 text-xs text-muted-foreground">
                 {t("settings:adminUsers.you")}
               </span>
             ) : null}
           </div>
-          <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-            <span className="truncate">{user.email}</span>
+          <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+            {cedulaLabel ? (
+              <span className="font-mono tabular-nums">{cedulaLabel}</span>
+            ) : null}
+            {!user.vinculadoSigefanb ? (
+              <Badge variant="secondary" size="sm">
+                {t("settings:adminUsers.sigefanb.noLink")}
+              </Badge>
+            ) : null}
             {user.emailVerified || isPending ? null : (
               <span className="shrink-0 text-warning-foreground">
                 {t("settings:adminUsers.unverified")}
               </span>
             )}
-          </span>
-          <div className="mt-1.5 flex flex-wrap items-center gap-2 sm:hidden">
-            {cedulaLabel ? (
-              <span className="text-[11px] tabular-nums text-muted-foreground">
-                {cedulaLabel}
-              </span>
-            ) : null}
-            <UserRoleBadge role={role} />
-            <UserStatus isDeactivated={isDeactivated} isPending={isPending} />
           </div>
         </div>
       </div>
 
+      {/* Columna 6 (top-right en tarjeta móvil/tablet, col 6 en escritorio): Acciones */}
       <div
         role="cell"
         className={cn(
-          "hidden shrink-0 md:flex items-center text-xs tabular-nums text-muted-foreground",
-          USER_DIRECTORY_COLUMNS.cedula,
+          "col-start-2 row-start-1 flex shrink-0 items-start justify-end lg:col-start-6 lg:row-start-1 lg:items-center",
+          USER_DIRECTORY_COLUMNS.actions,
         )}
       >
-        {cedulaLabel ?? "—"}
+        {actions.length > 0 ? (
+          <RowActionsMenu
+            label={t("settings:adminUsers.actions.open", { name: user.name })}
+            actions={actions}
+          />
+        ) : null}
       </div>
 
+      {/* Columna 2: Grado con insignia + categoría/cargo sutil */}
       <div
         role="cell"
         className={cn(
-          "hidden shrink-0 lg:flex items-center gap-1.5 min-w-0",
-          USER_DIRECTORY_COLUMNS.grado,
+          "col-span-2 min-w-0 lg:col-span-1 lg:col-start-2 lg:row-start-1",
+          user.grado || subtitleMilitary ? "flex" : "hidden lg:flex",
         )}
       >
         {user.grado ? (
-          <>
+          <div className="flex min-w-0 items-center gap-2">
             {insignia ? (
               <img
                 src={insignia.src}
@@ -197,60 +239,112 @@ export function UserDirectoryRow({
                 )}
               />
             ) : null}
-            <span className="truncate text-xs text-foreground">
-              {user.grado}
-            </span>
-          </>
+            <div className="min-w-0">
+              <p
+                title={user.grado}
+                className="line-clamp-2 break-words text-xs font-medium leading-snug text-foreground"
+              >
+                {user.grado}
+              </p>
+              {subtitleMilitary ? (
+                <p
+                  title={subtitleMilitary}
+                  className="line-clamp-2 break-words text-[11px] leading-snug text-muted-foreground"
+                >
+                  {subtitleMilitary}
+                </p>
+              ) : null}
+            </div>
+          </div>
         ) : (
           <span className="text-xs text-muted-foreground">—</span>
         )}
       </div>
 
-      <div role="cell" className={cn(CELL_CLASS, USER_DIRECTORY_COLUMNS.role)}>
-        <UserRoleBadge role={role} />
-      </div>
-
-      <div
-        role="cell"
-        className={cn(CELL_CLASS, USER_DIRECTORY_COLUMNS.status)}
-      >
-        <UserStatus isDeactivated={isDeactivated} isPending={isPending} />
-      </div>
-
+      {/* Columna 3: Escudo componente + unidad (2 líneas) + contacto */}
       <div
         role="cell"
         className={cn(
-          "hidden shrink-0 xl:flex",
-          USER_DIRECTORY_COLUMNS.lastActive,
-          "text-[13px] text-muted-foreground tabular-nums",
+          "col-span-2 min-w-0 flex-col gap-0.5 lg:col-span-1 lg:col-start-3 lg:row-start-1",
+          hasUnitOrContact ? "flex" : "hidden lg:flex",
         )}
       >
-        {user.lastActiveAt ? (
-          <time
-            dateTime={user.lastActiveAt}
-            title={formatDateTime(user.lastActiveAt)}
-            className="truncate"
-          >
-            {formatRelativeTime(user.lastActiveAt)}
-          </time>
-        ) : (
-          t("settings:adminUsers.never")
-        )}
-      </div>
-
-      <div
-        role="cell"
-        className={cn(
-          "flex shrink-0 justify-end",
-          USER_DIRECTORY_COLUMNS.actions,
-        )}
-      >
-        {actions.length > 0 ? (
-          <RowActionsMenu
-            label={t("settings:adminUsers.actions.open", { name: user.name })}
-            actions={actions}
-          />
+        {compLogo || user.componente || user.unidad ? (
+          <div className="flex items-start gap-1.5">
+            {compLogo ? (
+              <img
+                src={compLogo.src}
+                alt={compLogo.name}
+                className="mt-0.5 size-4 shrink-0 object-contain"
+              />
+            ) : null}
+            <span
+              className="line-clamp-2 break-words text-xs leading-snug text-foreground"
+              title={
+                user.unidad ?? compLogo?.name ?? user.componente ?? undefined
+              }
+            >
+              {user.unidad ?? compLogo?.name ?? user.componente}
+            </span>
+          </div>
         ) : null}
+
+        {displayPhone || displayEmail ? (
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-muted-foreground">
+            {displayPhone ? (
+              <span className="inline-flex items-center gap-1 tabular-nums">
+                <PhoneIcon className="size-3 shrink-0" aria-hidden="true" />
+                <span>{displayPhone}</span>
+              </span>
+            ) : null}
+            {displayEmail ? (
+              <span
+                className="inline-flex min-w-0 items-center gap-1 truncate"
+                title={displayEmail}
+              >
+                <MailIcon className="size-3 shrink-0" aria-hidden="true" />
+                <span className="truncate">{displayEmail}</span>
+              </span>
+            ) : null}
+          </div>
+        ) : !compLogo && !user.componente && !user.unidad ? (
+          <span className="text-xs text-muted-foreground">—</span>
+        ) : null}
+      </div>
+
+      {/* Columnas 4 & 5: Rol y Estado (fila inferior en tarjeta <lg, columnas 4 y 5 en >=lg) */}
+      <div className="col-span-2 flex flex-wrap items-center justify-between gap-2 pt-0.5 lg:contents">
+        <div
+          role="cell"
+          className={cn(
+            "flex items-center lg:col-start-4 lg:row-start-1",
+            USER_DIRECTORY_COLUMNS.role,
+          )}
+        >
+          <UserRoleBadge role={role} />
+        </div>
+
+        <div
+          role="cell"
+          className={cn(
+            "flex flex-col items-end gap-0.5 lg:col-start-5 lg:row-start-1 lg:items-start",
+            USER_DIRECTORY_COLUMNS.status,
+          )}
+        >
+          <UserStatus isDeactivated={isDeactivated} isPending={isPending} />
+          <span className="text-[11px] text-muted-foreground tabular-nums">
+            {user.lastActiveAt ? (
+              <time
+                dateTime={user.lastActiveAt}
+                title={formatDateTime(user.lastActiveAt)}
+              >
+                {formatRelativeTime(user.lastActiveAt)}
+              </time>
+            ) : (
+              t("settings:adminUsers.never")
+            )}
+          </span>
+        </div>
       </div>
     </div>
   );

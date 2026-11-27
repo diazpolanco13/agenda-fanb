@@ -21,7 +21,7 @@ export function DirectorySearchInput({
   maxLength,
 }: DirectorySearchInputProps) {
   return (
-    <InputGroup className="w-full sm:w-60">
+    <InputGroup className="w-full sm:w-64 [&_input]:min-h-11 xl:[&_input]:min-h-8">
       <InputGroupInput
         size="sm"
         type="search"

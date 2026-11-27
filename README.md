@@ -1,84 +1,38 @@
-<p align="center">
-  <a href="https://kaneo.app">
-    <img src="https://assets.kaneo.app/logo-text.png" alt="Kaneo's logo" width="450" />
-  </a>
-</p>
+# AGENDA
 
-<div align="center">
+AGENDA es un gestor de la agenda ministerial del MPPD: calendario, proyectos y tareas, compromisos y acuerdos, tablero de seguimiento, roles, actas y usuarios identificados a partir de SIGEFANB.
 
-[![license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![GitHub Workflow Status](https://img.shields.io/github/actions/workflow/status/usekaneo/kaneo/ci.yml?branch=main)](https://github.com/usekaneo/kaneo/actions)
-[![AI Policy: Human Voice](https://img.shields.io/badge/AI_Policy-Human_Voice-blue?logo=data:image%2Fsvg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0Ij4KICA8c3R5bGU%2BCiAgICAuaWNvbiB7CiAgICAgIGZpbGw6IG5vbmU7CiAgICAgIHN0cm9rZTogIzAwMDAwMDsKICAgICAgc3Ryb2tlLXdpZHRoOiAyLjI1OwogICAgICBzdHJva2UtbGluZWNhcDogcm91bmQ7CiAgICAgIHN0cm9rZS1saW5lam9pbjogcm91bmQ7CiAgICB9CiAgICBAbWVkaWEgKHByZWZlcnMtY29sb3Itc2NoZW1lOiBkYXJrKSB7CiAgICAgIC5pY29uIHsgc3Ryb2tlOiAjZmZmZmZmOyB9CiAgICB9CiAgPC9zdHlsZT4KICA8cGF0aCBjbGFzcz0iaWNvbiIgZD0iTTE5LjQxNCAxNC40MTRDMjEgMTIuODI4IDIyIDExLjUgMjIgOS41YTUuNSA1LjUgMCAwIDAtOS41OTEtMy42NzYuNi42IDAgMCAxLS44MTguMDAxQTUuNSA1LjUgMCAwIDAgMiA5LjVjMCAyLjMgMS41IDQgMyA1LjVsNS41MzUgNS4zNjJhMiAyIDAgMCAwIDIuODc5LjA1MiAyLjEyIDIuMTIgMCAwIDAtLjAwNC0zIDIuMTI0IDIuMTI0IDAgMSAwIDMtMyAyLjEyNCAyLjEyNCAwIDAgMCAzLjAwNCAwIDIgMiAwIDAgMCAwLTIuODI4bC0xLjg4MS0xLjg4MmEyLjQxIDIuNDEgMCAwIDAtMy40MDkgMGwtMS43MSAxLjcxYTIgMiAwIDAgMS0yLjgyOCAwIDIgMiAwIDAgMSAwLTIuODI4bDIuODIzLTIuNzYyIi8%2BCjwvc3ZnPgo%3D)](https://github.com/usekaneo/kaneo/blob/main/AI_POLICY.md)
-[![Discord](https://img.shields.io/discord/1326250681530843178?color=7389D8&label=&logo=discord&logoColor=ffffff)](https://discord.gg/rU4tSyhXXU)
-[![Sponsors](https://img.shields.io/github/sponsors/andrejsshell)](https://github.com/sponsors/andrejsshell)
-</div>
+Este repositorio es un fork de [Kaneo](https://github.com/usekaneo/kaneo) 2.50.0. Se conservan la [licencia MIT](LICENSE) y la atribución al proyecto original.
 
-<div align="center">
-  <h3>
-    <a href="https://cloud.kaneo.app">Cloud</a>
-    <span> | </span>
-    <a href="https://kaneo.app/docs/core/installation">Installation</a>
-    <span> | </span>
-    <a href="https://kaneo.app">Website</a>
-    <span> | </span>
-    <a href="https://discord.gg/rU4tSyhXXU">Discord</a>
-  </h3>
-</div>
+## Stack
 
-<p align="center">
-  Project management that doesn't become the project.
-</p>
+- Web: React 19, Vite, Tailwind CSS 4 y TanStack
+- API: Hono, Drizzle, PostgreSQL y better-auth
+- Entorno de desarrollo: Node 24 y pnpm
 
-<p align="center">
-  <img src="screenshots/readme@1x.png" srcset="screenshots/readme@1x.png 1x, screenshots/readme.png 2x" alt="Kaneo project board with the Kaneo logo and tagline" />
-</p>
+## Desarrollo local
 
-## Built for your team's work
+1. Instala Node 24, [pnpm](https://pnpm.io) y Docker.
+2. Copia `.env.example` a `.env` y completa los valores vacíos (contraseña de PostgreSQL, `AUTH_SECRET` y demás). No subas `.env` ni ningún archivo de credenciales.
+3. Levanta PostgreSQL, por ejemplo:
 
-- **See work your way:** Board, List, Calendar, and Gantt views, plus a backlog, filters, and search.
-- **Keep task context together:** descriptions, attachments, subtasks, dependencies, labels, comments, and time tracking.
-- **Work with your team:** shared workspaces, invitations, custom roles, live updates, and public project views.
-- **Shape your workflow:** custom columns and fields, with rules that move tasks when repository activity changes.
-- **Stay informed:** in-app notifications, email, ntfy, Gotify, and personal webhooks.
-- **Connect other tools:** GitHub and Gitea, chat integrations, project webhooks, a [REST API](https://kaneo.app/docs/api-reference/introduction), a [command-line client](https://kaneo.app/docs/cli), and [MCP](https://kaneo.app/docs/core/integrations/mcp) for AI assistants.
+```bash
+docker compose -f compose.local.yml up -d postgres
+```
 
-## Installation
+4. Instala dependencias y arranca API y frontend en modo desarrollo:
 
-- **Cloud:** [Get started with Kaneo Cloud](https://cloud.kaneo.app).
-- **Self-hosted:** Follow the [installation guide](https://kaneo.app/docs/core/installation).
+```bash
+pnpm install
+pnpm dev
+```
 
-## Contributing
+Por defecto, la API queda en `http://localhost:1337` y el frontend en `http://localhost:5173`.
 
-Code, translations, documentation, and bug reports are welcome. Start with the [contributing guide](CONTRIBUTING.md) and [local development setup](ENVIRONMENT_SETUP.md). Pay particular attention to [contribution eligibility](https://github.com/usekaneo/kaneo/blob/main/CONTRIBUTING.md#contribution-eligibility).
+## Despliegue
 
-Join us on [Discord](https://discord.gg/rU4tSyhXXU), report bugs in [GitHub Issues](https://github.com/usekaneo/kaneo/issues), or submit and vote on feature requests at [Kaneo Feedback](https://feedback.kaneo.app).
+En el servidor se publica con el comando `agenda-deploy` (sin argumentos publica web y API; también acepta `web`, `api`, `status` o `rollback`). El comando construye el árbol de trabajo actual y, si el build falla, el sitio público no cambia. Las credenciales, los archivos `.env` y los respaldos de la base de datos no se versionan en este repositorio.
 
-## Sponsors
+## Licencia
 
-Kaneo is open source. If you find it useful, consider [sponsoring the project](https://github.com/sponsors/andrejsshell) to help support ongoing development.
-
-### Partners
-
-<p>
-  <img src="apps/site/public/images/blacksmith-powered.png" alt="CI powered by Blacksmith" width="368" />
-</p>
-
-This project is tested with BrowserStack.
-
-### Community sponsors
-
-<!-- sponsors --><a href="https://github.com/danielsada"><img src="https:&#x2F;&#x2F;github.com&#x2F;danielsada.png" width="60px" alt="User avatar: Daniel Sada" /></a><a href="https://github.com/randoneering"><img src="https:&#x2F;&#x2F;github.com&#x2F;randoneering.png" width="60px" alt="User avatar: (justin)randoneering" /></a><a href="https://github.com/ryanilano"><img src="https:&#x2F;&#x2F;github.com&#x2F;ryanilano.png" width="60px" alt="User avatar: Ryan Ilano" /></a><a href="https://github.com/mortenbirkelund"><img src="https:&#x2F;&#x2F;github.com&#x2F;mortenbirkelund.png" width="60px" alt="User avatar: Morten Birkelund" /></a><a href="https://github.com/tiimk"><img src="https:&#x2F;&#x2F;github.com&#x2F;tiimk.png" width="60px" alt="User avatar: Tim" /></a><!-- sponsors -->
-
-## License
-
-MIT License - see [LICENSE](LICENSE) for details.
-
----
-
-<div align="center">
-  <img src="https://repobeats.axiom.co/api/embed/3e8367ec2b2350e4fc48662df33c81dac657b833.svg" alt="Repobeats analytics image" />
-</div>
-
-<p align="center">
-  Built with ❤️ by the Kaneo team and <a href="https://github.com/usekaneo/kaneo/graphs/contributors">contributors</a>
-</p>
+El código heredado de Kaneo se distribuye bajo la licencia MIT. Véase [LICENSE](LICENSE). Copyright (c) 2024 Andrej Acevski y colaboradores de Kaneo.

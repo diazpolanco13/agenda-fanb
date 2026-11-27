@@ -18,7 +18,7 @@ export function RecentActions({
       action={
         <Link
           to="/dashboard/settings/admin/audit-log"
-          className="text-xs text-muted-foreground hover:text-foreground"
+          className="inline-flex min-h-11 items-center text-xs text-muted-foreground hover:text-foreground xl:min-h-0"
         >
           {t("settings:adminOverview.viewAuditLog")}
         </Link>

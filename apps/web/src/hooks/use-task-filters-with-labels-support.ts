@@ -24,6 +24,7 @@ const DEFAULT_FILTERS: BoardFilters = {
   dueDate: null,
   startDate: null,
   labels: null,
+  granUnidad: null,
   customFields: null,
   negated: null,
 };
@@ -37,6 +38,7 @@ const FILTER_KEYS: Array<keyof BoardFilters> = [
   "dueDate",
   "startDate",
   "labels",
+  "granUnidad",
   "customFields",
   "negated",
 ];
@@ -84,7 +86,12 @@ export function useTaskFiltersWithLabelsSupport(
   textQuery?: string,
   descriptionMatches?: ReadonlySet<string>,
   ignore: ReadonlyArray<keyof BoardFilters> = NO_IGNORED_FILTERS,
+  workspaceId?: string,
 ) {
+  const routeWorkspaceId =
+    typeof window !== "undefined"
+      ? window.location.pathname.match(/^\/dashboard\/workspace\/([^/]+)/)?.[1]
+      : undefined;
   const [includeSubtasksOverride, setIncludeSubtasks] = useStoredState<
     boolean | null
   >(
@@ -101,7 +108,7 @@ export function useTaskFiltersWithLabelsSupport(
     DEFAULT_FILTERS,
   );
   const { data: workspaceLabels } = useGetLabelsByWorkspace(
-    project?.workspaceId ?? "",
+    workspaceId ?? project?.workspaceId ?? routeWorkspaceId ?? "",
   );
   const labels = useMemo(() => {
     if (!filters.labels?.length) return [];
@@ -225,7 +232,8 @@ export function useTaskFiltersWithLabelsSupport(
       | "assignee"
       | "dueDate"
       | "startDate"
-      | "labels",
+      | "labels"
+      | "granUnidad",
     value: string,
   ) => {
     setFilters((prev) => {

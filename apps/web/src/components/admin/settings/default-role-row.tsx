@@ -44,7 +44,7 @@ export function DefaultRoleRow({
           if (typeof next === "string" && next !== value) onValueChange(next);
         }}
       >
-        <SelectTrigger id={id} className="w-full sm:w-56">
+        <SelectTrigger id={id} className="min-h-11 w-full sm:w-56 xl:min-h-8">
           <SelectValue>{roleLabel(value)}</SelectValue>
         </SelectTrigger>
         <SelectPopup>

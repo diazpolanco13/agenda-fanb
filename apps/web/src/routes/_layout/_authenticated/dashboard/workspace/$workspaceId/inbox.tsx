@@ -42,13 +42,13 @@ function RouteComponent() {
       <PageTitle title={t("notifications:inbox.pageTitle")} />
       <WorkspaceLayout title={t("notifications:inbox.pageTitle")}>
         <div className="flex h-full min-h-0">
-          {/* One pane at a time below lg: the list, or the opened notification. */}
+          {/* Maestro-detalle: un solo panel por debajo de xl (lista a pantalla completa o detalle con Atrás). */}
           <div
             className={cn(
-              "w-full shrink-0 border-border/60 lg:block lg:w-[26rem] lg:border-r",
+              "h-full w-full shrink-0 border-border/60 xl:block xl:w-[24rem] xl:border-r 2xl:w-[28rem]",
               selected && "hidden",
               wentBack &&
-                "max-lg:transition-[translate,opacity] max-lg:duration-200 max-lg:ease-out max-lg:starting:-translate-x-6 max-lg:starting:opacity-0 motion-reduce:max-lg:starting:translate-x-0",
+                "max-xl:transition-[translate,opacity] max-xl:duration-200 max-xl:ease-out max-xl:starting:-translate-x-6 max-xl:starting:opacity-0 motion-reduce:max-xl:starting:translate-x-0",
             )}
           >
             {isPending ? (
@@ -60,7 +60,11 @@ function RouteComponent() {
                 <p role="alert" className="text-muted-foreground text-sm">
                   {t("notifications:inbox.loadError")}
                 </p>
-                <Button variant="outline" onClick={() => void refetch()}>
+                <Button
+                  variant="outline"
+                  className="h-11 min-h-11 xl:h-9 xl:min-h-9"
+                  onClick={() => void refetch()}
+                >
                   {t("common:error.tryAgain")}
                 </Button>
               </div>
@@ -75,8 +79,8 @@ function RouteComponent() {
           </div>
           <div
             className={cn(
-              "min-w-0 flex-1 max-lg:transition-[translate,opacity] max-lg:duration-200 max-lg:ease-out max-lg:starting:translate-x-6 max-lg:starting:opacity-0 motion-reduce:max-lg:starting:translate-x-0",
-              !selected && "hidden lg:block",
+              "h-full min-w-0 flex-1 max-xl:transition-[translate,opacity] max-xl:duration-200 max-xl:ease-out max-xl:starting:translate-x-6 max-xl:starting:opacity-0 motion-reduce:max-xl:starting:translate-x-0",
+              !selected && "hidden xl:block",
             )}
           >
             {selected ? (

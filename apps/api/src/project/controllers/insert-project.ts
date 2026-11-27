@@ -3,6 +3,7 @@ import { normalizeConfidentialityLevel } from "../../confidentiality/access";
 import type db from "../../database";
 import { columnTable, projectTable } from "../../database/schema";
 import { grantProjectToRestrictedMember } from "../../project-access/grant-project-to-restricted-member";
+import { getDefaultProjectColumns } from "../default-columns";
 import {
   assertProjectKeyAvailable,
   lockProjectOrdering,
@@ -18,6 +19,7 @@ export type NewProject = {
   slug: string;
   userId: string;
   confidentialityLevel?: string;
+  locale?: string;
 };
 
 export type ProjectPlacement = {
@@ -26,15 +28,15 @@ export type ProjectPlacement = {
   slug: string;
 };
 
-export const DEFAULT_PROJECT_COLUMNS = [
-  { name: "To Do", slug: "to-do", position: 0, isFinal: false },
-  { name: "In Progress", slug: "in-progress", position: 1, isFinal: false },
-  { name: "In Review", slug: "in-review", position: 2, isFinal: false },
-  { name: "Done", slug: "done", position: 3, isFinal: true },
-] as const;
+export const DEFAULT_PROJECT_COLUMNS = getDefaultProjectColumns("es-VE");
 
-async function seedDefaultColumns(tx: Transaction, projectId: string) {
-  for (const col of DEFAULT_PROJECT_COLUMNS) {
+async function seedDefaultColumns(
+  tx: Transaction,
+  projectId: string,
+  locale?: string,
+) {
+  const columns = getDefaultProjectColumns(locale);
+  for (const col of columns) {
     await tx.insert(columnTable).values({
       projectId,
       name: col.name,
@@ -47,7 +49,15 @@ async function seedDefaultColumns(tx: Transaction, projectId: string) {
 
 export async function insertProject(
   tx: Transaction,
-  { workspaceId, name, icon, slug, userId, confidentialityLevel }: NewProject,
+  {
+    workspaceId,
+    name,
+    icon,
+    slug,
+    userId,
+    confidentialityLevel,
+    locale,
+  }: NewProject,
 ) {
   // Serialize ordering writes per workspace: without this, two concurrent
   // creates can read the same max(position) and land on the same slot, and a
@@ -72,7 +82,7 @@ export async function insertProject(
     .returning();
 
   if (createdProject) {
-    await seedDefaultColumns(tx, createdProject.id);
+    await seedDefaultColumns(tx, createdProject.id, locale);
     await grantProjectToRestrictedMember(tx, {
       workspaceId,
       userId,
@@ -85,7 +95,7 @@ export async function insertProject(
 
 export async function insertUnplacedProject(
   tx: Transaction,
-  { workspaceId, name, icon, slug, userId }: NewProject,
+  { workspaceId, name, icon, slug, userId, locale }: NewProject,
 ) {
   const [createdProject] = await tx
     .insert(projectTable)
@@ -93,7 +103,7 @@ export async function insertUnplacedProject(
     .returning();
 
   if (createdProject) {
-    await seedDefaultColumns(tx, createdProject.id);
+    await seedDefaultColumns(tx, createdProject.id, locale);
     await grantProjectToRestrictedMember(tx, {
       workspaceId,
       userId,

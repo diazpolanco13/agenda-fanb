@@ -93,6 +93,7 @@ export function InboxTask({ taskId, workspaceId }: InboxTaskProps) {
         {!unavailable && (
           <Button
             variant="outline"
+            className="h-11 min-h-11 xl:h-9 xl:min-h-9"
             disabled={isFetching}
             onClick={() => void refetch()}
           >
@@ -117,6 +118,7 @@ export function InboxTask({ taskId, workspaceId }: InboxTaskProps) {
             <Button
               variant="outline"
               size="xs"
+              className="h-11 min-h-11 xl:h-7 xl:min-h-7"
               render={
                 <Link
                   to="/dashboard/workspace/$workspaceId/project/$projectId/task/$taskId"

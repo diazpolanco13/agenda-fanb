@@ -35,6 +35,7 @@ export function ProfilePage() {
         />
 
         <SigefanbReadonlySection
+          userId={resolvedUser?.id}
           militar={militar}
           userRole={resolvedUser?.role}
           isDemo={isDemo}
@@ -57,6 +58,7 @@ export function ProfilePage() {
               type="button"
               variant="ghost"
               size="sm"
+              className="min-h-11 xl:min-h-8"
               render={<Link to="/dashboard/settings/account/security" />}
             >
               Vista completa de seguridad

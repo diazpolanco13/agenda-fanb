@@ -398,7 +398,7 @@ function ListView({
       onDragCancel={handleDragCancel}
       modifiers={[snapCenterToCursor]}
     >
-      <div className="w-full h-full overflow-auto bg-muted/20">
+      <div className="h-full w-full min-w-0 max-w-full overflow-auto bg-muted/20">
         {relationsFailed && (
           // Without relations every task renders as a top-level row, which
           // reads exactly like a project with no subtasks; this says it isn't.
@@ -410,6 +410,7 @@ function ListView({
             <Button
               variant="outline"
               size="sm"
+              className="min-h-11 xl:min-h-8"
               onClick={() => void refetchRelations()}
             >
               {t("common:error.tryAgain")}

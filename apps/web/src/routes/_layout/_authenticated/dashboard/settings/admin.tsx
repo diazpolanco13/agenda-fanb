@@ -1,5 +1,6 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
-import { getAdminPageRedirect } from "@/components/admin/admin-page-access";
+import { AdminAccessDenied } from "@/components/admin/admin-access-denied";
+import { resolveAdminPageAccess } from "@/components/admin/admin-page-access";
 import { adminAccessQueryOptions } from "@/hooks/queries/admin/use-admin-access";
 import { authClient } from "@/lib/auth-client";
 
@@ -16,17 +17,23 @@ export const Route = createFileRoute(
       }
     }
     if (!userId) {
-      throw redirect({ to: "/dashboard/settings/account/information" });
+      return { adminAccessDenied: true };
     }
 
     const permissions = await context.queryClient.ensureQueryData(
       adminAccessQueryOptions(userId),
     );
 
-    const to = getAdminPageRedirect(location.pathname, permissions);
-    if (to) {
-      throw redirect({ to, replace: true });
+    const access = resolveAdminPageAccess(location.pathname, permissions);
+    if (access.status === "redirect") {
+      throw redirect({ to: access.to, replace: true });
     }
+    return { adminAccessDenied: access.status === "denied" };
   },
-  component: Outlet,
+  component: AdminSettingsLayout,
 });
+
+function AdminSettingsLayout() {
+  const { adminAccessDenied } = Route.useRouteContext();
+  return adminAccessDenied ? <AdminAccessDenied /> : <Outlet />;
+}

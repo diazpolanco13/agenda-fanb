@@ -8,6 +8,7 @@ async function createProject(
   slug: string,
   userId: string,
   confidentialityLevel?: string,
+  locale?: string,
 ) {
   return db.transaction((tx) =>
     insertProject(tx, {
@@ -17,6 +18,7 @@ async function createProject(
       slug,
       userId,
       confidentialityLevel,
+      locale,
     }),
   );
 }

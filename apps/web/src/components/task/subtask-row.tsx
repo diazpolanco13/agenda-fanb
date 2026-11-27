@@ -1,6 +1,8 @@
 import { motion, useReducedMotion } from "motion/react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import TaskCardContextMenuContent from "@/components/kanban-board/task-card-context-menu/task-card-context-menu-content";
+import { MoveTaskDialog } from "@/components/task/move-task-dialog";
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { cn } from "@/lib/cn";
 import { getColumnIcon } from "@/lib/column";
@@ -49,6 +51,7 @@ export default function SubtaskRow({
 }: SubtaskRowProps) {
   const reduceMotion = useReducedMotion();
   const { t } = useTranslation();
+  const [isMoveTaskModalOpen, setIsMoveTaskModalOpen] = useState(false);
 
   return (
     <motion.div
@@ -99,8 +102,17 @@ export default function SubtaskRow({
             workspaceSlug,
           }}
           onDeleteClick={onDeleteClick}
+          onMoveClick={() => setIsMoveTaskModalOpen(true)}
         />
       </ContextMenu>
+      {isMoveTaskModalOpen && (
+        <MoveTaskDialog
+          open={isMoveTaskModalOpen}
+          onOpenChange={setIsMoveTaskModalOpen}
+          task={task}
+          workspaceId={workspaceId}
+        />
+      )}
     </motion.div>
   );
 }

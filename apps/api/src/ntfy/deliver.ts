@@ -29,8 +29,9 @@ export function buildPublicTaskClickUrl(input: {
   workspaceId?: string | null;
   projectId?: string | null;
   taskId?: string | null;
-}): string {
+}): string | null {
   const base = getAgendaPublicUrl();
+  if (!base) return null;
   if (input.workspaceId && input.projectId && input.taskId) {
     return `${base}/dashboard/workspace/${input.workspaceId}/project/${input.projectId}/task/${input.taskId}`;
   }
@@ -221,6 +222,24 @@ export function mapNotificationToAgendaNtfy(
       };
     }
 
+    case "order_escalation": {
+      if (subscription.eventEscalation === false) return null;
+      const horasUmbral =
+        typeof notification.eventData?.horasUmbral === "number"
+          ? notification.eventData.horasUmbral
+          : 0;
+      return {
+        title: folio
+          ? `${notification.title?.trim() || "Escalamiento"} (${folio})`
+          : notification.title?.trim() || "Escalamiento de orden",
+        body:
+          notification.content?.trim() ||
+          `${folioPrefix}${titleLabel} requiere atención por vencimiento.`,
+        priority: horasUmbral > 0 ? 5 : 4,
+        tags: horasUmbral > 0 ? "rotating_light,sos" : "rotating_light",
+      };
+    }
+
     case "daily_brief": {
       if (subscription.eventDailyBrief === false) return null;
       return {
@@ -274,8 +293,7 @@ export async function deliverAgendaNtfyNotification(input: {
   if (!topic) return false;
 
   const clickUrl = buildPublicTaskClickUrl({
-    workspaceId:
-      input.workspaceId ?? getString(input.eventData, "workspaceId"),
+    workspaceId: input.workspaceId ?? getString(input.eventData, "workspaceId"),
     projectId: input.projectId ?? getString(input.eventData, "projectId"),
     taskId: input.taskId,
   });

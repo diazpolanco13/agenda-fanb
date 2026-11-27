@@ -34,6 +34,7 @@ export function ApiKeysSettings() {
       type="button"
       variant="outline"
       size="sm"
+      className="min-h-11 xl:min-h-8"
       onClick={() => setCreateOpen(true)}
     >
       <PlusIcon aria-hidden="true" />

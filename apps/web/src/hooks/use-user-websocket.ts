@@ -42,6 +42,7 @@ export function useUserWebSocket() {
     // A previous session's delayed socket events must not control this session.
     let disposed = false;
     let userRevoked = false;
+    let hasClosedOnce = false;
     let activeSocket: WebSocket | null = null;
     let retryDelay = BASE_DELAY;
     let retryTimeout: ReturnType<typeof setTimeout> | null = null;
@@ -127,18 +128,62 @@ export function useUserWebSocket() {
             Array.isArray(message.workspaceIds) &&
             message.workspaceIds.every((id) => typeof id === "string")
           ) {
-            evictInaccessibleWorkspaceCache(queryClient, message.workspaceIds);
-            void queryClient.invalidateQueries({
-              queryKey: ["workspace-status"],
-            });
-            for (const workspaceId of message.workspaceIds)
-              reconcileProjectAccess(queryClient, workspaceId, () => !disposed);
-            refreshOrganizationState();
             const path = pathnameRef.current;
             const current =
               /^\/dashboard\/settings\/(workspace|projects)(\/|$)/.test(path)
                 ? activeWorkspaceRef.current
                 : path.match(/^\/dashboard\/workspace\/([^/]+)/)?.[1];
+            const isCurrentAllowed =
+              !current || message.workspaceIds.includes(current);
+            const allowedSet = new Set(message.workspaceIds);
+            const queriesBefore = queryClient.getQueryCache().getAll();
+            const hadDisallowedCache = queriesBefore.some((query) => {
+              const key0 = query.queryKey[0];
+              const key1 = query.queryKey[1];
+              return (
+                (key0 === "projects" ||
+                  key0 === "workspace" ||
+                  key0 === "workspace-status" ||
+                  key0 === "workspace-capabilities" ||
+                  key0 === "active-workspace-users") &&
+                typeof key1 === "string" &&
+                !allowedSet.has(key1)
+              );
+            });
+            const cacheCountBefore = queriesBefore.length;
+            if (hasClosedOnce || !isCurrentAllowed || hadDisallowedCache) {
+              evictInaccessibleWorkspaceCache(
+                queryClient,
+                message.workspaceIds,
+              );
+            }
+            const evictedAny =
+              hadDisallowedCache ||
+              queryClient.getQueryCache().getAll().length < cacheCountBefore;
+            const statusQueryKey = current
+              ? workspaceStatusQueryKey(current)
+              : (["workspace-status"] as const);
+            const statusUpdatedAt =
+              queryClient.getQueryState?.(statusQueryKey)?.dataUpdatedAt;
+            if (
+              hasClosedOnce ||
+              !statusUpdatedAt ||
+              Date.now() - statusUpdatedAt > 10_000
+            ) {
+              void queryClient.invalidateQueries({
+                queryKey: ["workspace-status"],
+              });
+            }
+            for (const workspaceId of message.workspaceIds)
+              reconcileProjectAccess(
+                queryClient,
+                workspaceId,
+                () => !disposed,
+                hasClosedOnce,
+              );
+            if (hasClosedOnce || !isCurrentAllowed || evictedAny) {
+              refreshOrganizationState();
+            }
             if (current && !message.workspaceIds.includes(current))
               void navigate({ to: "/dashboard" });
           }
@@ -188,7 +233,12 @@ export function useUserWebSocket() {
               ["notifications"],
             ])
               void queryClient.invalidateQueries({ queryKey });
-            reconcileProjectAccess(queryClient, workspaceId, () => !disposed);
+            reconcileProjectAccess(
+              queryClient,
+              workspaceId,
+              () => !disposed,
+              true,
+            );
           }
           if (message.type === "NOTIFICATION_CREATED") {
             queryClient.invalidateQueries({ queryKey: ["notifications"] });
@@ -200,6 +250,7 @@ export function useUserWebSocket() {
 
       ws.onclose = (event) => {
         if (disposed || activeSocket !== ws) return;
+        hasClosedOnce = true;
         clearPing();
         activeSocket = null;
         // 4001 reaches only the sockets of a session the provider ended.

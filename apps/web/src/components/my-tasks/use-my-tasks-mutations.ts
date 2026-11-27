@@ -17,12 +17,15 @@ type PatchTaskFields = Partial<{
   priority: string;
   dueDate: string | null;
   userId: string | null;
+  responsablePersonaId: string | null;
   assigneeName: string | null;
+  assigneeFotoUrl: string | null;
   assigneeImage: string | null;
   assigneeCedula: string | null;
   assigneeGrado: string | null;
   assigneeComponente: string | null;
   assigneeUnidad: string | null;
+  assigneeEsExterno: boolean;
 }>;
 
 function patchTaskLists(
@@ -99,8 +102,12 @@ export function useMyTasksMutations() {
       const prev = snapshot();
       patchTaskLists(queryClient, vars.taskId, {
         status: vars.status,
-        ...(vars.statusName !== undefined ? { statusName: vars.statusName } : {}),
-        ...(vars.statusIcon !== undefined ? { statusIcon: vars.statusIcon } : {}),
+        ...(vars.statusName !== undefined
+          ? { statusName: vars.statusName }
+          : {}),
+        ...(vars.statusIcon !== undefined
+          ? { statusIcon: vars.statusIcon }
+          : {}),
         ...(vars.isFinal !== undefined ? { isFinal: vars.isFinal } : {}),
       });
       return prev;
@@ -183,29 +190,41 @@ export function useMyTasksMutations() {
       taskId: string;
       projectId: string;
       userId: string | null;
+      responsablePersonaId?: string | null;
       assigneeMeta?: Partial<{
         name: string | null;
+        fotoUrl: string | null;
         image: string | null;
         cedula: string | null;
         grado: string | null;
         componente: string | null;
         unidad: string | null;
+        esExterno: boolean;
       }>;
-    }) => updateTaskAssignee(vars.taskId, { userId: vars.userId }),
+    }) =>
+      updateTaskAssignee(vars.taskId, {
+        userId: vars.userId,
+        responsablePersonaId: vars.responsablePersonaId ?? null,
+      }),
     onMutate: async (vars) => {
       await queryClient.cancelQueries({ queryKey: ["assigned-tasks"] });
       await queryClient.cancelQueries({ queryKey: ["delegated-tasks"] });
       const prev = snapshot();
       patchTaskLists(queryClient, vars.taskId, {
         userId: vars.userId,
+        responsablePersonaId: vars.responsablePersonaId ?? null,
         ...(vars.assigneeMeta
           ? {
               assigneeName: vars.assigneeMeta.name ?? null,
+              assigneeFotoUrl: vars.assigneeMeta.fotoUrl ?? null,
               assigneeImage: vars.assigneeMeta.image ?? null,
               assigneeCedula: vars.assigneeMeta.cedula ?? null,
               assigneeGrado: vars.assigneeMeta.grado ?? null,
               assigneeComponente: vars.assigneeMeta.componente ?? null,
               assigneeUnidad: vars.assigneeMeta.unidad ?? null,
+              ...(typeof vars.assigneeMeta.esExterno === "boolean"
+                ? { assigneeEsExterno: vars.assigneeMeta.esExterno }
+                : {}),
             }
           : {}),
       });
@@ -214,9 +233,7 @@ export function useMyTasksMutations() {
     onError: (err, _vars, ctx) => {
       restore(ctx);
       toast.error(
-        err instanceof Error
-          ? err.message
-          : "No se pudo reasignar la tarea",
+        err instanceof Error ? err.message : "No se pudo reasignar la tarea",
       );
     },
     onSettled: (_data, _err, vars) => {

@@ -10,6 +10,7 @@ export function usePendingInvitations() {
     queryKey: ["invitations", "pending", session?.user?.email],
     queryFn: getPendingInvitations,
     enabled: !!session?.user?.email,
+    staleTime: 60_000,
     refetchInterval: (query) =>
       isUnauthorizedError(query.state.error) ? false : 60000,
   });

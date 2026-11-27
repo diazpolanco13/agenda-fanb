@@ -21,7 +21,7 @@ export default function AdminOverviewPanel() {
     <SettingsPage
       title={t("settings:adminOverview.title")}
       actions={
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           {data ? (
             <span className="text-xs text-muted-foreground tabular-nums">
               {t("settings:adminSystem.checkedAt", {
@@ -33,6 +33,7 @@ export default function AdminOverviewPanel() {
             type="button"
             variant="outline"
             size="sm"
+            className="min-h-11 xl:min-h-8"
             disabled={isFetching}
             onClick={() => refetch()}
           >

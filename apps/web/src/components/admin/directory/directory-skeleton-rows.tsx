@@ -17,7 +17,7 @@ export function DirectorySkeletonRows({
       aria-hidden="true"
       className="flex items-center gap-3 px-4 py-3"
     >
-      {withAvatar ? <Skeleton className="size-7 rounded-full" /> : null}
+      {withAvatar ? <Skeleton className="size-7 rounded-md" /> : null}
       <div className="flex-1 space-y-1.5">
         <Skeleton className="h-3.5 w-full max-w-40" />
         <Skeleton className="h-3 w-full max-w-56" />

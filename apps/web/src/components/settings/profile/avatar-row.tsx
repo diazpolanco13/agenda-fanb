@@ -1,11 +1,10 @@
 import { Loader2, ImageMinusIcon, ImageUpIcon } from "lucide-react";
 import { type ChangeEvent, type ReactNode, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { PersonaFoto } from "@/components/shared/persona-foto";
 import { Button } from "@/components/ui/button";
 import useRemoveUserAvatar from "@/hooks/mutations/use-remove-user-avatar";
 import useUpdateUserAvatar from "@/hooks/mutations/use-update-user-avatar";
-import { getInitials } from "@/lib/get-initials";
 import { ACCEPTED_AVATAR_TYPES } from "@/lib/prepare-avatar-image";
 import { toast } from "@/lib/toast";
 
@@ -73,14 +72,15 @@ export function AvatarRow({
   return (
     <div className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:gap-6">
       <div className="flex min-w-0 flex-1 items-center gap-3.5">
-        <Avatar className="size-10">
-          <AvatarImage src={image ?? ""} alt="" />
-          <AvatarFallback className="border border-border/30 text-xs font-medium">
-            {getInitials(name)}
-          </AvatarFallback>
-        </Avatar>
+        <PersonaFoto
+          name={name}
+          image={image}
+          size="md"
+          className="size-10"
+          alt=""
+        />
         <div className="min-w-0 flex-1 space-y-0.5">
-          <p className="truncate text-sm font-medium">
+          <p className="break-words leading-snug text-sm font-medium">
             {t("settings:informationPage.profilePicture")}
           </p>
           <p className="text-xs text-muted-foreground">
@@ -94,7 +94,7 @@ export function AvatarRow({
             type="button"
             variant="ghost"
             size="sm"
-            className="text-muted-foreground"
+            className="min-h-11 text-muted-foreground xl:min-h-8"
             disabled={isBusy}
             onClick={handleRemove}
           >
@@ -114,7 +114,7 @@ export function AvatarRow({
               type="button"
               variant="outline"
               size="sm"
-              className="w-24"
+              className="min-h-11 w-28 xl:min-h-8 xl:w-24"
               disabled={isBusy}
               onClick={() => inputRef.current?.click()}
             >

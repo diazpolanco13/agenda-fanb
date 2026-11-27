@@ -33,10 +33,18 @@ export const workspaceMemberSchema = z
         "The member's workspace role: a built-in role (owner, admin, member, viewer) or the name of a custom role defined in the workspace. Several roles are comma-separated, for example owner,viewer.",
     }),
     cedula: z.string().nullable().optional(),
+    cedulaEnmascarada: z.string().nullable().optional(),
+    fotoUrl: z.string().nullable().optional(),
     nacionalidad: z.string().nullable().optional(),
+    nombres: z.string().nullable().optional(),
+    apellidos: z.string().nullable().optional(),
     grado: z.string().nullable().optional(),
+    categoria: z.string().nullable().optional(),
     componente: z.string().nullable().optional(),
     unidad: z.string().nullable().optional(),
+    cargo: z.string().nullable().optional(),
+    telefono: z.string().nullable().optional(),
+    correo: z.string().nullable().optional(),
     pendiente: z.boolean().nullable().optional(),
   })
   .openapi("WorkspaceMember");

@@ -26,7 +26,7 @@ export function ActivityFeed({ workspaceId }: ActivityFeedProps) {
         <div className="delayed-reveal flex flex-col gap-4 pt-4">
           {[1, 2, 3].map((row) => (
             <div key={row} className="flex gap-2.5">
-              <Skeleton className="size-6 rounded-full" />
+              <Skeleton className="size-6 rounded-md" />
               <div className="flex flex-1 flex-col gap-1.5">
                 <Skeleton className="h-3.5 w-3/4" />
                 <Skeleton className="h-3 w-1/2" />

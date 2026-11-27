@@ -6,6 +6,19 @@ const ada = {
   name: "Ada Lovelace",
   email: "ada@example.com",
   role: "user,admin",
+  vinculadoSigefanb: false,
+  telefono: null,
+  correoContacto: null,
+};
+
+const militar = {
+  id: "mil-1",
+  name: "Carlos Díaz",
+  email: "v12345678@agenda.mppd.local",
+  role: "responsable",
+  vinculadoSigefanb: true,
+  telefono: "0414-0000000",
+  correoContacto: "cdiaz@mppd.gob.ve",
 };
 
 describe("getEditUserValues", () => {
@@ -14,6 +27,8 @@ describe("getEditUserValues", () => {
       name: "Ada Lovelace",
       email: "ada@example.com",
       role: "admin",
+      telefono: "",
+      correoContacto: "",
     });
   });
 
@@ -81,5 +96,41 @@ describe("buildUserUpdate", () => {
         "ada",
       ),
     ).not.toHaveProperty("role");
+  });
+
+  it("never sends name or email for SIGEFANB-linked users and updates contact/role only when changed", () => {
+    expect(
+      buildUserUpdate(
+        militar,
+        {
+          name: "Otro Nombre",
+          email: "otro@example.com",
+          role: "responsable",
+          telefono: "0414-0000000",
+          correoContacto: "cdiaz@mppd.gob.ve",
+        },
+        "someone-else",
+      ),
+    ).toBeNull();
+
+    const update = buildUserUpdate(
+      militar,
+      {
+        name: "Otro Nombre",
+        email: "otro@example.com",
+        role: "secretaria",
+        telefono: " 0412-9999999 ",
+        correoContacto: " NUEVO@MPPD.gob.ve ",
+      },
+      "someone-else",
+    );
+    expect(update).toEqual({
+      userId: "mil-1",
+      role: "secretaria",
+      telefono: "0412-9999999",
+      correoContacto: "nuevo@mppd.gob.ve",
+    });
+    expect(update).not.toHaveProperty("name");
+    expect(update).not.toHaveProperty("email");
   });
 });

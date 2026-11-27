@@ -5,6 +5,7 @@ import { HTTPException } from "hono/http-exception";
 import { apiKeyRejection } from "./api-key-rejection";
 import { getUserSession } from "./get-user-session";
 import { type ApiKeyRateLimit, rateLimitHeaders } from "./rate-limit-headers";
+import { touchUserActivityThrottled } from "./touch-user-activity";
 import { verifyApiKey } from "./verify-api-key";
 
 // User is tagged on Sentry's isolation scope; the per-request isolation
@@ -85,6 +86,7 @@ function setApiKeyContext(c: Context, { key, rateLimit }: VerifiedApiKey) {
   });
   setRateLimitHeaders(c, rateLimit);
   attachUserToScope(key.userId);
+  touchUserActivityThrottled(key.userId);
 }
 
 export async function authenticateApiRequest(c: Context): Promise<void> {
@@ -119,6 +121,11 @@ export async function authenticateApiRequest(c: Context): Promise<void> {
       c.set("userId", sessionResult.user.id);
       c.set("userEmail", sessionResult.user.email ?? "");
       attachUserToScope(sessionResult.user.id);
+      touchUserActivityThrottled(
+        sessionResult.user.id,
+        sessionResult.session.id,
+        sessionResult.session.updatedAt,
+      );
       return;
     }
     throw new HTTPException(401, { message: "Unauthorized" });
@@ -135,6 +142,11 @@ export async function authenticateApiRequest(c: Context): Promise<void> {
   }
 
   attachUserToScope(sessionResult.user.id);
+  touchUserActivityThrottled(
+    sessionResult.user.id,
+    sessionResult.session.id,
+    sessionResult.session.updatedAt,
+  );
 }
 
 export async function resolveAssetBearerOrCookie(c: Context): Promise<{

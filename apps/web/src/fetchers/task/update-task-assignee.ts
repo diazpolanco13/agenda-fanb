@@ -2,7 +2,7 @@ import { client } from "@kaneo/libs";
 import { HttpError } from "@/lib/http-error";
 import type Task from "@/types/task";
 
-type UpdateTaskAssigneePayload = Pick<Task, "userId">;
+type UpdateTaskAssigneePayload = Pick<Task, "userId" | "responsablePersonaId">;
 
 async function updateTaskAssignee(
   taskId: string,
@@ -11,7 +11,8 @@ async function updateTaskAssignee(
   const response = await client.task.assignee[":id"].$put({
     param: { id: taskId },
     json: {
-      userId: task.userId || "",
+      userId: task.userId || null,
+      responsablePersonaId: task.responsablePersonaId ?? null,
     },
   });
 

@@ -38,7 +38,7 @@ export function TaskCustomFieldRows({
             params={{ projectId }}
             aria-label={t("tasks:customFields.manage")}
             title={t("tasks:customFields.manage")}
-            className="flex size-6 items-center justify-center rounded-md text-muted-foreground/70 outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground"
+            className="flex size-11 xl:size-6 items-center justify-center rounded-md text-muted-foreground/70 outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground"
           >
             <SlidersHorizontal className="size-3.25" />
           </Link>

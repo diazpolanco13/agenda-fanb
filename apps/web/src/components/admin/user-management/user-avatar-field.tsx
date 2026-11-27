@@ -1,7 +1,7 @@
 import { Loader2 } from "lucide-react";
 import { type ChangeEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { DirectoryAvatar } from "@/components/admin/directory/directory-avatar";
+import { PersonaFoto } from "@/components/shared/persona-foto";
 import { Button } from "@/components/ui/button";
 import useRemoveAdminUserAvatar from "@/hooks/mutations/admin/use-remove-admin-user-avatar";
 import useSetAdminUserAvatar from "@/hooks/mutations/admin/use-set-admin-user-avatar";
@@ -59,7 +59,13 @@ export function UserAvatarField({ user }: UserAvatarFieldProps) {
 
   return (
     <div className="flex items-center gap-3">
-      <DirectoryAvatar name={user.name} image={image} className="size-10" />
+      <PersonaFoto
+        userId={user.id}
+        name={user.name}
+        image={image}
+        size="md"
+        className="size-10"
+      />
       <div className="ml-auto flex shrink-0 items-center gap-1.5">
         {canRemove ? (
           <Button

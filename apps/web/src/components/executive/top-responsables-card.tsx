@@ -1,8 +1,12 @@
 import { Users } from "lucide-react";
-import { ResponsableAvatar } from "@/components/responsable-avatar";
+import { ResponsableContactActions } from "@/components/responsables/responsable-contact-actions";
+import { ResponsableTarjeta } from "@/components/responsables/responsable-tarjeta";
+import { ResponsableTypeBadge } from "@/components/responsables/responsable-type-badge";
+import { toResponsableDisplay } from "@/components/responsables/responsable-utils";
+import { PersonaFoto } from "@/components/shared/persona-foto";
+import { PersonaNombre } from "@/components/shared/persona-nombre";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ExecutiveTopResponsable } from "@/fetchers/executive";
-import { abbreviateMilitaryRank, stripRankPrefix } from "./rank-format";
 
 type TopResponsablesCardProps = {
   items?: ExecutiveTopResponsable[];
@@ -24,7 +28,7 @@ export function TopResponsablesCard({
   return (
     <section className="flex min-w-0 flex-col rounded-xl border border-border/80 bg-card">
       <div className="flex items-center justify-between gap-3 border-border/70 border-b px-4 py-3 sm:px-5">
-        <h2 className="truncate font-semibold text-[15px] text-foreground">
+        <h2 className="font-semibold text-sm leading-snug text-foreground xl:text-[15px]">
           Responsables con más pendientes
         </h2>
         <span className="shrink-0 text-muted-foreground text-xs">Top 5</span>
@@ -35,7 +39,7 @@ export function TopResponsablesCard({
           {[1, 2, 3].map((row) => (
             <div key={row} className="flex flex-col gap-2">
               <div className="flex items-center gap-2.5">
-                <Skeleton className="size-6 rounded-full" />
+                <Skeleton className="size-6 rounded-md" />
                 <Skeleton className="h-3.5 flex-1" />
                 <Skeleton className="h-3.5 w-10" />
               </div>
@@ -69,37 +73,68 @@ export function TopResponsablesCard({
               person.abiertas > 0
                 ? Math.round((person.vencidas / person.abiertas) * totalPct)
                 : 0;
-            const rank = abbreviateMilitaryRank(person.grado);
-            const cleanName = stripRankPrefix(person.name);
+            const itemKey =
+              person.userId ?? person.personaId ?? person.cedula ?? person.name;
+            const esExterno =
+              typeof person.esExterno === "boolean"
+                ? person.esExterno
+                : Boolean(person.personaId && !person.userId);
+            const responsable = toResponsableDisplay({
+              ...person,
+              esExterno,
+            });
 
             return (
               <li
-                key={person.userId}
+                key={itemKey}
                 className="flex min-w-0 flex-col gap-2 px-4 py-3 sm:px-5"
               >
                 <div className="flex min-w-0 items-center gap-2.5">
-                  <ResponsableAvatar
-                    userId={person.userId}
-                    name={person.name}
-                    image={person.fotoUrl}
-                    cedula={person.cedula}
-                    grado={person.grado}
-                    componente={person.componente}
-                    unidad={person.unidad}
-                    size="sm"
-                    showHoverCard
-                  />
+                  <ResponsableTarjeta
+                    responsable={responsable}
+                    triggerClassName="flex min-w-0 flex-1 items-center gap-2.5 rounded-md px-1 py-0.5 hover:bg-muted/60"
+                  >
+                    <PersonaFoto
+                      userId={person.userId}
+                      personaId={person.personaId}
+                      esExterno={esExterno}
+                      name={person.name}
+                      fotoUrl={person.fotoUrl}
+                      image={person.fotoUrl}
+                      cedula={person.cedula}
+                      size="sm"
+                    />
 
-                  <div className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate font-medium text-foreground text-sm">
-                      {rank ? `${rank} ${cleanName}` : cleanName}
-                    </span>
-                    {person.unidad || person.componente ? (
-                      <span className="truncate text-[11px] text-muted-foreground">
-                        {person.unidad ?? person.componente}
-                      </span>
-                    ) : null}
-                  </div>
+                    <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-left">
+                      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                        <PersonaNombre
+                          grado={person.grado}
+                          apellidos={person.apellidos}
+                          nombres={person.nombres}
+                          nombreCompleto={person.name}
+                          cedula={person.cedula}
+                          tieneCedula={Boolean(
+                            person.cedula ||
+                            person.grado ||
+                            person.apellidos ||
+                            person.nombres ||
+                            person.personaId,
+                          )}
+                          className="font-medium text-foreground text-sm"
+                        />
+                        <ResponsableTypeBadge
+                          esExterno={esExterno}
+                          compact
+                          className="text-[10px]"
+                        />
+                      </div>
+                      {person.unidad || person.componente ? (
+                        <span className="truncate text-[11px] text-muted-foreground">
+                          {person.unidad ?? person.componente}
+                        </span>
+                      ) : null}
+                    </div>
+                  </ResponsableTarjeta>
 
                   <div className="flex shrink-0 items-baseline gap-2 tabular-nums">
                     {person.vencidas > 0 ? (
@@ -112,6 +147,19 @@ export function TopResponsablesCard({
                     </span>
                   </div>
                 </div>
+
+                {person.telefono || person.correo ? (
+                  <ResponsableContactActions
+                    personaId={person.personaId}
+                    esExterno={esExterno}
+                    name={person.name}
+                    telefono={person.telefono}
+                    correo={person.correo}
+                    compact
+                    canEditContact={false}
+                    canInvite={false}
+                  />
+                ) : null}
 
                 <div
                   aria-hidden="true"

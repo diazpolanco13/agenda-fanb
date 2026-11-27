@@ -3,7 +3,7 @@
 > Sección propia de AGENDA. Tiene prioridad sobre la guía de Kaneo que sigue más abajo (heredada de upstream).
 
 ## Objetivo
-AGENDA es la app web de gestión de la agenda ministerial del comandante Carlos Díaz: calendario de actividades y
+AGENDA es la app web de gestión de la agenda ministerial del MPPD: calendario de actividades y
 reuniones; proyectos con tareas, responsables y fechas; seguimiento de compromisos y acuerdos (salidos de minutas);
 tablero de avance e indicadores para el ministro; usuarios con roles, permisos y confidencialidad; documentos y minutas.
 Se construye sobre Kaneo (MIT) y debe sentirse como SIGEFANB: español, sobrio, institucional.

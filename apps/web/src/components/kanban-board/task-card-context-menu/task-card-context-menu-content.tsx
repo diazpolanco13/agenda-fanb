@@ -4,13 +4,14 @@ import {
   CircleDot,
   Clock,
   Copy,
+  FolderInput,
   LinkIcon,
   Trash2,
   UserRound,
 } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { ResponsableAvatar } from "@/components/responsable-avatar";
 import {
   ContextMenuCheckboxItem,
   ContextMenuContent,
@@ -21,6 +22,7 @@ import {
   ContextMenuSubTrigger,
 } from "@/components/ui/context-menu";
 import { useDuplicateTask } from "@/hooks/mutations/task/use-duplicate-task";
+import { useUnassignTask } from "@/hooks/mutations/task/use-unassign-task";
 import { useUpdateTask } from "@/hooks/mutations/task/use-update-task";
 import { useUpdateTaskAssignee } from "@/hooks/mutations/task/use-update-task-assignee";
 import { useUpdateTaskDescription } from "@/hooks/mutations/task/use-update-task-description";
@@ -33,7 +35,6 @@ import useGetProjectMembers from "@/hooks/queries/workspace-users/use-get-projec
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 import { getColumnIcon } from "@/lib/column";
 import { generateLink } from "@/lib/generate-link";
-import { getInitials } from "@/lib/get-initials";
 import { getPriorityLabel } from "@/lib/i18n/domain";
 import { getPriorityIcon } from "@/lib/priority";
 import { getTaskPath } from "@/lib/task-link";
@@ -41,6 +42,7 @@ import { toast } from "@/lib/toast";
 import useProjectStore from "@/store/project";
 import type Task from "@/types/task";
 import { PriorityGlyph } from "@/components/task-chips/priority-glyph";
+import { isResponsableAssigned } from "@/components/responsables/responsable-utils";
 import { DueDateSubmenu } from "./due-date-submenu";
 
 type TaskCardContext = {
@@ -53,12 +55,14 @@ type TaskCardContextMenuContentProps = {
   task: Task;
   taskCardContext: TaskCardContext;
   onDeleteClick: () => void;
+  onMoveClick?: () => void;
 };
 
 export default function TaskCardContextMenuContent({
   task,
   taskCardContext,
   onDeleteClick,
+  onMoveClick,
 }: TaskCardContextMenuContentProps) {
   const { t } = useTranslation();
   const { project } = useProjectStore();
@@ -86,6 +90,7 @@ export default function TaskCardContextMenuContent({
   const { mutateAsync: updateTaskPriority } = useUpdateTaskPriority();
   const { mutateAsync: updateTaskStatus } = useUpdateTaskStatus();
   const { mutateAsync: updateTaskAssignee } = useUpdateTaskAssignee();
+  const { unassignTask } = useUnassignTask();
   const { mutateAsync: updateTaskTitle } = useUpdateTaskTitle();
   const { mutateAsync: updateTaskDescription } = useUpdateTaskDescription();
   const { mutate: duplicateTask } = useDuplicateTask();
@@ -100,8 +105,13 @@ export default function TaskCardContextMenuContent({
     return projectMembers?.map((member) => ({
       label: member.name || member.email,
       value: member.id,
+      fotoUrl: member.fotoUrl ?? null,
       image: member.image ?? "",
       name: member.name,
+      cedula: member.cedula ?? null,
+      grado: member.grado ?? null,
+      componente: member.componente ?? null,
+      unidad: member.unidad ?? null,
     }));
   }, [projectMembers]);
 
@@ -143,7 +153,15 @@ export default function TaskCardContextMenuContent({
           await updateTaskStatus({ ...task, status: value as string });
           break;
         case "userId":
-          await updateTaskAssignee({ ...task, userId: value as string });
+          if (!value) {
+            await unassignTask(task);
+          } else {
+            await updateTaskAssignee({
+              ...task,
+              userId: value as string,
+              responsablePersonaId: null,
+            });
+          }
           break;
         case "title":
           await updateTaskTitle({ ...task, title: value as string });
@@ -234,7 +252,7 @@ export default function TaskCardContextMenuContent({
 
       {canEdit && <DueDateSubmenu task={task} />}
 
-      {canAssign && usersOptions && (
+      {canAssign && (
         <ContextMenuSub>
           <ContextMenuSubTrigger>
             <UserRound className="size-3.5 text-muted-foreground" />
@@ -242,33 +260,31 @@ export default function TaskCardContextMenuContent({
           </ContextMenuSubTrigger>
           <ContextMenuSubContent className="w-48">
             <ContextMenuCheckboxItem
-              checked={!task.userId}
+              checked={!isResponsableAssigned(task)}
               onCheckedChange={() => handleChange("userId", "")}
               closeOnClick
             >
-              <div
-                className="w-6 h-6 rounded-full bg-muted border border-border flex items-center justify-center"
-                title={t("tasks:assignee.unassigned")}
-              >
-                <span className="text-[10px] font-medium text-muted-foreground">
-                  ?
-                </span>{" "}
-              </div>
+              <ResponsableAvatar assigned={false} size="sm" />
               {t("tasks:assignee.unassigned")}
             </ContextMenuCheckboxItem>
-            {usersOptions.map((user) => (
+            {(usersOptions ?? []).map((user) => (
               <ContextMenuCheckboxItem
                 key={user.value}
-                checked={task.userId === user.value}
+                checked={Boolean(task.userId && task.userId === user.value)}
                 onCheckedChange={() => handleChange("userId", user.value ?? "")}
                 closeOnClick
               >
-                <Avatar className="h-6 w-6">
-                  <AvatarImage src={user.image ?? ""} alt={user.name || ""} />
-                  <AvatarFallback className="text-xs font-medium border border-border/30">
-                    {getInitials(user.name)}
-                  </AvatarFallback>
-                </Avatar>
+                <ResponsableAvatar
+                  size="sm"
+                  userId={user.value}
+                  name={user.name}
+                  fotoUrl={user.fotoUrl}
+                  image={user.image}
+                  cedula={user.cedula}
+                  grado={user.grado}
+                  componente={user.componente}
+                  unidad={user.unidad}
+                />
 
                 {user.label}
               </ContextMenuCheckboxItem>
@@ -295,6 +311,20 @@ export default function TaskCardContextMenuContent({
 
               {canEdit && (
                 <>
+                  {onMoveClick && (
+                    <ContextMenuItem
+                      className="[&>svg]:mx-0"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        setTimeout(() => {
+                          onMoveClick();
+                        }, 0);
+                      }}
+                    >
+                      <FolderInput className="size-3.5 text-muted-foreground" />
+                      <span>{t("tasks:move.menuAction")}</span>
+                    </ContextMenuItem>
+                  )}
                   <ContextMenuItem
                     className="[&>svg]:mx-0"
                     onClick={() => handleChange("status", "archived")}

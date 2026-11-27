@@ -9,7 +9,7 @@ function Avatar({ className, ...props }: AvatarPrimitive.Root.Props) {
   return (
     <AvatarPrimitive.Root
       className={cn(
-        "inline-flex size-8 shrink-0 select-none items-center justify-center overflow-hidden rounded-full bg-background align-middle font-medium text-xs",
+        "inline-flex size-8 shrink-0 select-none items-center justify-center overflow-hidden rounded-md bg-background align-middle font-medium text-xs",
         className,
       )}
       data-slot="avatar"
@@ -25,7 +25,7 @@ function AvatarImage({
 }: AvatarPrimitive.Image.Props) {
   return (
     <AvatarPrimitive.Image
-      className={cn("size-full object-cover", className)}
+      className={cn("size-full rounded-[inherit] object-persona", className)}
       data-slot="avatar-image"
       src={typeof src === "string" ? resolveAvatarSrc(src) : src}
       {...props}
@@ -40,7 +40,7 @@ function AvatarFallback({
   return (
     <AvatarPrimitive.Fallback
       className={cn(
-        "flex size-full items-center justify-center rounded-full bg-muted",
+        "flex size-full items-center justify-center rounded-[inherit] bg-muted",
         className,
       )}
       data-slot="avatar-fallback"

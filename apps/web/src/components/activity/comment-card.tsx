@@ -12,7 +12,7 @@ import CommentEditor from "@/components/activity/comment-editor";
 import { GithubIcon } from "@/components/icons/github-icon";
 import { GitlabIcon } from "@/components/icons/gitlab-icon";
 import { useAuth } from "@/components/providers/auth-provider/hooks/use-auth";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { PersonaFoto } from "@/components/shared/persona-foto";
 import { Button } from "@/components/ui/button";
 import {
   HoverCard,
@@ -28,7 +28,6 @@ import {
 import useDeleteComment from "@/hooks/mutations/comment/use-delete-comment";
 import useUpdateComment from "@/hooks/mutations/comment/use-update-comment";
 import { formatDateTime, formatRelativeTime } from "@/lib/format";
-import { getInitials } from "@/lib/get-initials";
 import { toast } from "@/lib/toast";
 
 const forges = {
@@ -155,12 +154,13 @@ export default function CommentCard({
           <HoverCard>
             <HoverCardTrigger>
               <div className="flex cursor-pointer items-center gap-2">
-                <Avatar className="size-5">
-                  <AvatarImage src={user?.image ?? ""} alt={user?.name || ""} />
-                  <AvatarFallback className="bg-muted font-semibold text-[9px]">
-                    {getInitials(user?.name)}
-                  </AvatarFallback>
-                </Avatar>
+                <PersonaFoto
+                  userId={user?.id}
+                  name={user?.name}
+                  image={user?.image}
+                  size="xs"
+                  className="size-5"
+                />
                 <span className="font-medium text-[13px] text-foreground transition-colors hover:text-foreground/80">
                   {user?.name}
                 </span>
@@ -168,12 +168,13 @@ export default function CommentCard({
             </HoverCardTrigger>
             <HoverCardContent className="w-64 p-3">
               <div className="flex items-center gap-3">
-                <Avatar className="h-10 w-10">
-                  <AvatarImage src={user?.image ?? ""} alt={user?.name || ""} />
-                  <AvatarFallback className="bg-muted text-xs font-medium">
-                    {getInitials(user?.name)}
-                  </AvatarFallback>
-                </Avatar>
+                <PersonaFoto
+                  userId={user?.id}
+                  name={user?.name}
+                  image={user?.image}
+                  size="md"
+                  className="size-10"
+                />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium text-foreground leading-none">
                     {user?.name}

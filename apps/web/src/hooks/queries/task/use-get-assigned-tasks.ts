@@ -7,6 +7,7 @@ function useGetAssignedTasks(
   workspaceId: string | undefined,
   countOnly = false,
   options?: GetAssignedTasksOptions,
+  enabled = true,
 ) {
   const includeCompleted = Boolean(options?.includeCompleted);
   const allWorkspaces = Boolean(options?.allWorkspaces);
@@ -18,14 +19,11 @@ function useGetAssignedTasks(
       { countOnly, includeCompleted, allWorkspaces },
     ],
     queryFn: () => getAssignedTasks(workspaceId ?? "", countOnly, options),
-    enabled: Boolean(workspaceId),
-    // The app default skips refetching on mount; these lists go stale while
-    // the user works elsewhere.
-    refetchOnMount: "always",
+    enabled: enabled && Boolean(workspaceId),
+    staleTime: 30_000,
     // Workspace pages have no project socket; refresh remote edits and activity
     // even when they do not produce a notification. Poll only while visible.
     refetchInterval: 30_000,
-    refetchOnWindowFocus: "always",
   });
 }
 

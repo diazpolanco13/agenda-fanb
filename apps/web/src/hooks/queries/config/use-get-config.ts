@@ -5,6 +5,7 @@ export function configQueryOptions() {
   return queryOptions({
     queryKey: ["config"],
     queryFn: getConfig,
+    staleTime: 5 * 60_000,
   });
 }
 

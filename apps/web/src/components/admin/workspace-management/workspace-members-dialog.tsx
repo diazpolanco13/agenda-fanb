@@ -125,7 +125,7 @@ function WorkspaceMembersDialog({ workspace, open, onOpenChange }: Props) {
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="ms-auto"
+                  className="ms-auto min-h-11 xl:min-h-8"
                   disabled={!members}
                   onClick={() => setIsAddOpen(true)}
                 >

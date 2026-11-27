@@ -12,11 +12,13 @@ export type CustomFieldValue = {
   fieldOptions: unknown;
 };
 
-function useGetCustomFieldValuesByProject(projectId: string) {
+function useGetCustomFieldValuesByProject(projectId: string | undefined) {
   return useQuery<CustomFieldValue[]>({
     queryKey: ["custom-field-values", projectId],
-    queryFn: () => getCustomFieldValuesByProject({ projectId }),
+    queryFn: () =>
+      getCustomFieldValuesByProject({ projectId: projectId ?? "" }),
     enabled: Boolean(projectId),
+    staleTime: 60_000,
   });
 }
 

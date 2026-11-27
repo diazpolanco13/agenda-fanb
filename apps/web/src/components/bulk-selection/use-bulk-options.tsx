@@ -1,8 +1,8 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { UnassignedAvatar } from "@/components/common/unassigned-avatar";
+import { PersonaFoto } from "@/components/shared/persona-foto";
 import { getColumnIcon } from "@/lib/column";
-import { getInitials } from "@/lib/get-initials";
 import { getPriorityLabel } from "@/lib/i18n/domain";
 import { resolveLabelColor } from "@/lib/label-color";
 import { getPriorityIcon } from "@/lib/priority";
@@ -26,18 +26,28 @@ export function useBulkOptions(actions: BulkActions) {
       label: getPriorityLabel(priority),
       icon: getPriorityIcon(priority),
     }));
-    const memberOptions: OptionMenuItem[] = members.map((member) => ({
-      value: member.id,
-      label: member.name || t("common:people.someone"),
-      icon: (
-        <Avatar className="size-4">
-          <AvatarImage src={member.image ?? ""} alt="" />
-          <AvatarFallback className="text-[8px]">
-            {getInitials(member.name)}
-          </AvatarFallback>
-        </Avatar>
-      ),
-    }));
+    const memberOptions: OptionMenuItem[] = [
+      {
+        value: "",
+        label: t("tasks:assignee.unassigned"),
+        icon: <UnassignedAvatar className="size-4 text-[8px]" />,
+        pinned: true,
+      },
+      ...members.map((member) => ({
+        value: member.id,
+        label: member.name || t("common:people.someone"),
+        icon: (
+          <PersonaFoto
+            userId={member.id}
+            name={member.name}
+            image={member.image}
+            size="xs"
+            className="size-4"
+            alt=""
+          />
+        ),
+      })),
+    ];
     const labelOptions: OptionMenuItem[] = labels.map((label) => ({
       value: label.id,
       label: label.name,

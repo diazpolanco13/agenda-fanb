@@ -26,13 +26,13 @@ export function DefaultViewRow() {
       >
         <ToggleGroupItem
           value="board"
-          className="h-7 flex-1 rounded-[calc(var(--radius-lg)-3px)] sm:h-6"
+          className="min-h-11 h-auto flex-1 rounded-[calc(var(--radius-lg)-3px)] xl:min-h-6 xl:h-6"
         >
           {t("settings:preferencesPage.board")}
         </ToggleGroupItem>
         <ToggleGroupItem
           value="list"
-          className="h-7 flex-1 rounded-[calc(var(--radius-lg)-3px)] sm:h-6"
+          className="min-h-11 h-auto flex-1 rounded-[calc(var(--radius-lg)-3px)] xl:min-h-6 xl:h-6"
         >
           {t("settings:preferencesPage.list")}
         </ToggleGroupItem>

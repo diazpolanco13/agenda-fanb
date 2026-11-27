@@ -27,30 +27,41 @@ export function RoleRow({
   const { t } = useTranslation();
 
   return (
-    <div role="listitem" className="flex items-center gap-4 px-4 py-3">
-      <div className="min-w-0 flex-1">
-        <div className="flex min-w-0 items-center gap-1.5">
-          <span className="truncate text-sm font-medium">{label}</span>
+    <div
+      role="listitem"
+      className="flex flex-wrap items-center gap-3 px-4 py-3 sm:flex-nowrap sm:gap-4"
+    >
+      <div className="min-w-0 flex-1 basis-48">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <span
+            className="line-clamp-2 break-words leading-snug text-sm font-medium"
+            title={label}
+          >
+            {label}
+          </span>
           {builtIn ? (
             <Badge variant="secondary" className="shrink-0 px-1.5">
               {t("settings:adminRoles.builtIn")}
             </Badge>
           ) : null}
         </div>
-        <span className="block truncate text-xs text-muted-foreground">
+        <span
+          className="block line-clamp-2 break-words text-xs text-muted-foreground"
+          title={permissionLabel}
+        >
           {permissionLabel}
         </span>
       </div>
       <Link
         to="/dashboard/settings/admin/users"
         search={{ role: name }}
-        className="shrink-0 text-[13px] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+        className="inline-flex min-h-11 shrink-0 items-center text-[13px] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline xl:min-h-8"
       >
         {userCount === undefined
           ? t("settings:adminRoles.viewUsers")
           : t("settings:adminRoles.userCount", { count: userCount })}
       </Link>
-      <div className="flex w-7 shrink-0 justify-end">
+      <div className="flex w-11 shrink-0 justify-end xl:w-7">
         {onEdit && onDelete ? (
           <RowActionsMenu
             label={t("settings:adminRoles.actions", { name: label })}

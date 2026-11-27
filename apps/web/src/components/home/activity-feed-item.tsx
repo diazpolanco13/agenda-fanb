@@ -1,9 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { PersonaFoto } from "@/components/shared/persona-foto";
 import type { WorkspaceActivity } from "@/fetchers/activity/get-workspace-activities";
 import { formatDateTime, formatRelativeTime } from "@/lib/format";
-import { getInitials } from "@/lib/get-initials";
 import { describeActivity } from "./describe-activity";
 
 type ActivityFeedItemProps = {
@@ -23,15 +22,13 @@ export function ActivityFeedItem({
 
   return (
     <li className="flex gap-2.5">
-      <Avatar className="size-6 shrink-0">
-        <AvatarImage
-          src={activity.userImage ?? activity.externalUserAvatar ?? ""}
-          alt=""
-        />
-        <AvatarFallback className="border border-border/30 font-medium text-[10px]">
-          {getInitials(actorName)}
-        </AvatarFallback>
-      </Avatar>
+      <PersonaFoto
+        userId={activity.userId}
+        name={actorName}
+        image={activity.userImage ?? activity.externalUserAvatar}
+        size="sm"
+        alt=""
+      />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <p className="text-[13px] text-muted-foreground leading-[18px]">
           <span className="font-medium text-foreground">{actorName}</span>{" "}

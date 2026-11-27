@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, isNull, ne } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, ne, sql } from "drizzle-orm";
 import { redactInaccessibleMoves } from "../../activity/redact-inaccessible-moves";
 import {
   canViewConfidentialInWorkspace,
@@ -9,12 +9,26 @@ import {
   activityTable,
   columnTable,
   discursoBorradorTable,
+  granUnidadTable,
   labelTable,
   militarPerfilTable,
+  personaSigefanbTable,
   projectTable,
   taskTable,
   userTable,
 } from "../../database/schema";
+import {
+  calcularSeguimientoPorUnidad,
+  rankearSeguimientoUnidades,
+} from "../../grandes-unidades/calculo";
+import { getTaskUnidadesMap } from "../../grandes-unidades/helpers";
+import { getSemaforoUnidadesConfig } from "../../grandes-unidades/semaforo-config";
+import { getDailyBriefSchedule } from "../../institucion/service";
+import {
+  getDateKeyInTimeZone,
+  getDayBoundsInTimeZone,
+} from "../../institucion/timezone";
+import { getDefaultTimeZone } from "../../institucion/zona-horaria";
 import { projectAccessCondition } from "../../project-access/project-access-condition";
 import { isRestrictedResponsable } from "../../utils/is-restricted-responsable";
 import { validateWorkspaceAccess } from "../../utils/validate-workspace-access";
@@ -24,8 +38,6 @@ import {
   shortDisplayName,
 } from "../rank-abbrev";
 
-const CARACAS_TIMEZONE = "America/Caracas";
-const CARACAS_OFFSET = "-04:00";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const ACTIVITY_WINDOW_DAYS = 14;
 const ACTIVITY_SCAN_LIMIT = 250;
@@ -42,22 +54,15 @@ const PRIORITY_WEIGHT: Record<string, number> = {
   "no-priority": 0,
 };
 
-const caracasDateFormatter = new Intl.DateTimeFormat("en-CA", {
-  timeZone: CARACAS_TIMEZONE,
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
-
-function toCaracasDayKey(date: Date): string {
-  return caracasDateFormatter.format(date);
-}
-
-function getCaracasWindow(now = new Date()) {
-  const todayKey = toCaracasDayKey(now);
-  const inicioHoyCaracas = new Date(`${todayKey}T00:00:00${CARACAS_OFFSET}`);
-  const finHoyCaracas = new Date(inicioHoyCaracas.getTime() + DAY_MS);
-  const finSemanaCaracas = new Date(inicioHoyCaracas.getTime() + 8 * DAY_MS);
+function getInstitutionalWindow(timeZone: string, now = new Date()) {
+  const {
+    dateKey: todayKey,
+    startToday,
+    endToday,
+  } = getDayBoundsInTimeZone(now, timeZone);
+  const inicioHoyCaracas = startToday;
+  const finHoyCaracas = endToday;
+  const finSemanaCaracas = new Date(startToday.getTime() + 8 * DAY_MS);
   return { todayKey, inicioHoyCaracas, finHoyCaracas, finSemanaCaracas };
 }
 
@@ -142,42 +147,43 @@ export async function getExecutiveSummary(
   ] = await Promise.all([
     isRestrictedResponsable(userId, workspaceId),
     canViewConfidentialInWorkspace(userId, workspaceId),
-      db
-        .select({
-          userId: userTable.id,
-          name: userTable.name,
-          image: userTable.image,
-          cedula: militarPerfilTable.cedula,
-          nacionalidad: militarPerfilTable.nacionalidad,
-          grado: militarPerfilTable.grado,
-          componente: militarPerfilTable.componente,
-          unidad: militarPerfilTable.unidad,
-        })
-        .from(userTable)
-        .leftJoin(
-          militarPerfilTable,
-          eq(userTable.id, militarPerfilTable.userId),
-        )
-        .where(eq(userTable.id, userId))
-        .limit(1),
-      db
-        .select({
-          id: projectTable.id,
-          name: projectTable.name,
-          slug: projectTable.slug,
-          icon: projectTable.icon,
-        })
-        .from(projectTable)
-        .where(
-          and(
-            eq(projectTable.workspaceId, workspaceId),
-            isNull(projectTable.archivedAt),
-            projectAccessCondition(userId, projectTable.id),
-          ),
+    db
+      .select({
+        userId: userTable.id,
+        name: userTable.name,
+        image: userTable.image,
+        cedula: militarPerfilTable.cedula,
+        nacionalidad: militarPerfilTable.nacionalidad,
+        nombres: militarPerfilTable.nombres,
+        apellidos: militarPerfilTable.apellidos,
+        grado: militarPerfilTable.grado,
+        componente: militarPerfilTable.componente,
+        unidad: militarPerfilTable.unidad,
+      })
+      .from(userTable)
+      .leftJoin(militarPerfilTable, eq(userTable.id, militarPerfilTable.userId))
+      .where(eq(userTable.id, userId))
+      .limit(1),
+    db
+      .select({
+        id: projectTable.id,
+        name: projectTable.name,
+        slug: projectTable.slug,
+        icon: projectTable.icon,
+      })
+      .from(projectTable)
+      .where(
+        and(
+          eq(projectTable.workspaceId, workspaceId),
+          isNull(projectTable.archivedAt),
+          projectAccessCondition(userId, projectTable.id),
         ),
-    ]);
+      ),
+  ]);
 
   const currentUserMeta = resolveMilitarySummaryMeta({
+    userId,
+    nacionalidad: currentUserRow?.nacionalidad,
     grado: currentUserRow?.grado,
     componente: currentUserRow?.componente,
     unidad: currentUserRow?.unidad,
@@ -188,6 +194,8 @@ export async function getExecutiveSummary(
   const usuario = {
     userId,
     name: currentUserRow?.name ?? "Usuario",
+    nombres: currentUserRow?.nombres ?? null,
+    apellidos: currentUserRow?.apellidos ?? null,
     grado: currentUserMeta.grado,
     gradoCorto: abreviarGrado(
       currentUserMeta.grado,
@@ -196,7 +204,8 @@ export async function getExecutiveSummary(
     ),
     componente: currentUserRow?.componente ?? null,
     unidad: currentUserRow?.unidad ?? null,
-    cedula: currentUserRow?.cedula ?? null,
+    cedula: currentUserMeta.cedulaEnmascarada,
+    cedulaEnmascarada: currentUserMeta.cedulaEnmascarada,
     insignia: currentUserMeta.insignia,
     fotoUrl: currentUserMeta.fotoUrl,
     restrictedResponsable,
@@ -219,6 +228,7 @@ export async function getExecutiveSummary(
       agendaHoy: [],
       ordenesRecientes: [],
       topResponsables: [],
+      cumplimientoPorUnidad: [],
       actividadCompacta: [],
     };
   }
@@ -241,70 +251,122 @@ export async function getExecutiveSummary(
     taskConditions.push(confTaskFilter);
   }
 
-  const [columns, rawTasks, labelRows, discursoRows] = await Promise.all([
-    db
-      .select({
-        id: columnTable.id,
-        projectId: columnTable.projectId,
-        slug: columnTable.slug,
-        name: columnTable.name,
-        isFinal: columnTable.isFinal,
-      })
-      .from(columnTable)
-      .where(inArray(columnTable.projectId, projectIds)),
-    db
-      .select({
-        id: taskTable.id,
-        projectId: taskTable.projectId,
-        number: taskTable.number,
-        title: taskTable.title,
-        description: taskTable.description,
-        status: taskTable.status,
-        columnId: taskTable.columnId,
-        priority: taskTable.priority,
-        startDate: taskTable.startDate,
-        dueDate: taskTable.dueDate,
-        createdAt: taskTable.createdAt,
-        isOrder: taskTable.isOrder,
-        orderFolio: taskTable.orderFolio,
-        orderClosureStatus: taskTable.orderClosureStatus,
-        assigneeId: taskTable.userId,
-        assigneeName: userTable.name,
-        assigneeImage: userTable.image,
-        assigneeCedula: militarPerfilTable.cedula,
-        assigneeNacionalidad: militarPerfilTable.nacionalidad,
-        assigneeGrado: militarPerfilTable.grado,
-        assigneeComponente: militarPerfilTable.componente,
-        assigneeUnidad: militarPerfilTable.unidad,
-      })
-      .from(taskTable)
-      .innerJoin(projectTable, eq(taskTable.projectId, projectTable.id))
-      .leftJoin(userTable, eq(taskTable.userId, userTable.id))
-      .leftJoin(
-        militarPerfilTable,
-        eq(taskTable.userId, militarPerfilTable.userId),
-      )
-      .where(and(...taskConditions)),
-    db
-      .select({
-        taskId: labelTable.taskId,
-        name: labelTable.name,
-      })
-      .from(labelTable)
-      .innerJoin(taskTable, eq(labelTable.taskId, taskTable.id))
-      .where(inArray(taskTable.projectId, projectIds)),
-    db
-      .select({
-        ordenes: discursoBorradorTable.ordenes,
-      })
-      .from(discursoBorradorTable)
-      .where(
-        and(
-          eq(discursoBorradorTable.workspaceId, workspaceId),
-          eq(discursoBorradorTable.estado, "aprobado"),
+  const [columns, rawTasks, labelRows, discursoRows, unidadesActivas] =
+    await Promise.all([
+      db
+        .select({
+          id: columnTable.id,
+          projectId: columnTable.projectId,
+          slug: columnTable.slug,
+          name: columnTable.name,
+          isFinal: columnTable.isFinal,
+        })
+        .from(columnTable)
+        .where(inArray(columnTable.projectId, projectIds)),
+      db
+        .select({
+          id: taskTable.id,
+          projectId: taskTable.projectId,
+          number: taskTable.number,
+          title: taskTable.title,
+          description: taskTable.description,
+          status: taskTable.status,
+          columnId: taskTable.columnId,
+          priority: taskTable.priority,
+          startDate: taskTable.startDate,
+          dueDate: taskTable.dueDate,
+          createdAt: taskTable.createdAt,
+          isOrder: taskTable.isOrder,
+          orderFolio: taskTable.orderFolio,
+          orderClosureStatus: taskTable.orderClosureStatus,
+          assigneeId: taskTable.userId,
+          responsablePersonaId: taskTable.responsablePersonaId,
+          assigneeName: sql<
+            string | null
+          >`coalesce(${userTable.name}, ${personaSigefanbTable.nombreCompleto})`,
+          assigneeNombres: sql<
+            string | null
+          >`coalesce(${militarPerfilTable.nombres}, ${personaSigefanbTable.nombres})`,
+          assigneeApellidos: sql<
+            string | null
+          >`coalesce(${militarPerfilTable.apellidos}, ${personaSigefanbTable.apellidos})`,
+          assigneeImage: userTable.image,
+          assigneeCedula: sql<
+            string | null
+          >`coalesce(${militarPerfilTable.cedula}, ${personaSigefanbTable.cedula})`,
+          assigneeNacionalidad: sql<
+            string | null
+          >`coalesce(${militarPerfilTable.nacionalidad}, ${personaSigefanbTable.nacionalidad})`,
+          assigneeGrado: sql<
+            string | null
+          >`coalesce(${militarPerfilTable.grado}, ${personaSigefanbTable.grado})`,
+          assigneeCategoria: sql<
+            string | null
+          >`coalesce(${militarPerfilTable.categoria}, ${personaSigefanbTable.categoria})`,
+          assigneeComponente: sql<
+            string | null
+          >`coalesce(${militarPerfilTable.componente}, ${personaSigefanbTable.componente})`,
+          assigneeUnidad: sql<
+            string | null
+          >`coalesce(${militarPerfilTable.unidad}, ${personaSigefanbTable.unidad})`,
+          assigneeCargo: sql<
+            string | null
+          >`coalesce(${militarPerfilTable.cargo}, ${personaSigefanbTable.cargo})`,
+          assigneeTelefono: sql<
+            string | null
+          >`coalesce(${militarPerfilTable.telefono}, ${personaSigefanbTable.telefono})`,
+          assigneeCorreo: sql<
+            string | null
+          >`coalesce(${militarPerfilTable.correo}, ${personaSigefanbTable.correo})`,
+        })
+        .from(taskTable)
+        .innerJoin(projectTable, eq(taskTable.projectId, projectTable.id))
+        .leftJoin(userTable, eq(taskTable.userId, userTable.id))
+        .leftJoin(
+          militarPerfilTable,
+          eq(taskTable.userId, militarPerfilTable.userId),
+        )
+        .leftJoin(
+          personaSigefanbTable,
+          eq(taskTable.responsablePersonaId, personaSigefanbTable.id),
+        )
+        .where(and(...taskConditions)),
+      db
+        .select({
+          taskId: labelTable.taskId,
+          name: labelTable.name,
+        })
+        .from(labelTable)
+        .innerJoin(taskTable, eq(labelTable.taskId, taskTable.id))
+        .where(inArray(taskTable.projectId, projectIds)),
+      db
+        .select({
+          ordenes: discursoBorradorTable.ordenes,
+        })
+        .from(discursoBorradorTable)
+        .where(
+          and(
+            eq(discursoBorradorTable.workspaceId, workspaceId),
+            eq(discursoBorradorTable.estado, "aprobado"),
+          ),
         ),
-      ),
-  ]);
+      db
+        .select({
+          id: granUnidadTable.id,
+          nombre: granUnidadTable.nombre,
+          sigla: granUnidadTable.sigla,
+          color: granUnidadTable.color,
+          orden: granUnidadTable.orden,
+        })
+        .from(granUnidadTable)
+        .where(
+          and(
+            eq(granUnidadTable.workspaceId, workspaceId),
+            isNull(granUnidadTable.archivadaEn),
+          ),
+        )
+        .orderBy(asc(granUnidadTable.orden), asc(granUnidadTable.nombre)),
+    ]);
 
   const columnById = new Map(columns.map((column) => [column.id, column]));
   const columnByProjectSlug = new Map<string, (typeof columns)[number]>();
@@ -329,8 +391,9 @@ export async function getExecutiveSummary(
     }
   }
 
+  const timeZone = await getDefaultTimeZone(workspaceId);
   const { inicioHoyCaracas, finHoyCaracas, finSemanaCaracas } =
-    getCaracasWindow();
+    getInstitutionalWindow(timeZone);
 
   const enrichedTasks = rawTasks.map((task) => {
     const column =
@@ -345,8 +408,12 @@ export async function getExecutiveSummary(
       hasDiscursoOriginDescription(task.description);
     const project = projectById.get(task.projectId);
 
-    const assigneeMeta = task.assigneeId
+    const hasAssignee = Boolean(task.assigneeId || task.responsablePersonaId);
+    const assigneeMeta = hasAssignee
       ? resolveMilitarySummaryMeta({
+          userId: task.assigneeId,
+          personaId: task.responsablePersonaId,
+          nacionalidad: task.assigneeNacionalidad,
           grado: task.assigneeGrado,
           componente: task.assigneeComponente,
           unidad: task.assigneeUnidad,
@@ -374,14 +441,24 @@ export async function getExecutiveSummary(
       orderFolio: task.orderFolio,
       orderClosureStatus: task.orderClosureStatus,
       responsable:
-        task.assigneeId && assigneeMeta
+        hasAssignee && assigneeMeta
           ? {
-              userId: task.assigneeId,
+              userId: task.assigneeId ?? null,
+              personaId: task.responsablePersonaId ?? null,
+              esExterno: Boolean(!task.assigneeId && task.responsablePersonaId),
               name: task.assigneeName ?? "Responsable",
+              nombres: task.assigneeNombres ?? null,
+              apellidos: task.assigneeApellidos ?? null,
               grado: assigneeMeta.grado,
+              categoria: task.assigneeCategoria ?? null,
               componente: task.assigneeComponente ?? null,
               unidad: task.assigneeUnidad ?? null,
-              cedula: task.assigneeCedula ?? null,
+              cedula: assigneeMeta.cedulaEnmascarada,
+              cedulaEnmascarada: assigneeMeta.cedulaEnmascarada,
+              cargo: task.assigneeCargo ?? null,
+              telefono: task.assigneeTelefono ?? null,
+              correo: task.assigneeCorreo ?? null,
+              nacionalidad: task.assigneeNacionalidad ?? null,
               fotoUrl: assigneeMeta.fotoUrl,
               insignia: assigneeMeta.insignia,
             }
@@ -400,13 +477,17 @@ export async function getExecutiveSummary(
   let tasksWithDueOnTimeCount = 0;
 
   for (const task of enrichedTasks) {
+    const isOrderClosed =
+      task.isCompleted || task.orderClosureStatus === "cerrada";
+
+    if (task.esOrden && !isOrderClosed) {
+      ordenesPendientes += 1;
+    }
+
     if (task.isCompleted) {
       totalCompletadas += 1;
     } else {
       totalAbiertas += 1;
-      if (task.esOrden) {
-        ordenesPendientes += 1;
-      }
       if (task.dueDate) {
         if (task.dueDate < inicioHoyCaracas) {
           vencidas += 1;
@@ -485,11 +566,17 @@ export async function getExecutiveSummary(
       responsable: task.responsable,
     }));
 
-  // Órdenes recientes del Ministro (o tareas recientes si aún no hay etiquetadas ORDEN)
-  const taggedOrders = enrichedTasks.filter((task) => task.esOrden);
-  const orderPool = taggedOrders.length > 0 ? taggedOrders : enrichedTasks;
-  const ordenesRecientes = [...orderPool]
-    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+  // Órdenes recientes del Ministro (solo tareas clasificadas como orden, pendientes primero)
+  const ordenesRecientes = enrichedTasks
+    .filter((task) => task.esOrden)
+    .sort((a, b) => {
+      const aClosed = a.isCompleted || a.orderClosureStatus === "cerrada";
+      const bClosed = b.isCompleted || b.orderClosureStatus === "cerrada";
+      if (aClosed !== bClosed) {
+        return aClosed ? 1 : -1;
+      }
+      return b.createdAt.getTime() - a.createdAt.getTime();
+    })
     .slice(0, MAX_ORDENES_RECIENTES)
     .map((task) => ({
       id: task.id,
@@ -501,7 +588,7 @@ export async function getExecutiveSummary(
       status: task.status,
       statusName: task.statusName,
       priority: task.priority,
-      completada: task.isCompleted,
+      completada: task.isCompleted || task.orderClosureStatus === "cerrada",
       esOrden: task.esOrden,
       orderFolio: task.orderFolio,
       orderClosureStatus: task.orderClosureStatus,
@@ -514,12 +601,21 @@ export async function getExecutiveSummary(
   const statsByResponsable = new Map<
     string,
     {
-      userId: string;
+      userId: string | null;
+      personaId: string | null;
+      esExterno: boolean;
       name: string;
+      nombres: string | null;
+      apellidos: string | null;
       grado: string | null;
+      categoria: string | null;
       componente: string | null;
       unidad: string | null;
       cedula: string | null;
+      cargo: string | null;
+      telefono: string | null;
+      correo: string | null;
+      nacionalidad: string | null;
       fotoUrl: string | null;
       insignia: string | null;
       abiertas: number;
@@ -530,7 +626,10 @@ export async function getExecutiveSummary(
 
   for (const task of enrichedTasks) {
     if (!task.responsable) continue;
-    let entry = statsByResponsable.get(task.responsable.userId);
+    const respKey = task.responsable.userId
+      ? `u:${task.responsable.userId}`
+      : `p:${task.responsable.personaId}`;
+    let entry = statsByResponsable.get(respKey);
     if (!entry) {
       const created = {
         ...task.responsable,
@@ -538,7 +637,7 @@ export async function getExecutiveSummary(
         vencidas: 0,
         completadas: 0,
       };
-      statsByResponsable.set(task.responsable.userId, created);
+      statsByResponsable.set(respKey, created);
       entry = created;
     }
     if (task.isCompleted) {
@@ -585,9 +684,16 @@ export async function getExecutiveSummary(
       userName: userTable.name,
       userImage: userTable.image,
       actorCedula: militarPerfilTable.cedula,
+      actorNacionalidad: militarPerfilTable.nacionalidad,
+      actorNombres: militarPerfilTable.nombres,
+      actorApellidos: militarPerfilTable.apellidos,
       actorGrado: militarPerfilTable.grado,
+      actorCategoria: militarPerfilTable.categoria,
       actorComponente: militarPerfilTable.componente,
       actorUnidad: militarPerfilTable.unidad,
+      actorCargo: militarPerfilTable.cargo,
+      actorTelefono: militarPerfilTable.telefono,
+      actorCorreo: militarPerfilTable.correo,
       externalUserName: activityTable.externalUserName,
       externalUserAvatar: activityTable.externalUserAvatar,
       taskId: taskTable.id,
@@ -612,8 +718,18 @@ export async function getExecutiveSummary(
 
   type ActivityBucket = {
     key: string;
+    actorUserId: string | null;
     actorNombre: string;
+    actorNombres: string | null;
+    actorApellidos: string | null;
     actorGrado: string | null;
+    actorCategoria: string | null;
+    actorComponente: string | null;
+    actorUnidad: string | null;
+    actorCargo: string | null;
+    actorTelefono: string | null;
+    actorCorreo: string | null;
+    actorNacionalidad: string | null;
     actorFotoUrl: string | null;
     actorCedula: string | null;
     actorDisplay: string;
@@ -641,13 +757,15 @@ export async function getExecutiveSummary(
       : row.externalUserName
         ? `ext:${row.externalUserName}`
         : "system";
-    const dia = toCaracasDayKey(row.createdAt);
+    const dia = getDateKeyInTimeZone(row.createdAt, timeZone);
     const bucketKey = `${actorKey}::${dia}`;
 
     let bucket = buckets.get(bucketKey);
     if (!bucket) {
       const actorNombre = row.userName || row.externalUserName || "Sistema";
       const actorMeta = resolveMilitarySummaryMeta({
+        userId: row.userId,
+        nacionalidad: row.actorNacionalidad,
         grado: row.actorGrado,
         componente: row.actorComponente,
         unidad: row.actorUnidad,
@@ -666,10 +784,20 @@ export async function getExecutiveSummary(
 
       bucket = {
         key: bucketKey,
+        actorUserId: row.userId ?? null,
         actorNombre,
+        actorNombres: row.actorNombres ?? null,
+        actorApellidos: row.actorApellidos ?? null,
         actorGrado: actorMeta.grado,
+        actorCategoria: row.actorCategoria ?? null,
+        actorComponente: row.actorComponente ?? null,
+        actorUnidad: row.actorUnidad ?? null,
+        actorCargo: row.actorCargo ?? null,
+        actorTelefono: row.actorTelefono ?? null,
+        actorCorreo: row.actorCorreo ?? null,
+        actorNacionalidad: row.actorNacionalidad ?? null,
         actorFotoUrl: actorMeta.fotoUrl,
-        actorCedula: row.actorCedula ?? null,
+        actorCedula: actorMeta.cedulaEnmascarada,
         actorDisplay,
         dia,
         ultimaHora: row.createdAt,
@@ -711,8 +839,18 @@ export async function getExecutiveSummary(
     .slice(0, MAX_ACTIVIDAD_COMPACTA)
     .map((bucket) => ({
       id: bucket.key,
+      actorUserId: bucket.actorUserId,
       actorNombre: bucket.actorNombre,
+      actorNombres: bucket.actorNombres,
+      actorApellidos: bucket.actorApellidos,
       actorGrado: bucket.actorGrado,
+      actorCategoria: bucket.actorCategoria,
+      actorComponente: bucket.actorComponente,
+      actorUnidad: bucket.actorUnidad,
+      actorCargo: bucket.actorCargo,
+      actorTelefono: bucket.actorTelefono,
+      actorCorreo: bucket.actorCorreo,
+      actorNacionalidad: bucket.actorNacionalidad,
       actorFotoUrl: bucket.actorFotoUrl,
       actorCedula: bucket.actorCedula,
       dia: bucket.dia,
@@ -728,6 +866,70 @@ export async function getExecutiveSummary(
       ultimaHora: bucket.ultimaHora,
       ultimaTarea: bucket.ultimaTarea,
     }));
+
+  const [taskUnidadesMap, semaforoCfg, scheduleCfg] = await Promise.all([
+    unidadesActivas.length > 0 && enrichedTasks.length > 0
+      ? getTaskUnidadesMap(enrichedTasks.map((t) => t.id))
+      : Promise.resolve(new Map()),
+    getSemaforoUnidadesConfig(workspaceId),
+    getDailyBriefSchedule(),
+  ]);
+
+  const seguimientoUnidades = calcularSeguimientoPorUnidad(
+    unidadesActivas,
+    enrichedTasks.map((t) => ({
+      id: t.id,
+      projectId: t.projectId,
+      projectName: t.projectName,
+      projectSlug: t.projectSlug,
+      number: t.number,
+      title: t.title,
+      status: t.status,
+      statusName: t.statusName,
+      isFinal: t.isCompleted,
+      priority: t.priority,
+      dueDate: t.dueDate,
+      isOrder: t.esOrden,
+      orderFolio: t.orderFolio,
+      orderClosureStatus: t.orderClosureStatus,
+      ejeId: null,
+      ejeAccion: null,
+      objetivoId: null,
+      objetivoEstrategico: null,
+      responsable: t.responsable,
+      asignaciones: taskUnidadesMap.get(t.id) ?? [],
+    })),
+    semaforoCfg.umbrales,
+    { timeZone: scheduleCfg.zonaHoraria },
+  );
+
+  const cumplimientoPorUnidad = rankearSeguimientoUnidades(
+    seguimientoUnidades,
+    "cumplimiento",
+  ).map((u) => ({
+    granUnidadId: u.granUnidadId,
+    nombre: u.nombre,
+    sigla: u.sigla,
+    color: u.color,
+    orden: u.orden,
+    totalAsignadas: u.totalAsignadas,
+    completadas: u.completadas,
+    noCompletadas: u.noCompletadas,
+    porcentajePromedio: u.porcentajePromedio,
+    vencidas: u.vencidas,
+    maxDiasAtraso: u.maxDiasAtraso,
+    semaforo: u.semaforo,
+    semaforoMotivo: u.semaforoMotivo,
+    ordenMasAtrasada: u.ordenMasAtrasada
+      ? {
+          taskId: u.ordenMasAtrasada.taskId,
+          projectId: u.ordenMasAtrasada.projectId,
+          orderFolio: u.ordenMasAtrasada.orderFolio,
+          title: u.ordenMasAtrasada.title,
+          diasAtraso: u.ordenMasAtrasada.diasAtraso,
+        }
+      : null,
+  }));
 
   return {
     usuario,
@@ -745,6 +947,7 @@ export async function getExecutiveSummary(
     agendaHoy,
     ordenesRecientes,
     topResponsables,
+    cumplimientoPorUnidad,
     actividadCompacta,
   };
 }

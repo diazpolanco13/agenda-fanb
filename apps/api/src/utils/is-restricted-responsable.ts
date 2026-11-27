@@ -2,28 +2,17 @@ import { and, eq } from "drizzle-orm";
 import type { Context } from "hono";
 import db from "../database";
 import { userTable, workspaceUserTable } from "../database/schema";
+import {
+  getRoleCapabilitiesMap,
+  resolveIsRestrictedByCapabilities,
+} from "../roles/capabilities";
 import { hasInstanceAdminRole } from "./instance-admin-role";
 import { isInstanceAdmin } from "./is-instance-admin";
 import { splitRoles } from "./split-roles";
 
-const PRIVILEGED_ROLES = new Set([
-  "owner",
-  "admin",
-  "ministro",
-  "jefe_despacho",
-  "secretaria",
-]);
-
-function isResponsableOnlyRoles(role: string | null | undefined): boolean {
-  const roles = splitRoles(role);
-  if (!roles.includes("responsable")) return false;
-  return !roles.some((item) => PRIVILEGED_ROLES.has(item));
-}
-
 /**
- * Determina si el usuario tiene el rol restringido `responsable` en el workspace
- * (no es administrador de instancia, no es `owner` y su membresía solo incluye
- * `responsable` sin roles superiores como `ministro`, `jefe_despacho`, `secretaria` o `admin`).
+ * Determina si el usuario tiene únicamente roles marcados con
+ * `restringido_a_asignadas = true` en la BD (y no es administrador de instancia ni `owner`).
  */
 export async function isRestrictedResponsable(
   cOrUserId: Context | string,
@@ -53,17 +42,23 @@ export async function isRestrictedResponsable(
     }
   }
 
-  const [member] = await db
-    .select({ role: workspaceUserTable.role })
-    .from(workspaceUserTable)
-    .where(
-      and(
-        eq(workspaceUserTable.workspaceId, workspaceId),
-        eq(workspaceUserTable.userId, userId),
-      ),
-    )
-    .limit(1);
+  const [[member], capabilitiesMap] = await Promise.all([
+    db
+      .select({ role: workspaceUserTable.role })
+      .from(workspaceUserTable)
+      .where(
+        and(
+          eq(workspaceUserTable.workspaceId, workspaceId),
+          eq(workspaceUserTable.userId, userId),
+        ),
+      )
+      .limit(1),
+    getRoleCapabilitiesMap(),
+  ]);
 
   if (!member) return false;
-  return isResponsableOnlyRoles(member.role);
+  return resolveIsRestrictedByCapabilities(
+    splitRoles(member.role),
+    capabilitiesMap,
+  );
 }

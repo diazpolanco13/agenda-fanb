@@ -1,13 +1,24 @@
+import type { ExecutiveUnidadRanking } from "@/fetchers/grandes-unidades";
 import { getApiUrl } from "@/fetchers/get-api-url";
 import { HttpError } from "@/lib/http-error";
 
 export type ExecutiveResponsable = {
-  userId: string;
+  userId: string | null;
+  personaId?: string | null;
+  esExterno?: boolean;
   name: string;
+  nombres?: string | null;
+  apellidos?: string | null;
   grado: string | null;
+  categoria?: string | null;
   componente: string | null;
   unidad: string | null;
   cedula: string | null;
+  cedulaEnmascarada?: string | null;
+  cargo?: string | null;
+  telefono?: string | null;
+  correo?: string | null;
+  nacionalidad?: string | null;
   fotoUrl: string | null;
   insignia: string | null;
 };
@@ -15,11 +26,14 @@ export type ExecutiveResponsable = {
 export type ExecutiveUsuario = {
   userId: string;
   name: string;
+  nombres?: string | null;
+  apellidos?: string | null;
   grado: string | null;
   gradoCorto: string | null;
   componente: string | null;
   unidad: string | null;
   cedula: string | null;
+  cedulaEnmascarada?: string | null;
   insignia: string | null;
   fotoUrl: string | null;
   restrictedResponsable: boolean;
@@ -67,6 +81,8 @@ export type ExecutiveOrdenReciente = {
   priority: string;
   completada: boolean;
   esOrden: boolean;
+  orderFolio?: string | null;
+  orderClosureStatus?: string | null;
   dueDate: string | null;
   createdAt: string;
   responsable: ExecutiveResponsable | null;
@@ -80,8 +96,18 @@ export type ExecutiveTopResponsable = ExecutiveResponsable & {
 
 export type ExecutiveActividadCompactaItem = {
   id: string;
+  actorUserId?: string | null;
   actorNombre: string;
+  actorNombres?: string | null;
+  actorApellidos?: string | null;
   actorGrado: string | null;
+  actorCategoria?: string | null;
+  actorComponente?: string | null;
+  actorUnidad?: string | null;
+  actorCargo?: string | null;
+  actorTelefono?: string | null;
+  actorCorreo?: string | null;
+  actorNacionalidad?: string | null;
   actorFotoUrl: string | null;
   actorCedula: string | null;
   dia: string;
@@ -103,6 +129,7 @@ export type ExecutiveSummary = {
   agendaHoy: ExecutiveAgendaHoyItem[];
   ordenesRecientes: ExecutiveOrdenReciente[];
   topResponsables: ExecutiveTopResponsable[];
+  cumplimientoPorUnidad?: ExecutiveUnidadRanking[];
   actividadCompacta: ExecutiveActividadCompactaItem[];
 };
 

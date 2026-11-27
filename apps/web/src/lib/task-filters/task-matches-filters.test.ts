@@ -34,6 +34,20 @@ function task(overrides: Partial<Task>): Task {
     dueDate: "2026-10-16",
     userId: "u1",
     labels: [{ id: "l1", name: "Engineering", color: "blue" }],
+    unidades: [
+      {
+        granUnidadId: "gu-1",
+        nombre: "REDI Capital",
+        sigla: "REDI-C",
+        color: "#1E3A5F",
+        insignia: null,
+        orden: 1,
+        estado: "en_curso",
+        porcentaje: 50,
+        nota: null,
+        actualizadoEn: "2026-10-14T00:00:00.000Z",
+      },
+    ],
     ...overrides,
   } as Task;
 }
@@ -72,6 +86,8 @@ describe("taskMatchesFilters", () => {
     [{ assignee: ["u2"] }, false],
     [{ labels: ["l2", "l1"] }, true],
     [{ labels: ["l2"] }, false],
+    [{ granUnidad: ["gu-1"] }, true],
+    [{ granUnidad: ["gu-2"] }, false],
     [{ customFields: { size: ["L", "XL"] } }, true],
     [{ customFields: { size: ["S"] } }, false],
   ] as Array<[Partial<BoardFilters>, boolean]>)(

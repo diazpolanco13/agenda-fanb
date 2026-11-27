@@ -33,7 +33,7 @@ export function DisplayMenu({ children }: { children: ReactNode }) {
                   variant="ghost"
                   size="icon-sm"
                   aria-label={title}
-                  className="data-popup-open:bg-accent"
+                  className="size-11 data-popup-open:bg-accent xl:size-7"
                 />
               }
             />

@@ -187,7 +187,7 @@ export function ExternalLinksAccordion({
                 <button
                   type="button"
                   data-task-action="resources"
-                  className="flex items-center gap-1 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex min-h-11 items-center gap-1 rounded-sm outline-none xl:min-h-8 pointer-coarse:min-h-11 focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {t("settings:externalLinks.resources")}
                   {!isOpen && (
@@ -269,7 +269,7 @@ export function ExternalLinksAccordion({
                           onClick={() =>
                             deleteExternalLink.mutate({ taskId, id: link.id })
                           }
-                          className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 outline-none transition-opacity hover:bg-accent hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 disabled:pointer-events-none"
+                          className="flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-100 outline-none transition-opacity hover:bg-accent hover:text-foreground focus-visible:opacity-100 xl:size-6 xl:opacity-0 xl:group-hover:opacity-100 pointer-coarse:size-11 pointer-coarse:opacity-100 disabled:pointer-events-none"
                         >
                           <X aria-hidden="true" className="size-3.5" />
                         </button>

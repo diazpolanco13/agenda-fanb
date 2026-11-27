@@ -1,7 +1,7 @@
 import { CrownIcon, ShieldIcon, UserMinusIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { DirectoryAvatar } from "@/components/admin/directory/directory-avatar";
 import { RowActionsMenu } from "@/components/settings/row-actions-menu";
+import { PersonaFoto } from "@/components/shared/persona-foto";
 import type { ProjectAccessValue } from "@/components/team/project-access/project-access-value";
 import { Badge } from "@/components/ui/badge";
 import type { AdminWorkspaceMember } from "@/fetchers/admin/workspace-types";
@@ -46,7 +46,13 @@ function WorkspaceMemberRow({
       className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:gap-4"
     >
       <div className="flex min-w-0 flex-1 items-center gap-3">
-        <DirectoryAvatar name={name} image={member.image} />
+        <PersonaFoto
+          userId={member.userId}
+          name={name}
+          image={member.image}
+          size="md"
+          className="size-7"
+        />
         <div className="min-w-0">
           <span className="block truncate text-sm font-medium">{name}</span>
           <span className="block truncate text-xs text-muted-foreground">
@@ -54,7 +60,7 @@ function WorkspaceMemberRow({
           </span>
         </div>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <div className="min-w-0 flex-1 sm:w-36 sm:flex-none">
           {isOwner ? (
             <Badge variant="outline" className="gap-1 px-1.5">
@@ -68,7 +74,7 @@ function WorkspaceMemberRow({
           ) : (
             <WorkspaceRoleSelect
               size="sm"
-              className="w-full"
+              className="min-h-11 w-full xl:min-h-8"
               label={t("settings:adminWorkspaces.members.roleLabel", { name })}
               value={member.role}
               options={roleOptions}
@@ -87,7 +93,7 @@ function WorkspaceMemberRow({
             onEditAccess={onEditAccess}
           />
         </div>
-        <div className="flex w-7 shrink-0 justify-end">
+        <div className="flex w-11 shrink-0 justify-end xl:w-7">
           {isOnlyOwner || !canManage ? null : (
             <RowActionsMenu
               label={t("settings:adminWorkspaces.members.actions", { name })}

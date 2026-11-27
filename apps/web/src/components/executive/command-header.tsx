@@ -20,6 +20,8 @@ type CommandHeaderProps = {
   onCreateTask: () => void;
 };
 
+import { abbreviateGrado } from "@/lib/persona-nombre";
+
 function buildGreetingName(usuario: ExecutiveUsuario): string {
   const cleanName = stripRankPrefix(usuario.name);
   const tokens = cleanName.split(/\s+/).filter(Boolean);
@@ -28,7 +30,10 @@ function buildGreetingName(usuario: ExecutiveUsuario): string {
       ? cleanName
       : `${tokens[0]} ${tokens[tokens.length - 2]}`;
   const rank =
-    usuario.gradoCorto ?? abbreviateMilitaryRank(usuario.grado) ?? null;
+    abbreviateGrado(usuario.grado) ??
+    usuario.gradoCorto ??
+    abbreviateMilitaryRank(usuario.grado) ??
+    null;
 
   if (rank && shortPerson) return `${rank} ${shortPerson}`;
   if (shortPerson) return shortPerson;
@@ -59,14 +64,16 @@ export function CommandHeader({
     : greeting;
 
   return (
-    <header className="flex flex-col gap-4 border-border/80 border-b pb-5 sm:flex-row sm:items-end sm:justify-between">
-      <div className="flex min-w-0 flex-col gap-1.5">
-        <div className="flex flex-wrap items-center gap-2 text-muted-foreground text-xs">
-          <span>{dateLabel}</span>
-          {usuario?.unidad || compLogo ? (
-            <>
-              <span aria-hidden="true">·</span>
+    <div className="@container border-border/80 border-b pb-5">
+      <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3.5">
+        <div className="flex min-w-[min(100%,23rem)] flex-1 flex-col gap-1.5">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground text-xs">
+            <span className="whitespace-nowrap">{dateLabel}</span>
+            {usuario?.unidad || compLogo ? (
               <span className="inline-flex min-w-0 items-center gap-1.5">
+                <span aria-hidden="true" className="hidden @md:inline">
+                  ·
+                </span>
                 {compLogo ? (
                   <img
                     src={compLogo.src}
@@ -74,62 +81,69 @@ export function CommandHeader({
                     className="size-3.5 shrink-0 object-contain"
                   />
                 ) : null}
-                <span className="truncate">
+                <span
+                  title={usuario?.unidad ?? compLogo?.name}
+                  className="truncate"
+                >
                   {usuario?.unidad ?? compLogo?.name}
                 </span>
               </span>
+            ) : null}
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            {usuario?.insignia ? (
+              <img
+                src={usuario.insignia}
+                alt={usuario.grado ?? "Insignia"}
+                className="h-5 w-auto shrink-0 object-contain sm:h-6"
+              />
+            ) : null}
+            {isLoading && !usuario ? (
+              <Skeleton className="h-8 w-64 sm:w-80" />
+            ) : (
+              <h1 className="min-w-0 flex-1 text-balance font-semibold text-xl leading-snug text-foreground tracking-tight @md:text-2xl @4xl:text-[28px]">
+                {titleText}
+              </h1>
+            )}
+          </div>
+        </div>
+
+        <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            className="min-h-11 border-border/80 xl:min-h-9"
+            onClick={() => navigate({ to: despachoUrl })}
+          >
+            <ShieldCheck />
+            <span>Modo Despacho</span>
+          </Button>
+          {canCreateTasks ? (
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                className="min-h-11 border-border/80 xl:min-h-9"
+                onClick={() => navigate({ to: discursoUrl })}
+              >
+                <FileText />
+                <span>Desde discurso</span>
+              </Button>
+              <Button
+                size="sm"
+                className="min-h-11 xl:min-h-9"
+                onClick={onCreateTask}
+              >
+                <Plus />
+                <span>
+                  {needsProjectFirst ? "Nuevo proyecto" : "Nueva tarea"}
+                </span>
+              </Button>
             </>
           ) : null}
         </div>
-
-        <div className="flex items-center gap-2.5">
-          {usuario?.insignia ? (
-            <img
-              src={usuario.insignia}
-              alt={usuario.grado ?? "Insignia"}
-              className="h-5 w-auto shrink-0 object-contain sm:h-6"
-            />
-          ) : null}
-          {isLoading && !usuario ? (
-            <Skeleton className="h-8 w-64 sm:w-80" />
-          ) : (
-            <h1 className="min-w-0 font-semibold text-xl leading-snug text-foreground tracking-tight sm:truncate sm:text-[28px]">
-              {titleText}
-            </h1>
-          )}
-        </div>
-      </div>
-
-      <div className="flex shrink-0 flex-wrap items-center gap-2">
-        <Button
-          size="sm"
-          variant="outline"
-          className="border-border/80"
-          onClick={() => navigate({ to: despachoUrl })}
-        >
-          <ShieldCheck />
-          <span>Modo Despacho</span>
-        </Button>
-        {canCreateTasks ? (
-          <>
-            <Button
-              size="sm"
-              variant="outline"
-              className="border-border/80"
-              onClick={() => navigate({ to: discursoUrl })}
-            >
-              <FileText />
-              <span>Desde discurso</span>
-            </Button>
-            <Button size="sm" onClick={onCreateTask}>
-              <Plus />
-              <span>
-                {needsProjectFirst ? "Nuevo proyecto" : "Nueva tarea"}
-              </span>
-            </Button>
-          </>
-        ) : null}
-      </div>
-    </header>
+      </header>
+    </div>
   );
 }

@@ -39,6 +39,7 @@ export function ChannelPanelFooter({
       <div className="flex min-w-0 flex-1 items-center">
         {configured ? (
           <Button
+            className="min-h-11 xl:min-h-8"
             onClick={() => setConfirmOpen(true)}
             size="sm"
             type="button"
@@ -48,7 +49,12 @@ export function ChannelPanelFooter({
           </Button>
         ) : null}
       </div>
-      <Button disabled={submitDisabled} size="sm" type="submit">
+      <Button
+        className="min-h-11 xl:min-h-8"
+        disabled={submitDisabled}
+        size="sm"
+        type="submit"
+      >
         {submitLabel}
       </Button>
       <ConfirmDialog

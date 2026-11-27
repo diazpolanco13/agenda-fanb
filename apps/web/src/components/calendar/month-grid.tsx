@@ -30,7 +30,7 @@ export default function MonthGrid({
   );
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-auto overscroll-x-contain">
+    <div className="flex min-h-0 min-w-0 max-w-full flex-1 flex-col overflow-auto overscroll-x-contain">
       <div className="sticky top-0 z-20 grid grid-cols-7 border-b border-border bg-background/95 backdrop-blur">
         {weekdayTemplate.map((day) => (
           <div
@@ -42,14 +42,14 @@ export default function MonthGrid({
         ))}
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex shrink-0 grow flex-col">
         {weeks.map((week, weekIndex) => {
           const { segments, hiddenCountByDay, tasksByDay } = layouts[weekIndex];
 
           return (
             <div
               key={`week-${week[0].toISOString()}`}
-              className="relative grid min-h-24 flex-1 grid-cols-7 border-b border-border/70 sm:min-h-28"
+              className="relative grid min-h-24 shrink-0 flex-auto grid-cols-7 border-b border-border/70 sm:min-h-28"
               style={{
                 // Row 1 carries the date numbers, then one row per lane, then a
                 // trailing row for the per-day overflow hint.

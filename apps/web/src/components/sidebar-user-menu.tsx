@@ -1,6 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import {
   ChevronsUpDown,
+  KeyRound,
   LogOut,
   LogOutIcon,
   Monitor,
@@ -31,6 +32,10 @@ import {
 import useSignOut from "@/hooks/mutations/use-sign-out";
 import useGetConfig from "@/hooks/queries/config/use-get-config";
 import { useCurrentUser } from "@/hooks/queries/user/use-current-user";
+import {
+  useCanAltaPorCedula,
+  useInvitacionesPorCorreo,
+} from "@/hooks/use-alta-usuarios-access";
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 import { cn } from "@/lib/cn";
 import { abbreviateMilitaryRank, maskCedula } from "@/lib/military-assets";
@@ -40,9 +45,24 @@ import useProjectStore from "@/store/project";
 import { useUserPreferencesStore } from "@/store/user-preferences";
 
 const THEME_OPTIONS = [
-  { id: "light", icon: Sun, labelKey: "navigation:userMenu.themeLight", fallback: "Claro" },
-  { id: "dark", icon: Moon, labelKey: "navigation:userMenu.themeDark", fallback: "Oscuro" },
-  { id: "system", icon: Monitor, labelKey: "navigation:userMenu.themeSystem", fallback: "Sistema" },
+  {
+    id: "light",
+    icon: Sun,
+    labelKey: "navigation:userMenu.themeLight",
+    fallback: "Claro",
+  },
+  {
+    id: "dark",
+    icon: Moon,
+    labelKey: "navigation:userMenu.themeDark",
+    fallback: "Oscuro",
+  },
+  {
+    id: "system",
+    icon: Monitor,
+    labelKey: "navigation:userMenu.themeSystem",
+    fallback: "Sistema",
+  },
 ] as const;
 
 export function SidebarUserMenu() {
@@ -51,6 +71,8 @@ export function SidebarUserMenu() {
   const { data: currentUser } = useCurrentUser();
   const { data: config } = useGetConfig();
   const { canInviteUsers } = useWorkspacePermission();
+  const invitacionesPorCorreo = useInvitacionesPorCorreo();
+  const canAltaPorCedula = useCanAltaPorCedula();
   const { theme, setTheme } = useUserPreferencesStore();
   const { mutateAsync: signOut, isPending } = useSignOut(
     config?.customOAuthLogoutUrl,
@@ -113,13 +135,14 @@ export function SidebarUserMenu() {
                   size="lg"
                   tooltip={displayName}
                   aria-label={displayName}
-                  className="h-10 rounded-lg px-2 hover:bg-sidebar-accent/70 data-popup-open:bg-sidebar-accent group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0!"
+                  className="min-h-11 h-auto py-1.5 xl:min-h-10 xl:h-10 rounded-lg px-2 hover:bg-sidebar-accent/70 data-popup-open:bg-sidebar-accent group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0!"
                 />
               }
             >
               <ResponsableAvatar
                 userId={user.id}
                 name={displayName}
+                fotoUrl={militar?.fotoUrl}
                 image={displayImage}
                 cedula={militar?.cedula}
                 nacionalidad={militar?.nacionalidad}
@@ -155,6 +178,7 @@ export function SidebarUserMenu() {
                 <ResponsableAvatar
                   userId={user.id}
                   name={displayName}
+                  fotoUrl={militar?.fotoUrl}
                   image={displayImage}
                   cedula={militar?.cedula}
                   nacionalidad={militar?.nacionalidad}
@@ -195,16 +219,51 @@ export function SidebarUserMenu() {
                 </span>
               </DropdownMenuItem>
 
-              {canInviteUsers() ? (
+              <DropdownMenuItem
+                onClick={() => {
+                  setOpenMobile(false);
+                  navigate({ to: "/dashboard/settings/account/security" });
+                }}
+                className="gap-2"
+              >
+                <KeyRound className="size-4" aria-hidden="true" />
+                <span>
+                  {t("navigation:userMenu.changePassword", {
+                    defaultValue: "Cambiar contraseña",
+                  })}
+                </span>
+              </DropdownMenuItem>
+
+              {invitacionesPorCorreo ? (
+                canInviteUsers() ? (
+                  <DropdownMenuItem
+                    onClick={() => {
+                      setOpenMobile(false);
+                      setIsInviteOpen(true);
+                    }}
+                    className="gap-2"
+                  >
+                    <UserPlus className="size-4" aria-hidden="true" />
+                    <span>{t("navigation:sidebar.invitePeople")}</span>
+                  </DropdownMenuItem>
+                ) : null
+              ) : canAltaPorCedula ? (
                 <DropdownMenuItem
                   onClick={() => {
                     setOpenMobile(false);
-                    setIsInviteOpen(true);
+                    navigate({
+                      to: "/dashboard/settings/admin/users",
+                      search: { crear: "1" },
+                    });
                   }}
                   className="gap-2"
                 >
                   <UserPlus className="size-4" aria-hidden="true" />
-                  <span>{t("navigation:sidebar.invitePeople")}</span>
+                  <span>
+                    {t("navigation:sidebar.registerByCedula", {
+                      defaultValue: "Dar de alta por cédula",
+                    })}
+                  </span>
                 </DropdownMenuItem>
               ) : null}
 
@@ -247,7 +306,9 @@ export function SidebarUserMenu() {
                       >
                         <Icon className="size-3" aria-hidden="true" />
                         <span>
-                          {t(option.labelKey, { defaultValue: option.fallback })}
+                          {t(option.labelKey, {
+                            defaultValue: option.fallback,
+                          })}
                         </span>
                       </button>
                     );
@@ -279,10 +340,12 @@ export function SidebarUserMenu() {
         </SidebarMenuItem>
       </SidebarMenu>
 
-      <InviteTeamMemberModal
-        open={isInviteOpen}
-        onClose={() => setIsInviteOpen(false)}
-      />
+      {invitacionesPorCorreo ? (
+        <InviteTeamMemberModal
+          open={isInviteOpen}
+          onClose={() => setIsInviteOpen(false)}
+        />
+      ) : null}
     </>
   );
 }

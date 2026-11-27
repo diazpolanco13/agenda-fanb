@@ -46,7 +46,7 @@ export default function MobileProjectNav({
             variant="ghost"
             size="sm"
             aria-label={t("navigation:projectList.switcherLabel")}
-            className="h-8 min-w-0 max-w-full gap-1.5 px-2"
+            className="min-h-11 h-auto py-1.5 min-w-0 max-w-full gap-1.5 px-2 xl:min-h-8 xl:h-8 xl:py-0"
           />
         }
       >

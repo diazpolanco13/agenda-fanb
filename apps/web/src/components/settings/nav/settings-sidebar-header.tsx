@@ -19,7 +19,7 @@ export function SettingsSidebarHeader({ onLeave }: SettingsSidebarHeaderProps) {
       <SidebarMenu>
         <SidebarMenuItem>
           <SidebarMenuButton
-            className="h-8 text-sm font-medium text-sidebar-accent-foreground"
+            className="min-h-11 h-auto py-2 xl:min-h-8 xl:h-8 xl:py-1.5 text-sm font-medium text-sidebar-accent-foreground"
             disabled={!onLeave}
             onClick={onLeave}
             aria-label={t("navigation:page.backToWorkspace")}

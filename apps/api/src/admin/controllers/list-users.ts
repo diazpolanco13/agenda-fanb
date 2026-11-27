@@ -1,6 +1,17 @@
-import { and, count, desc, eq, ilike, or, type SQL, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  ilike,
+  isNotNull,
+  or,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 import db from "../../database";
-import { userTable } from "../../database/schema";
+import { militarPerfilTable, userTable } from "../../database/schema";
 import { escapeLikePattern } from "../../search/like-pattern";
 import { instanceAdminRoleSql } from "../../utils/instance-admin-role";
 import { notBannedCondition } from "../../utils/user-ban";
@@ -11,6 +22,8 @@ type ListUsersInput = {
   status?: "active" | "deactivated";
   role?: string;
   emailVerified?: boolean;
+  componente?: "EJB" | "ARB" | "AMB" | "GNB" | "MIL" | "sin_vinculo";
+  grado?: string;
   page: number;
   limit: number;
 };
@@ -27,7 +40,14 @@ function roleCondition(role: string, isAdmin: SQL) {
   )`;
 }
 
-function filters({ search, status, role, emailVerified }: ListUsersInput) {
+function filters({
+  search,
+  status,
+  role,
+  emailVerified,
+  componente,
+  grado,
+}: ListUsersInput) {
   const term = search?.trim() ?? "";
   const pattern = `%${escapeLikePattern(term)}%`;
   const digitsTerm = term
@@ -35,6 +55,8 @@ function filters({ search, status, role, emailVerified }: ListUsersInput) {
     .replace(/\./g, "")
     .trim();
   const cedulaPattern = `%${escapeLikePattern(digitsTerm || term)}%`;
+  const gradoTrimmed = grado?.trim() ?? "";
+  const gradoPattern = `%${escapeLikePattern(gradoTrimmed)}%`;
   const active = notBannedCondition();
   const isAdmin = sql`coalesce(${instanceAdminRoleSql(userTable.role)}, false)`;
   return and(
@@ -58,6 +80,27 @@ function filters({ search, status, role, emailVerified }: ListUsersInput) {
     emailVerified === undefined
       ? undefined
       : eq(userTable.emailVerified, emailVerified),
+    componente === undefined
+      ? undefined
+      : componente === "sin_vinculo"
+        ? sql`NOT EXISTS (
+            SELECT 1 FROM "militar_perfil" mp
+            WHERE mp."user_id" = "user"."id"
+              AND mp."sincronizado_en" IS NOT NULL
+          )`
+        : sql`EXISTS (
+            SELECT 1 FROM "militar_perfil" mp
+            WHERE mp."user_id" = "user"."id"
+              AND mp."componente" = ${componente}
+              AND mp."sincronizado_en" IS NOT NULL
+          )`,
+    gradoTrimmed
+      ? sql`EXISTS (
+          SELECT 1 FROM "militar_perfil" mp
+          WHERE mp."user_id" = "user"."id"
+            AND mp."grado" ILIKE ${gradoPattern}
+        )`
+      : undefined,
   );
 }
 
@@ -65,7 +108,7 @@ export async function listUsers(input: ListUsersInput) {
   const where = filters(input);
   const { page, limit } = input;
 
-  const [rows, [totalRow]] = await Promise.all([
+  const [rows, [totalRow], gradosRows] = await Promise.all([
     db
       .select(adminUserColumns)
       .from(userTable)
@@ -74,11 +117,24 @@ export async function listUsers(input: ListUsersInput) {
       .limit(limit)
       .offset((page - 1) * limit),
     db.select({ value: count() }).from(userTable).where(where),
+    db
+      .selectDistinct({ grado: militarPerfilTable.grado })
+      .from(militarPerfilTable)
+      .where(
+        and(
+          isNotNull(militarPerfilTable.grado),
+          isNotNull(militarPerfilTable.sincronizadoEn),
+        ),
+      )
+      .orderBy(asc(militarPerfilTable.grado)),
   ]);
 
   return {
     users: rows.map(toAdminUser),
     total: totalRow?.value ?? 0,
+    gradosDisponibles: gradosRows
+      .map((r) => r.grado)
+      .filter((g): g is string => Boolean(g)),
   };
 }
 

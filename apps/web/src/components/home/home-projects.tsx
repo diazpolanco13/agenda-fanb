@@ -36,7 +36,7 @@ export function HomeProjects({
           <Link
             to="/dashboard/workspace/$workspaceId/projects"
             params={{ workspaceId }}
-            className="shrink-0 font-medium text-[13px] text-muted-foreground hover:text-foreground"
+            className="inline-flex min-h-11 shrink-0 items-center font-medium text-[13px] text-muted-foreground hover:text-foreground xl:min-h-8"
           >
             {t("workspace:home.projects.all")}
           </Link>
@@ -66,7 +66,12 @@ export function HomeProjects({
             </p>
           </div>
           {onCreateProject ? (
-            <Button size="sm" variant="outline" onClick={onCreateProject}>
+            <Button
+              size="sm"
+              variant="outline"
+              className="min-h-11 xl:min-h-9"
+              onClick={onCreateProject}
+            >
               <Plus />
               {t("workspace:projects.createProject")}
             </Button>

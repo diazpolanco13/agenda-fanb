@@ -1,7 +1,14 @@
+import { isSmtpConfigured, sendNotificationEmail } from "@kaneo/email";
 import { eq } from "drizzle-orm";
 import db from "../database";
-import { projectTable, taskTable } from "../database/schema";
+import {
+  personaSigefanbTable,
+  projectTable,
+  taskTable,
+  workspaceTable,
+} from "../database/schema";
 import { subscribeToEvent } from "../events";
+import { z } from "../openapi";
 import {
   apiRouter,
   createRoute,
@@ -247,9 +254,65 @@ const notification = apiRouter()
     ),
   );
 
+async function notifyExternalPersonaByEmail(params: {
+  responsablePersonaId: string;
+  taskId: string;
+  taskTitle: string;
+  projectId: string;
+}) {
+  if (!isSmtpConfigured()) return;
+  try {
+    const [persona] = await db
+      .select({
+        correo: personaSigefanbTable.correo,
+        nombreCompleto: personaSigefanbTable.nombreCompleto,
+      })
+      .from(personaSigefanbTable)
+      .where(eq(personaSigefanbTable.id, params.responsablePersonaId))
+      .limit(1);
+
+    const correo = persona?.correo?.trim().toLowerCase();
+    if (!correo || !z.email().safeParse(correo).success) {
+      return;
+    }
+
+    const [project] = await db
+      .select({
+        name: projectTable.name,
+        workspaceId: projectTable.workspaceId,
+        workspaceName: workspaceTable.name,
+      })
+      .from(projectTable)
+      .innerJoin(
+        workspaceTable,
+        eq(projectTable.workspaceId, workspaceTable.id),
+      )
+      .where(eq(projectTable.id, params.projectId))
+      .limit(1);
+
+    const clientUrl = process.env.KANEO_CLIENT_URL || "http://localhost:5173";
+    const actionUrl = project
+      ? `${clientUrl}/dashboard/workspace/${project.workspaceId}/project/${params.projectId}/task/${params.taskId}`
+      : undefined;
+
+    await sendNotificationEmail(correo, `Asignación: ${params.taskTitle}`, {
+      title: "Nueva asignación en AGENDA",
+      message: `Se le ha asignado la actividad «${params.taskTitle}»${project ? ` en ${project.workspaceName} / ${project.name}` : ""}.`,
+      locale: "es",
+      actionUrl,
+      breadcrumb: project
+        ? `${project.workspaceName} / ${project.name}`
+        : undefined,
+    });
+  } catch (error) {
+    console.error("Failed to notify external persona by email:", error);
+  }
+}
+
 subscribeToEvent<{
   taskId: string;
   userId: string;
+  responsablePersonaId?: string | null;
   currentUserId?: string;
   title: string;
   projectId: string;
@@ -276,6 +339,17 @@ subscribeToEvent<{
       },
       resourceId: data.taskId,
       resourceType: "task",
+    });
+  } else if (
+    !data.suppressNotification &&
+    !data.userId &&
+    data.responsablePersonaId
+  ) {
+    await notifyExternalPersonaByEmail({
+      responsablePersonaId: data.responsablePersonaId,
+      taskId: data.taskId,
+      taskTitle: data.title,
+      projectId: data.projectId,
     });
   }
 });
@@ -343,7 +417,8 @@ subscribeToEvent<{
   userId?: string;
   oldAssignee: string | null;
   newAssignee: string;
-  newAssigneeId: string;
+  newAssigneeId: string | null;
+  responsablePersonaId?: string | null;
   title: string;
 }>("task.assignee_changed", async (data) => {
   if (data.newAssigneeId && data.newAssigneeId !== data.userId) {
@@ -372,6 +447,20 @@ subscribeToEvent<{
       resourceId: data.taskId,
       resourceType: "task",
     });
+  } else if (!data.newAssigneeId && data.responsablePersonaId) {
+    const [task] = await db
+      .select({ projectId: taskTable.projectId })
+      .from(taskTable)
+      .where(eq(taskTable.id, data.taskId))
+      .limit(1);
+    if (task) {
+      await notifyExternalPersonaByEmail({
+        responsablePersonaId: data.responsablePersonaId,
+        taskId: data.taskId,
+        taskTitle: data.title,
+        projectId: task.projectId,
+      });
+    }
   }
 });
 

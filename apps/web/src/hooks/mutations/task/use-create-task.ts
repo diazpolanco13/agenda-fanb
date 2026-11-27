@@ -25,6 +25,12 @@ function useCreateTask() {
       isOrder,
       orderOrigin,
       orderQuote,
+      responsablePersonaId,
+      granUnidadIds,
+      ejeId,
+      objetivoId,
+      ejeAccion,
+      objetivoEstrategico,
     }: CreateTaskRequest) =>
       createTask(
         title,
@@ -42,10 +48,19 @@ function useCreateTask() {
         isOrder,
         orderOrigin,
         orderQuote,
+        responsablePersonaId,
+        granUnidadIds,
+        objetivoId,
+        ejeAccion,
+        objetivoEstrategico,
+        ejeId,
       ),
     onSuccess: (_data, variables) => {
       invalidateMyWork(queryClient);
       void queryClient.invalidateQueries({ queryKey: ["projects"] });
+      void queryClient.invalidateQueries({ queryKey: ["ordenes"] });
+      void queryClient.invalidateQueries({ queryKey: ["executive-summary"] });
+      void queryClient.invalidateQueries({ queryKey: ["matriz-proyecto"] });
       trackFirstTask();
       void queryClient.invalidateQueries({
         queryKey: ["tasks", variables.projectId],

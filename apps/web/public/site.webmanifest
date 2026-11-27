@@ -1,7 +1,7 @@
 {
-  "name": "AGENDA · MPPD",
-  "short_name": "AGENDA",
-  "description": "Sistema de Gestión de Agenda Ministerial, Órdenes, Reuniones y Tareas — MPPD",
+  "name": "Agenda",
+  "short_name": "Agenda",
+  "description": "Sistema de gestión de agenda, reuniones, acuerdos y tareas.",
   "id": "/",
   "start_url": "/",
   "scope": "/",

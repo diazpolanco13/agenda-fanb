@@ -1,5 +1,7 @@
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { SettingsRow } from "@/components/settings/settings-row";
+import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import {
   getLeadTimeMax,
@@ -22,13 +24,14 @@ export function DueDateReminderRow({
   onLeadTimeChange,
 }: DueDateReminderRowProps) {
   const { t } = useTranslation();
+  const id = useId();
   const title = t("settings:notificationsPage.eventDueDateReminders");
   const invalid = enabled && getValidLeadTimeMinutes(leadTime) === null;
 
   return (
     <SettingsRow
       stack
-      title={title}
+      title={<Label htmlFor={id}>{title}</Label>}
       description={
         <>
           <p>{t("settings:notificationsPage.eventDueDateRemindersHint")}</p>
@@ -42,17 +45,20 @@ export function DueDateReminderRow({
         </>
       }
     >
-      <LeadTimeControls
-        disabled={!enabled}
-        invalid={invalid}
-        leadTime={leadTime}
-        onChange={onLeadTimeChange}
-      />
-      <Switch
-        aria-label={title}
-        checked={enabled}
-        onCheckedChange={onEnabledChange}
-      />
+      <div className="flex flex-wrap items-center gap-2">
+        <LeadTimeControls
+          disabled={!enabled}
+          invalid={invalid}
+          leadTime={leadTime}
+          onChange={onLeadTimeChange}
+        />
+        <Switch
+          id={id}
+          aria-label={title}
+          checked={enabled}
+          onCheckedChange={onEnabledChange}
+        />
+      </div>
     </SettingsRow>
   );
 }

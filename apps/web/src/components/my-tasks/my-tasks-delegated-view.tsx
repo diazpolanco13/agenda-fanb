@@ -2,8 +2,15 @@ import { formatDistanceToNow } from "date-fns";
 import { es } from "date-fns/locale";
 import { Bell, CheckCircle2, Clock } from "lucide-react";
 import { useState } from "react";
+import { UnidadChips } from "@/components/grandes-unidades/unidad-chips";
 import { DueDateText } from "@/components/my-work/due-date-text";
-import { ResponsableAvatar } from "@/components/responsable-avatar";
+import { ResponsableTarjeta } from "@/components/responsables/responsable-tarjeta";
+import {
+  getTaskResponsableDisplay,
+  isResponsableExterno,
+} from "@/components/responsables/responsable-utils";
+import { PersonaFoto } from "@/components/shared/persona-foto";
+import { PersonaNombre } from "@/components/shared/persona-nombre";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { DelegatedTask } from "@/fetchers/task/get-delegated-tasks";
@@ -11,6 +18,7 @@ import { useRemindDelegatedTask } from "@/hooks/mutations/task/use-remind-delega
 import { cn } from "@/lib/cn";
 import { getColumnIcon } from "@/lib/column";
 import { getStatusDisplayLabel } from "@/lib/i18n/domain";
+import { isOwnDomEvent } from "@/lib/is-own-dom-event";
 import { getPriorityIcon } from "@/lib/priority";
 import { toast } from "@/lib/toast";
 
@@ -55,6 +63,28 @@ export function MyTasksDelegatedView({
       );
     } finally {
       setSendingId(null);
+    }
+  };
+
+  const handleRowClick = (
+    e: React.MouseEvent<HTMLDivElement>,
+    taskId: string,
+  ) => {
+    if (!isOwnDomEvent(e)) return;
+    if (e.target instanceof Element && e.target.closest("[data-row-action]")) {
+      return;
+    }
+    onOpenDetail(taskId);
+  };
+
+  const handleRowKeyDown = (
+    e: React.KeyboardEvent<HTMLDivElement>,
+    taskId: string,
+  ) => {
+    if (e.defaultPrevented || e.target !== e.currentTarget) return;
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      onOpenDetail(taskId);
     }
   };
 
@@ -105,9 +135,12 @@ export function MyTasksDelegatedView({
         return (
           <div
             key={task.id}
+            role="button"
+            tabIndex={0}
             data-task-id={task.id}
-            onClick={() => onOpenDetail(task.id)}
-            className="flex cursor-pointer flex-col gap-3 px-4 py-3 transition-colors hover:bg-accent/40 sm:px-5 lg:flex-row lg:items-center lg:justify-between"
+            onClick={(e) => handleRowClick(e, task.id)}
+            onKeyDown={(e) => handleRowKeyDown(e, task.id)}
+            className="flex cursor-pointer flex-col gap-3 px-4 py-3 transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring sm:px-5 lg:flex-row lg:items-center lg:justify-between"
           >
             {/* Left: task title + status + code */}
             <div className="flex min-w-0 flex-1 items-start gap-2.5">
@@ -131,7 +164,11 @@ export function MyTasksDelegatedView({
                     {task.title}
                   </span>
                   {task.overdueDays > 0 && (
-                    <Badge variant="destructive" size="sm">
+                    <Badge
+                      variant="destructive"
+                      size="sm"
+                      className="shrink-0 whitespace-nowrap"
+                    >
                       {task.overdueDays}{" "}
                       {task.overdueDays === 1 ? "día" : "días"} de atraso
                     </Badge>
@@ -156,46 +193,69 @@ export function MyTasksDelegatedView({
                     {activityTypeLabel} {lastMoveText}
                   </span>
                 </div>
+                {task.unidades && task.unidades.length > 0 ? (
+                  <UnidadChips
+                    unidades={task.unidades}
+                    max={3}
+                    className="pt-0.5"
+                  />
+                ) : null}
               </div>
             </div>
 
             {/* Right: assignee (foto + grado) + due date + Remind button */}
             <div
+              data-row-action
               className="flex flex-wrap items-center justify-between gap-3 lg:justify-end"
-              onClick={(e) => e.stopPropagation()}
             >
               <div className="flex min-w-0 items-center gap-2">
-                <ResponsableAvatar
-                  size="sm"
-                  userId={task.userId}
-                  name={task.assigneeName}
-                  image={task.assigneeImage}
-                  cedula={task.assigneeCedula}
-                  grado={task.assigneeGrado}
-                  componente={task.assigneeComponente}
-                  unidad={task.assigneeUnidad}
-                  showHoverCard
-                />
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1">
-                    {task.assigneeInsignia && (
-                      <img
-                        src={task.assigneeInsignia}
-                        alt={task.assigneeGrado ?? ""}
-                        className="h-3.5 w-auto shrink-0 object-contain"
+                <ResponsableTarjeta
+                  responsable={getTaskResponsableDisplay(task)}
+                  triggerClassName="flex min-w-0 items-center gap-2 rounded-md px-1 py-0.5 hover:bg-muted/60"
+                >
+                  <PersonaFoto
+                    size="sm"
+                    userId={task.userId}
+                    personaId={task.responsablePersonaId}
+                    esExterno={isResponsableExterno(task)}
+                    name={task.assigneeName}
+                    fotoUrl={task.assigneeFotoUrl}
+                    image={task.assigneeImage}
+                    cedula={task.assigneeCedula}
+                  />
+                  <div className="min-w-0 text-left">
+                    <div className="flex items-center gap-1">
+                      {task.assigneeInsignia && (
+                        <img
+                          src={task.assigneeInsignia}
+                          alt={task.assigneeGrado ?? ""}
+                          className="h-3.5 w-auto shrink-0 object-contain"
+                        />
+                      )}
+                      <PersonaNombre
+                        grado={task.assigneeGrado}
+                        apellidos={task.assigneeApellidos}
+                        nombres={task.assigneeNombres}
+                        nombreCompleto={task.assigneeName}
+                        cedula={task.assigneeCedula}
+                        tieneCedula={Boolean(
+                          task.assigneeCedula ||
+                          task.assigneeGrado ||
+                          task.assigneeApellidos ||
+                          task.assigneeNombres ||
+                          task.responsablePersonaId,
+                        )}
+                        fallback="Sin nombre"
+                        className="max-w-52 text-xs font-medium text-foreground"
                       />
+                    </div>
+                    {task.assigneeUnidad && (
+                      <p className="max-w-52 truncate text-[11px] text-muted-foreground">
+                        {task.assigneeUnidad}
+                      </p>
                     )}
-                    <p className="max-w-44 truncate text-xs font-medium text-foreground">
-                      {task.assigneeGrado ? `${task.assigneeGrado} ` : ""}
-                      {task.assigneeName ?? "Sin nombre"}
-                    </p>
                   </div>
-                  {task.assigneeUnidad && (
-                    <p className="max-w-44 truncate text-[11px] text-muted-foreground">
-                      {task.assigneeUnidad}
-                    </p>
-                  )}
-                </div>
+                </ResponsableTarjeta>
               </div>
 
               <div className="flex items-center gap-2">
@@ -210,7 +270,7 @@ export function MyTasksDelegatedView({
                     size="sm"
                     disabled={sendingId === task.id}
                     onClick={() => void handleRemind(task)}
-                    className="h-7 gap-1.5 px-2.5 text-xs"
+                    className="h-auto min-h-11 shrink-0 gap-1.5 whitespace-nowrap px-3 text-xs xl:h-7 xl:min-h-0 xl:px-2.5"
                   >
                     <Bell className="size-3.5" />
                     <span>

@@ -11,6 +11,7 @@ export type BoardFilters = {
   dueDate: string[] | null;
   startDate?: string[] | null;
   labels: string[] | null;
+  granUnidad?: string[] | null;
   customFields: Record<string, string[]> | null;
   negated?: string[] | null;
 };
@@ -24,6 +25,7 @@ const DEFAULT_FILTERS: BoardFilters = {
   dueDate: null,
   startDate: null,
   labels: null,
+  granUnidad: null,
   customFields: null,
 };
 
@@ -34,6 +36,7 @@ const FILTER_KEYS: Array<keyof BoardFilters> = [
   "dueDate",
   "startDate",
   "labels",
+  "granUnidad",
   "customFields",
 ];
 

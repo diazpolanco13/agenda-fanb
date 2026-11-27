@@ -37,7 +37,7 @@ export default function ProjectCrumbSelect({
           <Button
             variant="ghost"
             size="xs"
-            className="h-7 justify-between gap-2.5 px-2 text-xs text-foreground"
+            className="min-h-11 xl:min-h-0 xl:h-7 justify-between gap-2.5 px-2 text-xs text-foreground"
           />
         }
       >

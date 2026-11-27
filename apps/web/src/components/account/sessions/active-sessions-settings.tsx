@@ -56,6 +56,7 @@ export function ActiveSessionsSettings() {
             type="button"
             variant="outline"
             size="sm"
+            className="min-h-11 xl:min-h-8"
             onClick={() => setConfirmOthers(true)}
           >
             {t("settings:securityPage.sessions.revokeOthers")}

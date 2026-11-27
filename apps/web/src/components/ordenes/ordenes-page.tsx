@@ -7,17 +7,19 @@ import {
   Stamp,
   Tablet,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ConfidentialityBadge,
   type ConfidentialityLevel,
 } from "@/components/confidentiality/confidentiality-badge";
-import {
-  abbreviateMilitaryRank,
-  formatCaracasDueStatus,
-  stripRankPrefix,
-} from "@/components/executive/rank-format";
-import { ResponsableAvatar } from "@/components/responsable-avatar";
+import { formatCaracasDueStatus } from "@/components/executive/rank-format";
+import { UnidadChips } from "@/components/grandes-unidades/unidad-chips";
+import { ResponsableContactActions } from "@/components/responsables/responsable-contact-actions";
+import { ResponsableTarjeta } from "@/components/responsables/responsable-tarjeta";
+import { ResponsableTypeBadge } from "@/components/responsables/responsable-type-badge";
+import { toResponsableDisplay } from "@/components/responsables/responsable-utils";
+import { PersonaFoto } from "@/components/shared/persona-foto";
+import { PersonaNombre } from "@/components/shared/persona-nombre";
 import TaskDetailsSheet from "@/components/task/task-details-sheet";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -41,10 +43,10 @@ import {
 } from "@/components/ui/table";
 import type {
   OrderClosureStatus,
-  OrderItem,
   OrderOrigin,
   OrderSemaforo,
 } from "@/fetchers/ordenes";
+import { useGrandesUnidades } from "@/hooks/queries/grandes-unidades/use-grandes-unidades";
 import { useOrdenes } from "@/hooks/queries/ordenes/use-ordenes";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { cn } from "@/lib/cn";
@@ -52,6 +54,7 @@ import { getPriorityIcon } from "@/lib/priority";
 
 type OrdenesPageProps = {
   workspaceId: string;
+  initialGranUnidadId?: string;
 };
 
 const CLOSURE_STATUS_LABELS: Record<OrderClosureStatus, string> = {
@@ -121,16 +124,10 @@ function isRestrictedConfidentiality(
   return level === "reservada" || level === "confidencial";
 }
 
-function formatResponsableDisplay(order: OrderItem): string | null {
-  const resp = order.responsable;
-  if (!resp) return null;
-  const shortRank =
-    resp.gradoCorto ?? abbreviateMilitaryRank(resp.grado) ?? null;
-  const cleanName = stripRankPrefix(resp.name) || resp.name;
-  return shortRank ? `${shortRank} ${cleanName}` : cleanName;
-}
-
-export function OrdenesPage({ workspaceId }: OrdenesPageProps) {
+export function OrdenesPage({
+  workspaceId,
+  initialGranUnidadId,
+}: OrdenesPageProps) {
   const navigate = useNavigate();
   const [searchInput, setSearchInput] = useState("");
   const debouncedSearch = useDebouncedValue(searchInput, 250);
@@ -138,14 +135,27 @@ export function OrdenesPage({ workspaceId }: OrdenesPageProps) {
     OrderClosureStatus | "all"
   >("all");
   const [originFilter, setOriginFilter] = useState<OrderOrigin | "all">("all");
+  const [granUnidadFilter, setGranUnidadFilter] = useState<string>(
+    initialGranUnidadId ?? "all",
+  );
+  useEffect(() => {
+    setGranUnidadFilter(initialGranUnidadId ?? "all");
+  }, [initialGranUnidadId]);
   const [activeDetailTask, setActiveDetailTask] = useState<{
     id: string;
     projectId: string;
   } | null>(null);
 
+  const grandesUnidadesQuery = useGrandesUnidades(workspaceId);
+  const grandesUnidades = grandesUnidadesQuery.data?.unidades ?? [];
+  const selectedGranUnidad = grandesUnidades.find(
+    (u) => u.id === granUnidadFilter,
+  );
+
   const ordersQuery = useOrdenes(workspaceId, {
     closureStatus: closureFilter === "all" ? undefined : closureFilter,
     origin: originFilter === "all" ? undefined : originFilter,
+    granUnidadId: granUnidadFilter === "all" ? undefined : granUnidadFilter,
     search: debouncedSearch || undefined,
   });
 
@@ -256,7 +266,7 @@ export function OrdenesPage({ workspaceId }: OrdenesPageProps) {
 
       <section
         aria-label="Indicadores de órdenes"
-        className="grid grid-cols-2 gap-3 lg:grid-cols-4"
+        className="grid grid-cols-2 gap-3 xl:grid-cols-4"
       >
         {ordersQuery.isLoading && !ordersQuery.data
           ? [1, 2, 3, 4].map((item) => (
@@ -316,7 +326,7 @@ export function OrdenesPage({ workspaceId }: OrdenesPageProps) {
           />
         </div>
 
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
+        <div className="grid grid-cols-1 gap-2 sm:flex sm:shrink-0 sm:flex-wrap">
           <div className="sm:w-44">
             <Select
               value={closureFilter}
@@ -380,6 +390,36 @@ export function OrdenesPage({ workspaceId }: OrdenesPageProps) {
               </SelectContent>
             </Select>
           </div>
+
+          <div className="sm:w-48">
+            <Select
+              value={granUnidadFilter}
+              onValueChange={(value) => {
+                if (value) setGranUnidadFilter(value);
+              }}
+            >
+              <SelectTrigger
+                aria-label="Filtrar por gran unidad"
+                data-testid="ordenes-filtro-unidad"
+              >
+                <SelectValue>
+                  {granUnidadFilter === "all"
+                    ? "Gran unidad: Todas"
+                    : selectedGranUnidad
+                      ? `${selectedGranUnidad.sigla} · ${selectedGranUnidad.nombre}`
+                      : "Gran unidad"}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Gran unidad: Todas</SelectItem>
+                {grandesUnidades.map((unidad) => (
+                  <SelectItem key={unidad.id} value={unidad.id}>
+                    {unidad.sigla} · {unidad.nombre}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
       </section>
 
@@ -393,6 +433,7 @@ export function OrdenesPage({ workspaceId }: OrdenesPageProps) {
             type="button"
             size="xs"
             variant="outline"
+            className="min-h-11 xl:min-h-8"
             onClick={() => void ordersQuery.refetch()}
           >
             Reintentar
@@ -421,7 +462,7 @@ export function OrdenesPage({ workspaceId }: OrdenesPageProps) {
         </div>
       ) : (
         <>
-          <div className="hidden overflow-hidden rounded-xl border border-border/80 bg-card md:block">
+          <div className="hidden overflow-x-auto rounded-xl border border-border/80 bg-card xl:block">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -441,7 +482,6 @@ export function OrdenesPage({ workspaceId }: OrdenesPageProps) {
                   );
                   const semaforo = SEMAFORO_CLASSES[order.semaforo];
                   const closure = getClosureMeta(order.orderClosureStatus);
-                  const respLabel = formatResponsableDisplay(order);
                   const ticketCode =
                     order.number != null
                       ? `${order.projectSlug}-${order.number}`
@@ -488,27 +528,73 @@ export function OrdenesPage({ workspaceId }: OrdenesPageProps) {
                               />
                             ) : null}
                           </div>
+                          <UnidadChips unidades={order.unidades} max={3} />
                         </div>
                       </TableCell>
 
                       <TableCell>
                         {order.responsable ? (
-                          <div className="flex min-w-0 items-center gap-2">
-                            <ResponsableAvatar
-                              assigned
-                              userId={order.responsable.userId}
-                              name={order.responsable.name}
-                              image={order.responsable.fotoUrl}
-                              cedula={order.responsable.cedula}
-                              grado={order.responsable.grado}
-                              componente={order.responsable.componente}
-                              unidad={order.responsable.unidad}
-                              size="sm"
-                              showHoverCard
-                            />
-                            <span className="max-w-44 truncate text-xs text-foreground">
-                              {respLabel}
-                            </span>
+                          <div className="flex min-w-0 flex-col gap-1.5">
+                            <div className="flex min-w-0 items-center gap-2">
+                              <ResponsableTarjeta
+                                responsable={toResponsableDisplay(
+                                  order.responsable,
+                                )}
+                                workspaceId={workspaceId}
+                                triggerClassName="flex min-w-0 items-center gap-2 rounded-md px-1 py-0.5 hover:bg-muted/60"
+                              >
+                                <PersonaFoto
+                                  userId={order.responsable.userId}
+                                  personaId={order.responsable.personaId}
+                                  esExterno={Boolean(
+                                    order.responsable.esExterno,
+                                  )}
+                                  name={order.responsable.name}
+                                  fotoUrl={order.responsable.fotoUrl}
+                                  image={order.responsable.fotoUrl}
+                                  cedula={order.responsable.cedula}
+                                  size="sm"
+                                />
+                                <div className="min-w-0 flex-1 space-y-0.5 text-left">
+                                  <PersonaNombre
+                                    grado={order.responsable.grado}
+                                    apellidos={order.responsable.apellidos}
+                                    nombres={order.responsable.nombres}
+                                    nombreCompleto={order.responsable.name}
+                                    cedula={order.responsable.cedula}
+                                    tieneCedula={Boolean(
+                                      order.responsable.cedula ||
+                                      order.responsable.grado ||
+                                      order.responsable.apellidos ||
+                                      order.responsable.nombres ||
+                                      order.responsable.personaId,
+                                    )}
+                                    className="max-w-52 text-xs text-foreground"
+                                  />
+                                  <ResponsableTypeBadge
+                                    esExterno={Boolean(
+                                      order.responsable.esExterno,
+                                    )}
+                                    compact
+                                    className="text-[10px]"
+                                  />
+                                </div>
+                              </ResponsableTarjeta>
+                            </div>
+                            {order.responsable.telefono ||
+                            order.responsable.correo ? (
+                              <ResponsableContactActions
+                                personaId={order.responsable.personaId}
+                                workspaceId={workspaceId}
+                                esExterno={Boolean(order.responsable.esExterno)}
+                                name={order.responsable.name}
+                                telefono={order.responsable.telefono}
+                                correo={order.responsable.correo}
+                                compact
+                                canEditContact={false}
+                                canInvite={false}
+                              />
+                            ) : null}
                           </div>
                         ) : (
                           <span className="text-xs text-muted-foreground">
@@ -561,6 +647,7 @@ export function OrdenesPage({ workspaceId }: OrdenesPageProps) {
                             type="button"
                             size="xs"
                             variant="outline"
+                            className="min-h-11 xl:min-h-8"
                             onClick={() =>
                               setActiveDetailTask({
                                 id: order.id,
@@ -578,7 +665,7 @@ export function OrdenesPage({ workspaceId }: OrdenesPageProps) {
                               taskId: order.id,
                             }}
                             aria-label={`Abrir ${order.title} en página completa`}
-                            className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                            className="inline-flex size-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground xl:size-8"
                           >
                             <ExternalLink className="size-3.5" />
                           </Link>
@@ -591,7 +678,7 @@ export function OrdenesPage({ workspaceId }: OrdenesPageProps) {
             </Table>
           </div>
 
-          <ul className="space-y-3 md:hidden">
+          <ul className="space-y-3 xl:hidden">
             {ordenes.map((order) => {
               const due = formatCaracasDueStatus(
                 order.dueDate,
@@ -599,7 +686,6 @@ export function OrdenesPage({ workspaceId }: OrdenesPageProps) {
               );
               const semaforo = SEMAFORO_CLASSES[order.semaforo];
               const closure = getClosureMeta(order.orderClosureStatus);
-              const respLabel = formatResponsableDisplay(order);
 
               return (
                 <li
@@ -644,42 +730,82 @@ export function OrdenesPage({ workspaceId }: OrdenesPageProps) {
                         ? ` · ${order.projectSlug}-${order.number}`
                         : ""}
                     </p>
+                    <UnidadChips unidades={order.unidades} max={3} />
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                    {order.responsable ? (
-                      <div className="flex min-w-0 items-center gap-2">
-                        <ResponsableAvatar
-                          assigned
-                          userId={order.responsable.userId}
-                          name={order.responsable.name}
-                          image={order.responsable.fotoUrl}
-                          cedula={order.responsable.cedula}
-                          grado={order.responsable.grado}
-                          componente={order.responsable.componente}
-                          unidad={order.responsable.unidad}
-                          size="sm"
+                  <div className="space-y-2 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      {order.responsable ? (
+                        <ResponsableTarjeta
+                          responsable={toResponsableDisplay(order.responsable)}
+                          workspaceId={workspaceId}
+                          triggerClassName="flex min-w-0 flex-wrap items-center gap-2 rounded-md px-1 py-0.5 hover:bg-muted/60"
+                        >
+                          <PersonaFoto
+                            userId={order.responsable.userId}
+                            personaId={order.responsable.personaId}
+                            esExterno={Boolean(order.responsable.esExterno)}
+                            name={order.responsable.name}
+                            fotoUrl={order.responsable.fotoUrl}
+                            image={order.responsable.fotoUrl}
+                            cedula={order.responsable.cedula}
+                            size="sm"
+                          />
+                          <PersonaNombre
+                            grado={order.responsable.grado}
+                            apellidos={order.responsable.apellidos}
+                            nombres={order.responsable.nombres}
+                            nombreCompleto={order.responsable.name}
+                            cedula={order.responsable.cedula}
+                            tieneCedula={Boolean(
+                              order.responsable.cedula ||
+                              order.responsable.grado ||
+                              order.responsable.apellidos ||
+                              order.responsable.nombres ||
+                              order.responsable.personaId,
+                            )}
+                            className="max-w-48 text-foreground/90"
+                          />
+                          <ResponsableTypeBadge
+                            esExterno={Boolean(order.responsable.esExterno)}
+                            compact
+                            className="text-[10px]"
+                          />
+                        </ResponsableTarjeta>
+                      ) : (
+                        <span className="text-muted-foreground">
+                          Sin asignar
+                        </span>
+                      )}
+
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            "size-2 shrink-0 rounded-full",
+                            semaforo.dot,
+                          )}
                         />
-                        <span className="truncate text-foreground/90">
-                          {respLabel}
+                        <span className={cn("tabular-nums", semaforo.text)}>
+                          {due.label}
                         </span>
                       </div>
-                    ) : (
-                      <span className="text-muted-foreground">Sin asignar</span>
-                    )}
-
-                    <div className="flex items-center gap-1.5">
-                      <span
-                        aria-hidden="true"
-                        className={cn(
-                          "size-2 shrink-0 rounded-full",
-                          semaforo.dot,
-                        )}
-                      />
-                      <span className={cn("tabular-nums", semaforo.text)}>
-                        {due.label}
-                      </span>
                     </div>
+
+                    {order.responsable &&
+                    (order.responsable.telefono || order.responsable.correo) ? (
+                      <ResponsableContactActions
+                        personaId={order.responsable.personaId}
+                        workspaceId={workspaceId}
+                        esExterno={Boolean(order.responsable.esExterno)}
+                        name={order.responsable.name}
+                        telefono={order.responsable.telefono}
+                        correo={order.responsable.correo}
+                        compact
+                        canEditContact={false}
+                        canInvite={false}
+                      />
+                    ) : null}
                   </div>
 
                   <div className="space-y-1">
@@ -695,7 +821,7 @@ export function OrdenesPage({ workspaceId }: OrdenesPageProps) {
                       type="button"
                       size="sm"
                       variant="outline"
-                      className="w-full sm:w-auto"
+                      className="min-h-11 flex-1 sm:w-auto sm:flex-none xl:min-h-9"
                       onClick={() =>
                         setActiveDetailTask({
                           id: order.id,
@@ -705,6 +831,18 @@ export function OrdenesPage({ workspaceId }: OrdenesPageProps) {
                     >
                       Ver / Gestionar
                     </Button>
+                    <Link
+                      to="/dashboard/workspace/$workspaceId/project/$projectId/task/$taskId"
+                      params={{
+                        workspaceId,
+                        projectId: order.projectId,
+                        taskId: order.id,
+                      }}
+                      aria-label={`Abrir ${order.title} en página completa`}
+                      className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg border border-input bg-popover text-muted-foreground transition-colors hover:bg-accent hover:text-foreground xl:size-9"
+                    >
+                      <ExternalLink className="size-4" />
+                    </Link>
                   </div>
                 </li>
               );

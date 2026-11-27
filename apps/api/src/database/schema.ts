@@ -58,6 +58,11 @@ export const userTable = pgTable("user", {
   emailVerificationRequired: boolean("email_verification_required")
     .default(false)
     .notNull(),
+  lastActiveAt: timestamp("last_active_at", { mode: "date" }),
+  // Tras una contraseña temporal del admin: obliga a cambiarla al entrar.
+  debeCambiarContrasena: boolean("debe_cambiar_contrasena")
+    .default(false)
+    .notNull(),
 });
 
 export const sessionTable = pgTable(
@@ -248,6 +253,12 @@ export const instanceRoleTable = pgTable("instance_role", {
     .array()
     .notNull()
     .default(sql`'{}'`),
+  veConfidencial: boolean("ve_confidencial").default(false).notNull(),
+  apruebaOrdenes: boolean("aprueba_ordenes").default(false).notNull(),
+  recibeEscalamiento: boolean("recibe_escalamiento").default(false).notNull(),
+  restringidoAAsignadas: boolean("restringido_a_asignadas")
+    .default(false)
+    .notNull(),
   createdAt: timestamp("created_at", { mode: "date" })
     .default(utcNow)
     .notNull(),
@@ -281,6 +292,9 @@ export const instanceSettingsTable = pgTable("instance_settings", {
     .array()
     .notNull()
     .default(sql`'{}'`),
+  vapidPublicKey: text("vapid_public_key"),
+  vapidPrivateKeyEncrypted: text("vapid_private_key_encrypted"),
+  vapidSubject: text("vapid_subject"),
   updatedAt: timestamp("updated_at", { mode: "date" })
     .default(utcNow)
     .$onUpdate(() => new Date())
@@ -687,6 +701,152 @@ export const calendarFeedTable = pgTable(
   (table) => [index("calendar_feed_project_id_idx").on(table.projectId)],
 );
 
+export const granUnidadTable = pgTable(
+  "gran_unidad",
+  {
+    id: text("id")
+      .$defaultFn(() => createId())
+      .primaryKey(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaceTable.id, {
+        onDelete: "cascade",
+        onUpdate: "cascade",
+      }),
+    nombre: text("nombre").notNull(),
+    sigla: text("sigla").notNull(),
+    color: text("color").notNull().default("#4B5D3A"),
+    insignia: text("insignia"),
+    orden: integer("orden").notNull().default(0),
+    archivadaEn: timestamp("archivada_en", { mode: "date" }),
+    createdAt: timestamp("created_at", { mode: "date" })
+      .default(utcNow)
+      .notNull(),
+    updatedAt: timestamp("updated_at", { mode: "date" })
+      .default(utcNow)
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    unique("gran_unidad_ws_sigla_unique").on(table.workspaceId, table.sigla),
+    index("gran_unidad_workspace_orden_idx").on(table.workspaceId, table.orden),
+  ],
+);
+
+export const ejeAccionTable = pgTable(
+  "eje_accion",
+  {
+    id: text("id")
+      .$defaultFn(() => createId())
+      .primaryKey(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaceTable.id, {
+        onDelete: "cascade",
+        onUpdate: "cascade",
+      }),
+    nombre: text("nombre").notNull(),
+    descripcion: text("descripcion"),
+    color: text("color").notNull().default("#475569"),
+    orden: integer("orden").notNull().default(0),
+    archivadoEn: timestamp("archivado_en", { mode: "date" }),
+    createdAt: timestamp("created_at", { mode: "date" })
+      .default(utcNow)
+      .notNull(),
+    updatedAt: timestamp("updated_at", { mode: "date" })
+      .default(utcNow)
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    unique("eje_accion_ws_nombre_unique").on(table.workspaceId, table.nombre),
+    index("eje_accion_ws_orden_idx").on(table.workspaceId, table.orden),
+  ],
+);
+
+export const estadoAvanceUnidadTable = pgTable(
+  "estado_avance_unidad",
+  {
+    id: text("id")
+      .$defaultFn(() => createId())
+      .primaryKey(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaceTable.id, {
+        onDelete: "cascade",
+        onUpdate: "cascade",
+      }),
+    nombre: text("nombre").notNull(),
+    color: text("color").notNull().default("#64748B"),
+    cuentaComoCumplido: boolean("cuenta_como_cumplido")
+      .notNull()
+      .default(false),
+    excluirDePromedio: boolean("excluir_de_promedio").notNull().default(false),
+    porcentajePorDefecto: integer("porcentaje_por_defecto"),
+    orden: integer("orden").notNull().default(0),
+    archivadoEn: timestamp("archivado_en", { mode: "date" }),
+    createdAt: timestamp("created_at", { mode: "date" })
+      .default(utcNow)
+      .notNull(),
+    updatedAt: timestamp("updated_at", { mode: "date" })
+      .default(utcNow)
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    unique("estado_avance_unidad_ws_nombre_unique").on(
+      table.workspaceId,
+      table.nombre,
+    ),
+    index("estado_avance_unidad_ws_orden_idx").on(
+      table.workspaceId,
+      table.orden,
+    ),
+  ],
+);
+
+export const objetivoMinisterialTable = pgTable(
+  "objetivo_ministerial",
+  {
+    id: text("id")
+      .$defaultFn(() => createId())
+      .primaryKey(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaceTable.id, {
+        onDelete: "cascade",
+        onUpdate: "cascade",
+      }),
+    projectId: text("project_id").references(() => projectTable.id, {
+      onDelete: "cascade",
+      onUpdate: "cascade",
+    }),
+    ejeId: text("eje_id").references(() => ejeAccionTable.id, {
+      onDelete: "set null",
+      onUpdate: "cascade",
+    }),
+    ejeAccion: text("eje_accion").notNull(),
+    objetivo: text("objetivo").notNull(),
+    orden: integer("orden").notNull().default(0),
+    archivadoEn: timestamp("archivado_en", { mode: "date" }),
+    createdAt: timestamp("created_at", { mode: "date" })
+      .default(utcNow)
+      .notNull(),
+    updatedAt: timestamp("updated_at", { mode: "date" })
+      .default(utcNow)
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    index("objetivo_ministerial_ws_project_idx").on(
+      table.workspaceId,
+      table.projectId,
+      table.orden,
+    ),
+    index("objetivo_ministerial_eje_id_idx").on(table.ejeId),
+  ],
+);
+
 export const taskTable = pgTable(
   "task",
   {
@@ -705,6 +865,13 @@ export const taskTable = pgTable(
       onDelete: "set null",
       onUpdate: "cascade",
     }),
+    responsablePersonaId: text("responsable_persona_id").references(
+      () => personaSigefanbTable.id,
+      {
+        onDelete: "set null",
+        onUpdate: "cascade",
+      },
+    ),
     createdBy: text("created_by").references(() => userTable.id, {
       onDelete: "set null",
       onUpdate: "cascade",
@@ -749,6 +916,19 @@ export const taskTable = pgTable(
     }),
     orderReviewComment: text("order_review_comment"),
     orderSealHash: text("order_seal_hash"),
+    objetivoId: text("objetivo_id").references(
+      () => objetivoMinisterialTable.id,
+      {
+        onDelete: "set null",
+        onUpdate: "cascade",
+      },
+    ),
+    ejeId: text("eje_id").references(() => ejeAccionTable.id, {
+      onDelete: "set null",
+      onUpdate: "cascade",
+    }),
+    ejeAccion: text("eje_accion"),
+    objetivoEstrategico: text("objetivo_estrategico"),
     createdAt: timestamp("created_at", { mode: "date" })
       .default(utcNow)
       .notNull(),
@@ -766,12 +946,61 @@ export const taskTable = pgTable(
       ),
     index("task_dueDate_idx").on(table.dueDate),
     index("task_assigneeId_idx").on(table.userId),
+    index("task_responsable_persona_id_idx").on(table.responsablePersonaId),
     index("task_createdBy_idx").on(table.createdBy),
     index("task_columnId_idx").on(table.columnId),
     index("task_is_order_idx").on(table.isOrder),
     index("task_order_folio_idx").on(table.orderFolio),
     index("task_confidentiality_idx").on(table.confidentialityLevel),
+    index("task_objetivo_id_idx").on(table.objetivoId),
+    index("task_eje_id_idx").on(table.ejeId),
+    index("task_eje_accion_idx").on(table.ejeAccion),
     unique("task_project_number_unique").on(table.projectId, table.number),
+  ],
+);
+
+export const tareaUnidadTable = pgTable(
+  "tarea_unidad",
+  {
+    id: text("id")
+      .$defaultFn(() => createId())
+      .primaryKey(),
+    taskId: text("task_id")
+      .notNull()
+      .references(() => taskTable.id, {
+        onDelete: "cascade",
+        onUpdate: "cascade",
+      }),
+    granUnidadId: text("gran_unidad_id")
+      .notNull()
+      .references(() => granUnidadTable.id, {
+        onDelete: "cascade",
+        onUpdate: "cascade",
+      }),
+    estadoId: text("estado_id").references(() => estadoAvanceUnidadTable.id, {
+      onDelete: "set null",
+      onUpdate: "cascade",
+    }),
+    estado: text("estado").notNull().default(""),
+    porcentaje: integer("porcentaje").notNull().default(0),
+    nota: text("nota"),
+    actualizadoPor: text("actualizado_por").references(() => userTable.id, {
+      onDelete: "set null",
+      onUpdate: "cascade",
+    }),
+    actualizadoEn: timestamp("actualizado_en", { mode: "date" })
+      .default(utcNow)
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    unique("tarea_unidad_task_gran_unidad_unique").on(
+      table.taskId,
+      table.granUnidadId,
+    ),
+    index("tarea_unidad_task_id_idx").on(table.taskId),
+    index("tarea_unidad_gran_unidad_id_idx").on(table.granUnidadId),
+    index("tarea_unidad_estado_id_idx").on(table.estadoId),
   ],
 );
 
@@ -1714,10 +1943,17 @@ export const militarPerfilTable = pgTable(
       }),
     cedula: text("cedula").notNull(),
     nacionalidad: text("nacionalidad"),
+    nombres: text("nombres"),
+    apellidos: text("apellidos"),
     grado: text("grado"),
+    categoria: text("categoria"),
     componente: text("componente"),
     unidad: text("unidad"),
+    cargo: text("cargo"),
     sexo: text("sexo"),
+    telefono: text("telefono"),
+    correo: text("correo"),
+    origenBd: text("origen_bd"),
     pendiente: boolean("pendiente").default(false).notNull(),
     sincronizadoEn: timestamp("sincronizado_en", { mode: "date" }),
     createdAt: timestamp("created_at", { mode: "date" })
@@ -1729,6 +1965,47 @@ export const militarPerfilTable = pgTable(
       .notNull(),
   },
   (table) => [uniqueIndex("militar_perfil_cedula_idx").on(table.cedula)],
+);
+
+// Directorio institucional de personal SIGEFANB (puede estar asignado sin cuenta AGENDA).
+export const personaSigefanbTable = pgTable(
+  "persona_sigefanb",
+  {
+    id: text("id")
+      .$defaultFn(() => createId())
+      .primaryKey(),
+    cedula: text("cedula").notNull(),
+    nacionalidad: text("nacionalidad").notNull().default("V"),
+    nombreCompleto: text("nombre_completo").notNull(),
+    nombres: text("nombres"),
+    apellidos: text("apellidos"),
+    grado: text("grado"),
+    categoria: text("categoria"),
+    componente: text("componente"),
+    unidad: text("unidad"),
+    cargo: text("cargo"),
+    sexo: text("sexo"),
+    fotoUrl: text("foto_url"),
+    telefono: text("telefono"),
+    correo: text("correo"),
+    origenBd: text("origen_bd"),
+    userId: text("user_id").references(() => userTable.id, {
+      onDelete: "set null",
+      onUpdate: "cascade",
+    }),
+    sincronizadoEn: timestamp("sincronizado_en", { mode: "date" }),
+    createdAt: timestamp("created_at", { mode: "date" })
+      .default(utcNow)
+      .notNull(),
+    updatedAt: timestamp("updated_at", { mode: "date" })
+      .default(utcNow)
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("persona_sigefanb_cedula_uidx").on(table.cedula),
+    index("persona_sigefanb_user_id_idx").on(table.userId),
+  ],
 );
 
 // Actas borrador de discursos o reuniones para revisión y aprobación en lote.
@@ -1788,7 +2065,8 @@ export const userUiPreferenceTable = pgTable("user_ui_preference", {
       onUpdate: "cascade",
     }),
   fontScale: text("font_scale").notNull().default("normal"),
-  highContrast: boolean("high_contrast").notNull().default(false),
+  // null = el usuario no eligió; se aplica el ajuste institucional.
+  highContrast: boolean("high_contrast"),
   reduceMotion: text("reduce_motion").notNull().default("system"),
   createdAt: timestamp("created_at", { mode: "date" })
     .default(utcNow)
@@ -1879,9 +2157,7 @@ export const agendaNtfySubscriptionTable = pgTable(
       .$onUpdate(() => new Date())
       .notNull(),
   },
-  (table) => [
-    index("agenda_ntfy_subscription_enabled_idx").on(table.enabled),
-  ],
+  (table) => [index("agenda_ntfy_subscription_enabled_idx").on(table.enabled)],
 );
 
 // Contador secuencial por espacio de trabajo y año para folios ORD-YYYY-NNNN.
@@ -1925,7 +2201,9 @@ export const orderEscalationSentTable = pgTable(
         onDelete: "cascade",
         onUpdate: "cascade",
       }),
-    level: text("level").notNull(), // 't0_jefe_despacho' | 't48_ministro'
+    level: text("level").notNull(),
+    levelNombre: text("level_nombre"),
+    horasUmbral: integer("horas_umbral"),
     recipientUserId: text("recipient_user_id")
       .notNull()
       .references(() => userTable.id, {
@@ -1964,7 +2242,10 @@ export const dailyBriefSentTable = pgTable(
         onUpdate: "cascade",
       }),
     dateKey: text("date_key").notNull(),
-    channels: text("channels").array().notNull().default(sql`'{}'`),
+    channels: text("channels")
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
     sentAt: timestamp("sent_at", { mode: "date" }).default(utcNow).notNull(),
   },
   (table) => [
@@ -1975,4 +2256,117 @@ export const dailyBriefSentTable = pgTable(
     ),
     index("daily_brief_sent_date_idx").on(table.dateKey),
   ],
+);
+
+// Suscripciones Web Push (PWA) por dispositivo y usuario.
+export const pushSubscriptionTable = pgTable(
+  "push_subscription",
+  {
+    id: text("id")
+      .$defaultFn(() => createId())
+      .primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => userTable.id, {
+        onDelete: "cascade",
+        onUpdate: "cascade",
+      }),
+    endpoint: text("endpoint").notNull().unique(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    userAgent: text("user_agent"),
+    createdAt: timestamp("created_at", { mode: "date" })
+      .default(utcNow)
+      .notNull(),
+  },
+  (table) => [index("push_subscription_user_id_idx").on(table.userId)],
+);
+
+// Configuración institucional y operativa clave/valor tipada (global o por espacio).
+export const ajusteInstitucionalTable = pgTable(
+  "ajuste_institucional",
+  {
+    id: text("id")
+      .$defaultFn(() => createId())
+      .primaryKey(),
+    workspaceId: text("workspace_id").references(() => workspaceTable.id, {
+      onDelete: "cascade",
+      onUpdate: "cascade",
+    }),
+    clave: text("clave").notNull(),
+    tipo: text("tipo").default("texto").notNull(),
+    valor: jsonb("valor").$type<unknown>().notNull(),
+    descripcion: text("descripcion"),
+    orden: integer("orden").default(0).notNull(),
+    activo: boolean("activo").default(true).notNull(),
+    updatedBy: text("updated_by").references(() => userTable.id, {
+      onDelete: "set null",
+      onUpdate: "cascade",
+    }),
+    createdAt: timestamp("created_at", { mode: "date" })
+      .default(utcNow)
+      .notNull(),
+    updatedAt: timestamp("updated_at", { mode: "date" })
+      .default(utcNow)
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    index("ajuste_institucional_workspace_idx").on(table.workspaceId),
+    index("ajuste_institucional_clave_idx").on(table.clave),
+    uniqueIndex("ajuste_institucional_instance_clave_uidx")
+      .on(table.clave)
+      .where(sql`${table.workspaceId} is null`),
+    uniqueIndex("ajuste_institucional_ws_clave_uidx")
+      .on(table.workspaceId, table.clave)
+      .where(sql`${table.workspaceId} is not null`),
+  ],
+);
+
+// Catálogo administrable de grados y abreviaturas institucionales.
+export const gradoCatalogoTable = pgTable(
+  "grado_catalogo",
+  {
+    id: text("id")
+      .$defaultFn(() => createId())
+      .primaryKey(),
+    nombre: text("nombre").notNull(),
+    nombreNormalizado: text("nombre_normalizado").notNull().unique(),
+    abreviatura: text("abreviatura").notNull(),
+    categoria: text("categoria"),
+    familia: text("familia"),
+    orden: integer("orden").default(0).notNull(),
+    activo: boolean("activo").default(true).notNull(),
+    createdAt: timestamp("created_at", { mode: "date" })
+      .default(utcNow)
+      .notNull(),
+    updatedAt: timestamp("updated_at", { mode: "date" })
+      .default(utcNow)
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [index("grado_catalogo_orden_idx").on(table.orden)],
+);
+
+// Catálogo administrable de componentes institucionales.
+export const componenteCatalogoTable = pgTable(
+  "componente_catalogo",
+  {
+    id: text("id")
+      .$defaultFn(() => createId())
+      .primaryKey(),
+    codigo: text("codigo").notNull().unique(),
+    nombre: text("nombre").notNull(),
+    logoUrl: text("logo_url"),
+    orden: integer("orden").default(0).notNull(),
+    activo: boolean("activo").default(true).notNull(),
+    createdAt: timestamp("created_at", { mode: "date" })
+      .default(utcNow)
+      .notNull(),
+    updatedAt: timestamp("updated_at", { mode: "date" })
+      .default(utcNow)
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [index("componente_catalogo_orden_idx").on(table.orden)],
 );

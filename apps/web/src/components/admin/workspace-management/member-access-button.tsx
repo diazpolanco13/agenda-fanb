@@ -41,7 +41,7 @@ export function MemberAccessButton({
       type="button"
       variant="outline"
       size="sm"
-      className="sm:w-full"
+      className="min-h-11 sm:w-full xl:min-h-8"
       aria-label={t("settings:adminWorkspaces.members.editAccess", {
         name,
         access: accessLabel,

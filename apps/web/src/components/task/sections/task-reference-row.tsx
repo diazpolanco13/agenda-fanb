@@ -34,7 +34,7 @@ export function TaskReferenceRow({
         type="button"
         onClick={onOpen}
         className={cn(
-          "min-w-0 flex-1 text-left text-[13px] outline-none focus-visible:underline max-sm:line-clamp-2 sm:truncate",
+          "min-h-11 xl:min-h-8 min-w-0 flex-1 py-1.5 xl:py-1 text-left text-[13px] outline-none focus-visible:underline max-sm:line-clamp-2 sm:truncate",
           done
             ? "text-muted-foreground line-through"
             : "text-foreground/85 group-hover:text-foreground",

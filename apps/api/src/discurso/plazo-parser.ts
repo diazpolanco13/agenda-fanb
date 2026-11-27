@@ -1,3 +1,5 @@
+import { getDateKeyInTimeZone } from "../institucion/timezone";
+import { getCachedDefaultTimeZone } from "../institucion/zona-horaria";
 import type { DiscursoPrioridad } from "./types";
 
 export type PlazoParseResult = {
@@ -5,9 +7,6 @@ export type PlazoParseResult = {
   textoDetectado: string | null;
   prioridadSugerida?: DiscursoPrioridad;
 };
-
-// Venezuela utiliza UTC-4 fijo sin horario de verano.
-const CARACAS_OFFSET_MS = -4 * 60 * 60 * 1000;
 
 const MESES: Record<string, number> = {
   enero: 1,
@@ -67,14 +66,15 @@ type FechaParts = {
   dayOfWeek: number; // 0-6 (domingo=0)
 };
 
-function toCaracasParts(date: Date): FechaParts {
-  const shifted = new Date(date.getTime() + CARACAS_OFFSET_MS);
-  return {
-    year: shifted.getUTCFullYear(),
-    month: shifted.getUTCMonth() + 1,
-    day: shifted.getUTCDate(),
-    dayOfWeek: shifted.getUTCDay(),
-  };
+function toTimeZoneParts(date: Date, timeZone?: string | null): FechaParts {
+  const tz = timeZone ?? getCachedDefaultTimeZone();
+  const dateKey = getDateKeyInTimeZone(date, tz);
+  const [yStr, mStr, dStr] = dateKey.split("-");
+  const year = Number.parseInt(yStr ?? "1970", 10);
+  const month = Number.parseInt(mStr ?? "1", 10);
+  const day = Number.parseInt(dStr ?? "1", 10);
+  const dayOfWeek = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+  return { year, month, day, dayOfWeek };
 }
 
 function formatFechaIso(year: number, month: number, day: number): string {
@@ -147,18 +147,19 @@ function diffDays(from: FechaParts, to: FechaParts): number {
 }
 
 /**
- * Interpreta expresiones de plazo en español venezolano usando `America/Caracas` (UTC-4).
+ * Interpreta expresiones de plazo en español usando la zona horaria configurada.
  */
 export function parsePlazoEspanol(
   texto: string,
   fechaBase: Date = new Date(),
+  timeZone?: string | null,
 ): PlazoParseResult {
   const source = texto.trim();
   if (!source) {
     return { fechaIso: null, textoDetectado: null };
   }
 
-  const base = toCaracasParts(fechaBase);
+  const base = toTimeZoneParts(fechaBase, timeZone);
 
   // 1. ISO explícito: YYYY-MM-DD
   const isoMatch = source.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);

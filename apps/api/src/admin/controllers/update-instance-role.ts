@@ -7,6 +7,7 @@ import db from "../../database";
 import { instanceRoleTable, userTable } from "../../database/schema";
 import type { AdminAuditRequest } from "../audit/admin-audit-request";
 import { invalidateInstanceSettings } from "../../instance-settings/get-instance-settings";
+import { invalidateRoleCapabilitiesCache } from "../../roles/capabilities";
 import { recordAdminAction } from "../audit/record-admin-action";
 import { assertRoleNameAvailable } from "../roles/assert-role-name-available";
 import { findInstanceRole } from "../roles/find-instance-role";
@@ -15,6 +16,10 @@ import { lockInstanceRole } from "../roles/lock-instance-role";
 type UpdateInstanceRoleInput = {
   name: string;
   permissions: CustomRolePermission[];
+  veConfidencial?: boolean;
+  apruebaOrdenes?: boolean;
+  recibeEscalamiento?: boolean;
+  restringidoAAsignadas?: boolean;
 };
 
 /** Rename a role or change its permissions. Users keep it across a rename. */
@@ -30,7 +35,22 @@ async function updateInstanceRole(
 
     await tx
       .update(instanceRoleTable)
-      .set(input)
+      .set({
+        name: input.name,
+        permissions: input.permissions,
+        ...(input.veConfidencial !== undefined
+          ? { veConfidencial: input.veConfidencial }
+          : {}),
+        ...(input.apruebaOrdenes !== undefined
+          ? { apruebaOrdenes: input.apruebaOrdenes }
+          : {}),
+        ...(input.recibeEscalamiento !== undefined
+          ? { recibeEscalamiento: input.recibeEscalamiento }
+          : {}),
+        ...(input.restringidoAAsignadas !== undefined
+          ? { restringidoAAsignadas: input.restringidoAAsignadas }
+          : {}),
+      })
       .where(eq(instanceRoleTable.id, roleId));
     if (renamed) {
       const roles = sql`string_to_array(${userTable.role}, ',')`;
@@ -70,6 +90,7 @@ async function updateInstanceRole(
   });
   // The cached default role is held by name.
   invalidateInstanceSettings();
+  invalidateRoleCapabilitiesCache();
   return updated;
 }
 

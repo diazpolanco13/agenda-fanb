@@ -36,7 +36,7 @@ export default function WeekdayPicker({
           key={day}
           value={String(day)}
           aria-label={formatWeekday(day, i18n.language)}
-          className="flex-1 text-xs data-pressed:bg-primary data-pressed:text-primary-foreground dark:data-pressed:bg-primary"
+          className="min-h-11 xl:min-h-8 flex-1 text-xs data-pressed:bg-primary data-pressed:text-primary-foreground dark:data-pressed:bg-primary"
         >
           {formatWeekday(day, i18n.language, "narrow")}
         </ToggleGroupItem>

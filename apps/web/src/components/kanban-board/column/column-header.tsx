@@ -6,6 +6,7 @@ import CreateTaskModal from "@/components/shared/modals/create-task-modal";
 import { useUpdateTask } from "@/hooks/mutations/task/use-update-task";
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 import { getColumnIcon } from "@/lib/column";
+import { getStatusDisplayLabel } from "@/lib/i18n/domain";
 import { toast } from "@/lib/toast";
 import useProjectStore from "@/store/project";
 import type { ProjectWithTasks } from "@/types/project";
@@ -57,13 +58,16 @@ export function ColumnHeader({
   };
 
   return (
-    <div className="flex h-8 items-center justify-between gap-2">
+    <div className="flex min-h-11 items-center justify-between gap-2 xl:h-8 xl:min-h-0">
       <div className="flex min-w-0 items-center gap-2">
         <span className="text-chip-icon">
           {getColumnIcon(column.id, column.isFinal, column.icon)}
         </span>
-        <span className="truncate font-medium text-[13px] text-board-title leading-5">
-          {column.name}
+        <span
+          title={getStatusDisplayLabel(column.id, column.name)}
+          className="truncate font-medium text-[13px] text-board-title leading-5"
+        >
+          {getStatusDisplayLabel(column.id, column.name)}
         </span>
         <span className="text-board-id text-xs tabular-nums">
           {column.tasks.length}
@@ -76,7 +80,7 @@ export function ColumnHeader({
             type="button"
             disabled={disableCollectionActions}
             onClick={() => setIsArchiveModalOpen(true)}
-            className="flex size-6 cursor-pointer items-center justify-center rounded-md text-chip-icon transition-colors hover:bg-chip-hover hover:text-board-title"
+            className="flex size-11 cursor-pointer items-center justify-center rounded-md text-chip-icon transition-colors hover:bg-chip-hover hover:text-board-title xl:size-6"
             title={t("tasks:listView.archiveAllTooltip")}
             aria-label={t("tasks:listView.archiveAllTooltip")}
           >
@@ -87,7 +91,7 @@ export function ColumnHeader({
           <button
             type="button"
             onClick={() => setIsTaskModalOpen(true)}
-            className="flex size-6 cursor-pointer items-center justify-center rounded-md text-chip-icon transition-colors hover:bg-chip-hover hover:text-board-title"
+            className="flex size-11 cursor-pointer items-center justify-center rounded-md text-chip-icon transition-colors hover:bg-chip-hover hover:text-board-title xl:size-6"
             title={t("tasks:kanban.addTask")}
           >
             <Plus className="size-3.5" />

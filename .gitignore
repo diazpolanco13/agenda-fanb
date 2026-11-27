@@ -62,3 +62,37 @@ apps/web/.tanstack/
 # TypeScript incremental build state
 *.tsbuildinfo
 .vitest/
+
+
+# --- AGENDA: secretos, respaldos y artefactos locales ---
+# Los ejemplos (.env.example, .env.sample, apps/api/.env.test.example)
+# y los placeholders de Kaneo (apps/web/.env.development, .env.production) sí se versionan.
+.env
+.env.local
+.env.*.local
+*.pem
+
+# Credenciales del entorno de despliegue (nunca versionar)
+CREDENCIAL*.txt
+*CREDENCIAL*.txt
+ASISTENTE-CREDENCIAL.txt
+QA-CREDENCIAL.txt
+
+# Respaldos y volcados de base de datos
+*.sql.gz
+*.dump
+*.pgdump
+respaldos/
+
+# Hojas de cálculo con datos operativos
+*.xlsx
+*.xls
+
+# Capturas de QA, sesiones y artefactos locales
+capturas/
+**/capturas/
+**/playwright/.auth/
+**/.playwright-auth/
+*.har
+apps/api/.releases/
+**/.releases/

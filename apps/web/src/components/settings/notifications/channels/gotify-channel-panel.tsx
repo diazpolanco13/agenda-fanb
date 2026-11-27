@@ -63,6 +63,7 @@ export function GotifyChannelPanel({
         >
           <Input
             autoComplete="off"
+            className="[&_input]:min-h-11 xl:[&_input]:min-h-8"
             id={serverUrlId}
             onChange={(event) => setServerUrl(event.target.value)}
             placeholder={t(
@@ -86,6 +87,7 @@ export function GotifyChannelPanel({
         >
           <Input
             autoComplete="off"
+            className="[&_input]:min-h-11 xl:[&_input]:min-h-8"
             id={tokenId}
             onChange={(event) => setToken(event.target.value)}
             placeholder={t("settings:notificationsPage.gotifyTokenPlaceholder")}

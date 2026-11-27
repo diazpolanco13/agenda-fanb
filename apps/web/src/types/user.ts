@@ -2,6 +2,7 @@ import type { User as BetterAuthUser } from "better-auth/types";
 
 export type MilitarProfile = {
   cedula: string;
+  cedulaEnmascarada?: string;
   nacionalidad: string | null;
   grado: string | null;
   componente: string | null;

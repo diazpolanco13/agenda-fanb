@@ -70,6 +70,15 @@ it.each(["grid", "agenda", "overflow"])(
       );
     }
     const parentButton = screen.getByText("Parent").closest("button");
+    if (view === "grid") {
+      const chip = screen.getByTestId("calendar-subtasks-count");
+      expect(parentButton).toContainElement(chip);
+      expect(chip).toHaveTextContent("+1");
+      expect(chip).toHaveAttribute("title", "Child");
+      fireEvent.click(chip);
+      expect(onOpenTask).toHaveBeenCalledWith("parent");
+      return;
+    }
     expect(parentButton).toContainElement(screen.getByText("Child"));
     fireEvent.click(screen.getByText("Child"));
     expect(onOpenTask).toHaveBeenCalledWith("parent");

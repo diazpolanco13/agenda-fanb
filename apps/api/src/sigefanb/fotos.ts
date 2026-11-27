@@ -108,7 +108,11 @@ function toSigefanbUnavailableError(
   context: string,
   error: unknown,
 ): SigefanbUnavailableError {
-  const detail = error instanceof Error ? error.message : "Error desconocido";
+  const rawDetail =
+    error instanceof Error ? error.message : "Error desconocido";
+  const detail = rawDetail
+    .replace(/\/api\/sigefanb\/foto\/\d+/g, "/api/sigefanb/foto/[redacted]")
+    .replace(/\b\d{6,10}\b/g, (digits) => `••••${digits.slice(-4)}`);
   console.error(`Error S3 SIGEFANB (${context}):`, detail);
   return new SigefanbUnavailableError(
     "Servicio de fotos SIGEFANB temporalmente no disponible",
@@ -119,6 +123,7 @@ async function listFirstKey(
   client: S3Client,
   bucket: string,
   prefix: string,
+  sourceLabel: string,
 ): Promise<string | null> {
   try {
     const response = await client.send(
@@ -138,7 +143,7 @@ async function listFirstKey(
     );
     return items[0]?.Key ?? null;
   } catch (error) {
-    throw toSigefanbUnavailableError(`list ${prefix}`, error);
+    throw toSigefanbUnavailableError(`list ${sourceLabel}`, error);
   }
 }
 
@@ -201,6 +206,7 @@ async function resolveFotoKey(
     client,
     config.bucket,
     `fondo-blanco/nexus-iris-ipsfa/military/${cedula}/foto_`,
+    "ipsfa",
   );
   if (ipsfaKey) return ipsfaKey;
 
@@ -209,6 +215,7 @@ async function resolveFotoKey(
     client,
     config.bucket,
     `fondo-blanco/manuales/${cedula}-`,
+    "manuales",
   );
   if (manualKey) return manualKey;
 
@@ -217,7 +224,7 @@ async function resolveFotoKey(
   if (componentPrefixes.length > 0) {
     const auditoriaMatches = await Promise.all(
       componentPrefixes.map((prefix) =>
-        listFirstKey(client, config.bucket, `${prefix}${cedula}-`),
+        listFirstKey(client, config.bucket, `${prefix}${cedula}-`, "auditoria"),
       ),
     );
     const auditoriaKey = auditoriaMatches.find((k) => k !== null);
@@ -230,11 +237,13 @@ async function resolveFotoKey(
       client,
       config.bucket,
       `fondo-blanco/nexus-iris-saime/person/V-${cedula}/`,
+      "saime-v",
     ),
     listFirstKey(
       client,
       config.bucket,
       `fondo-blanco/nexus-iris-saime/person/E-${cedula}/`,
+      "saime-e",
     ),
   ]);
   return saimeV ?? saimeE ?? null;
@@ -280,7 +289,7 @@ async function fetchObjectByKey(
     if (isS3NotFoundError(error)) {
       return null;
     }
-    throw toSigefanbUnavailableError(`get ${key}`, error);
+    throw toSigefanbUnavailableError("get-object", error);
   }
 }
 

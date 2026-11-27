@@ -9,6 +9,7 @@ import { memo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
 import { getColumnIcon } from "@/lib/column";
+import { getStatusDisplayLabel } from "@/lib/i18n/domain";
 import { EASE_OUT } from "@/lib/motion";
 import type { SubtaskRow } from "@/lib/subtask-tree";
 import type { ProjectWithTasks } from "@/types/project";
@@ -67,11 +68,11 @@ const ListColumnSection = memo(function ListColumnSection({
   return (
     <div
       className={cn(
-        "border-b border-border/50 transition-colors duration-150 overflow-auto",
+        "min-w-0 max-w-full overflow-x-auto border-b border-border/50 transition-colors duration-150",
         showDropIndicator && "border-l-4 border-l-ring bg-accent/35",
       )}
     >
-      <div className="flex items-center justify-between py-2 px-4 bg-muted/35 border-b border-border/50">
+      <div className="flex items-center justify-between border-b border-border/50 bg-muted/35 px-4 py-1.5 xl:py-2">
         <button
           type="button"
           onClick={() => {
@@ -79,7 +80,7 @@ const ListColumnSection = memo(function ListColumnSection({
             onToggle(column.id);
           }}
           aria-expanded={isExpanded}
-          className="touch-hitbox relative flex items-center gap-2 text-sm font-medium text-foreground hover:text-foreground transition-colors"
+          className="touch-hitbox relative flex min-h-11 items-center gap-2 text-sm font-medium text-foreground transition-colors hover:text-foreground xl:min-h-0"
         >
           <ChevronRight
             className={cn(
@@ -90,7 +91,9 @@ const ListColumnSection = memo(function ListColumnSection({
           <div className="flex items-center gap-2 h-4">
             {getColumnIcon(column.id, column.isFinal, column.icon)}
             <div className="flex items-center gap-1">
-              <span className="mt-1 mr-1">{column.name}</span>
+              <span className="mt-1 mr-1">
+                {getStatusDisplayLabel(column.id, column.name)}
+              </span>
               <span className="text-xs text-muted-foreground mt-0.5">
                 {column.tasks.length}
               </span>
@@ -98,15 +101,15 @@ const ListColumnSection = memo(function ListColumnSection({
           </div>
         </button>
 
-        <div className="flex items-center gap-1 pointer-coarse:gap-6">
+        <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={() => onAddTask(column.id)}
-            className="touch-hitbox relative p-1 hover:bg-accent rounded text-muted-foreground hover:text-foreground transition-colors"
+            className="touch-hitbox relative inline-flex size-11 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground xl:size-7"
             title={t("tasks:listView.addTask")}
             aria-label={t("tasks:listView.addTask")}
           >
-            <Plus className="w-3 h-3" />
+            <Plus className="size-3.5 xl:size-3" />
           </button>
 
           {column.isFinal && column.tasks.length > 0 && (
@@ -114,11 +117,11 @@ const ListColumnSection = memo(function ListColumnSection({
               type="button"
               disabled={disableCollectionActions}
               onClick={() => onArchive(column)}
-              className="touch-hitbox relative p-1 hover:bg-accent rounded text-muted-foreground hover:text-foreground transition-colors"
+              className="touch-hitbox relative inline-flex size-11 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground xl:size-7"
               title={t("tasks:listView.archiveAllTooltip")}
               aria-label={t("tasks:listView.archiveAllTooltip")}
             >
-              <Archive className="w-3 h-3" />
+              <Archive className="size-3.5 xl:size-3" />
             </button>
           )}
         </div>

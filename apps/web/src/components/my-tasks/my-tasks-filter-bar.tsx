@@ -1,5 +1,6 @@
-import { Bookmark, BookmarkPlus, Search, Trash2, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { Search, SlidersHorizontal, X } from "lucide-react";
+import type * as React from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -8,21 +9,25 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import {
-  Select,
-  SelectItem,
-  SelectPopup,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+  Sheet,
+  SheetClose,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetPanel,
+  SheetPopup,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import type { SavedFilter } from "@/fetchers/user/saved-filters";
 import {
   useCreateSavedFilter,
   useDeleteSavedFilter,
   useSavedFilters,
 } from "@/hooks/queries/user/use-saved-filters";
-import { cn } from "@/lib/cn";
 import { toast } from "@/lib/toast";
 import {
+  countActivePanelFilters,
   DEFAULT_MY_TASKS_FILTERS,
   hasActiveFilters,
   type MyTasksFilterState,
@@ -31,8 +36,11 @@ import {
   type MyTasksViewMode,
   type TaskLike,
 } from "./my-tasks-filters";
-
-type OptionItem = { id: string; name: string };
+import {
+  type FilterOptionItem,
+  MyTasksFiltersPanel,
+  type UnitFilterOptionItem,
+} from "./my-tasks-filters-panel";
 
 type MyTasksFilterBarProps = {
   workspaceId: string;
@@ -43,18 +51,22 @@ type MyTasksFilterBarProps = {
   filters: MyTasksFilterState;
   onFiltersChange: (next: MyTasksFilterState) => void;
   tasks: readonly TaskLike[];
-  workspaces?: ReadonlyArray<OptionItem>;
+  workspaces?: ReadonlyArray<FilterOptionItem>;
+  unidades?: ReadonlyArray<UnitFilterOptionItem>;
 };
 
-const GROUP_BY_OPTIONS: ReadonlyArray<{ value: MyTasksGroupBy; label: string }> =
-  [
-    { value: "dueDate", label: "Fecha" },
-    { value: "project", label: "Proyecto" },
-    { value: "priority", label: "Prioridad" },
-    { value: "status", label: "Estado" },
-  ];
+const GROUP_BY_OPTIONS: ReadonlyArray<{
+  value: MyTasksGroupBy;
+  label: string;
+}> = [
+  { value: "dueDate", label: "Fecha" },
+  { value: "granUnidad", label: "Gran Unidad" },
+  { value: "project", label: "Proyecto" },
+  { value: "priority", label: "Prioridad" },
+  { value: "status", label: "Estado" },
+];
 
-const PRIORITY_OPTIONS = [
+const PRIORITY_OPTIONS: ReadonlyArray<FilterOptionItem> = [
   { id: "all", name: "Todas las prioridades" },
   { id: "urgent", name: "Urgente" },
   { id: "high", name: "Alta" },
@@ -62,6 +74,42 @@ const PRIORITY_OPTIONS = [
   { id: "low", name: "Baja" },
   { id: "no-priority", name: "Sin prioridad" },
 ];
+
+const COMPACT_FILTERS_QUERY = "(max-width: 1023px)";
+
+function useIsCompactFiltersViewport() {
+  const [isCompact, setIsCompact] = useState(() => {
+    if (
+      typeof window === "undefined" ||
+      typeof window.matchMedia !== "function"
+    ) {
+      return false;
+    }
+    return window.matchMedia(COMPACT_FILTERS_QUERY).matches;
+  });
+
+  useEffect(() => {
+    if (
+      typeof window === "undefined" ||
+      typeof window.matchMedia !== "function"
+    ) {
+      return;
+    }
+    const mql = window.matchMedia(COMPACT_FILTERS_QUERY);
+    const update = () => setIsCompact(mql.matches);
+    update();
+    mql.addEventListener("change", update);
+    return () => mql.removeEventListener("change", update);
+  }, []);
+
+  return isCompact;
+}
+
+type ActiveChip = {
+  key: string;
+  label: string;
+  onRemove: () => void;
+};
 
 export function MyTasksFilterBar({
   workspaceId,
@@ -73,15 +121,16 @@ export function MyTasksFilterBar({
   onFiltersChange,
   tasks,
   workspaces = [],
+  unidades = [],
 }: MyTasksFilterBarProps) {
   const filterScope = scope === "delegated" ? "delegated" : "my-tasks";
   const { data: savedFilters = [] } = useSavedFilters(workspaceId, filterScope);
   const { mutateAsync: createFilter, isPending: savingFilter } =
     useCreateSavedFilter();
   const { mutateAsync: deleteFilter } = useDeleteSavedFilter(workspaceId);
-  const [saveOpen, setSaveOpen] = useState(false);
-  const [savedMenuOpen, setSavedMenuOpen] = useState(false);
+  const [panelOpen, setPanelOpen] = useState(false);
   const [presetName, setPresetName] = useState("");
+  const isCompactViewport = useIsCompactFiltersViewport();
 
   const projects = useMemo(() => {
     const map = new Map<string, string>();
@@ -109,7 +158,35 @@ export function MyTasksFilterBar({
     return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
   }, [tasks]);
 
+  const unitOptions = useMemo<UnitFilterOptionItem[]>(() => {
+    const map = new Map<string, UnitFilterOptionItem>();
+    for (const u of unidades) {
+      map.set(u.id, u);
+    }
+    for (const task of tasks) {
+      for (const u of task.unidades ?? []) {
+        if (!map.has(u.granUnidadId)) {
+          map.set(u.granUnidadId, {
+            id: u.granUnidadId,
+            sigla: u.sigla,
+            nombre: u.nombre,
+            color: u.color,
+          });
+        }
+      }
+    }
+    return [...map.values()];
+  }, [unidades, tasks]);
+
   const active = hasActiveFilters(filters);
+  const panelFilterCount = countActivePanelFilters(filters);
+
+  const clearAllFilters = () => {
+    onFiltersChange({
+      ...DEFAULT_MY_TASKS_FILTERS,
+      segment: filters.segment,
+    });
+  };
 
   const handleSavePreset = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -124,7 +201,6 @@ export function MyTasksFilterBar({
       });
       toast.success(`Filtro guardado: ${trimmed}`);
       setPresetName("");
-      setSaveOpen(false);
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "No se pudo guardar el filtro",
@@ -143,6 +219,8 @@ export function MyTasksFilterBar({
       priority: typeof raw.priority === "string" ? raw.priority : "all",
       status: typeof raw.status === "string" ? raw.status : "all",
       labelId: typeof raw.labelId === "string" ? raw.labelId : "all",
+      granUnidadId:
+        typeof raw.granUnidadId === "string" ? raw.granUnidadId : "all",
       allWorkspaces: Boolean(raw.allWorkspaces),
       workspaceFilterId:
         typeof raw.workspaceFilterId === "string"
@@ -153,333 +231,268 @@ export function MyTasksFilterBar({
     if (raw.groupBy) {
       onGroupByChange(raw.groupBy);
     }
-    setSavedMenuOpen(false);
+    setPanelOpen(false);
   };
 
+  const handleDeleteSavedFilter = (id: string) => {
+    void deleteFilter(id).catch(() =>
+      toast.error("No se pudo eliminar el filtro"),
+    );
+  };
+
+  const activeChips = useMemo<ActiveChip[]>(() => {
+    const chips: ActiveChip[] = [];
+
+    if (filters.search.trim()) {
+      chips.push({
+        key: "search",
+        label: `Búsqueda: ${filters.search.trim()}`,
+        onRemove: () => onFiltersChange({ ...filters, search: "" }),
+      });
+    }
+
+    if (filters.projectId !== "all") {
+      const name =
+        projects.find((p) => p.id === filters.projectId)?.name ??
+        filters.projectId;
+      chips.push({
+        key: "project",
+        label: `Proyecto: ${name}`,
+        onRemove: () => onFiltersChange({ ...filters, projectId: "all" }),
+      });
+    }
+
+    if (filters.priority !== "all") {
+      const name =
+        PRIORITY_OPTIONS.find((p) => p.id === filters.priority)?.name ??
+        filters.priority;
+      chips.push({
+        key: "priority",
+        label: `Prioridad: ${name}`,
+        onRemove: () => onFiltersChange({ ...filters, priority: "all" }),
+      });
+    }
+
+    if (filters.status !== "all") {
+      const name =
+        statuses.find((s) => s.id === filters.status)?.name ?? filters.status;
+      chips.push({
+        key: "status",
+        label: `Estado: ${name}`,
+        onRemove: () => onFiltersChange({ ...filters, status: "all" }),
+      });
+    }
+
+    if (filters.granUnidadId !== "all") {
+      const label =
+        filters.granUnidadId === "__none__"
+          ? "Sin unidad"
+          : (unitOptions.find((u) => u.id === filters.granUnidadId)?.sigla ??
+            filters.granUnidadId);
+      chips.push({
+        key: "granUnidad",
+        label: `Unidad: ${label}`,
+        onRemove: () => onFiltersChange({ ...filters, granUnidadId: "all" }),
+      });
+    }
+
+    if (filters.labelId !== "all") {
+      chips.push({
+        key: "label",
+        label: `Etiqueta: ${filters.labelId}`,
+        onRemove: () => onFiltersChange({ ...filters, labelId: "all" }),
+      });
+    }
+
+    if (filters.allWorkspaces || filters.workspaceFilterId !== "all") {
+      const label =
+        filters.workspaceFilterId === "all"
+          ? "Todos los espacios"
+          : (workspaces.find((w) => w.id === filters.workspaceFilterId)?.name ??
+            "Otro espacio");
+      chips.push({
+        key: "workspace",
+        label: `Espacio: ${label}`,
+        onRemove: () =>
+          onFiltersChange({
+            ...filters,
+            allWorkspaces: false,
+            workspaceFilterId: "all",
+          }),
+      });
+    }
+
+    return chips;
+  }, [filters, onFiltersChange, projects, statuses, unitOptions, workspaces]);
+
+  const triggerButton = (
+    <Button
+      type="button"
+      variant={panelFilterCount > 0 ? "secondary" : "outline"}
+      size="sm"
+      data-testid="my-tasks-filters-trigger"
+      aria-label={
+        panelFilterCount > 0
+          ? `Filtros (${panelFilterCount} activos)`
+          : "Filtros"
+      }
+      className="h-11 min-h-11 shrink-0 gap-1.5 whitespace-nowrap px-3 text-xs font-medium xl:h-8 xl:min-h-8"
+    >
+      <SlidersHorizontal className="size-4 xl:size-3.5" />
+      <span>Filtros</span>
+      {panelFilterCount > 0 && (
+        <span
+          data-testid="my-tasks-filters-count"
+          className="inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 py-0.5 text-[11px] font-semibold leading-none tabular-nums text-primary-foreground"
+        >
+          {panelFilterCount}
+        </span>
+      )}
+    </Button>
+  );
+
+  const panelContent = (
+    <MyTasksFiltersPanel
+      scope={scope}
+      viewMode={viewMode}
+      groupBy={groupBy}
+      onGroupByChange={onGroupByChange}
+      filters={filters}
+      onFiltersChange={onFiltersChange}
+      projects={projects}
+      statuses={statuses}
+      labels={labels}
+      unidades={unitOptions}
+      workspaces={workspaces}
+      savedFilters={savedFilters}
+      savingFilter={savingFilter}
+      presetName={presetName}
+      onPresetNameChange={setPresetName}
+      onSavePreset={handleSavePreset}
+      onApplySavedFilter={applySavedFilter}
+      onDeleteSavedFilter={handleDeleteSavedFilter}
+      priorityOptions={PRIORITY_OPTIONS}
+      groupByOptions={GROUP_BY_OPTIONS}
+    />
+  );
+
   return (
-    <div className="flex flex-wrap items-center gap-2 border-border/60 border-b bg-background px-4 py-2 sm:px-5">
-      <div className="relative min-w-44 flex-1 sm:max-w-xs">
-        <Search className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-2.5 size-3.5 text-muted-foreground" />
-        <Input
-          type="search"
-          value={filters.search}
-          onChange={(e) =>
-            onFiltersChange({ ...filters, search: e.target.value })
-          }
-          placeholder="Buscar por título, código, proyecto..."
-          aria-label="Buscar tareas"
-          className="h-8 pl-8 text-xs"
-        />
-      </div>
-
-      <div className="flex flex-wrap items-center gap-1.5">
-        <Select
-          value={filters.projectId}
-          onValueChange={(value) =>
-            onFiltersChange({ ...filters, projectId: value || "all" })
-          }
-        >
-          <SelectTrigger
-            size="sm"
-            aria-label="Filtrar por proyecto"
-            className="h-8 w-auto min-w-28 text-xs"
-          >
-            <SelectValue placeholder="Proyecto">
-              {filters.projectId === "all"
-                ? "Proyecto"
-                : (projects.find((p) => p.id === filters.projectId)?.name ??
-                  "Proyecto")}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectPopup>
-            <SelectItem value="all">Todos los proyectos</SelectItem>
-            {projects.map((p) => (
-              <SelectItem key={p.id} value={p.id}>
-                {p.name}
-              </SelectItem>
-            ))}
-          </SelectPopup>
-        </Select>
-
-        <Select
-          value={filters.priority}
-          onValueChange={(value) =>
-            onFiltersChange({ ...filters, priority: value || "all" })
-          }
-        >
-          <SelectTrigger
-            size="sm"
-            aria-label="Filtrar por prioridad"
-            className="h-8 w-auto min-w-26 text-xs"
-          >
-            <SelectValue placeholder="Prioridad">
-              {filters.priority === "all"
-                ? "Prioridad"
-                : (PRIORITY_OPTIONS.find((p) => p.id === filters.priority)
-                    ?.name ?? "Prioridad")}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectPopup>
-            {PRIORITY_OPTIONS.map((p) => (
-              <SelectItem key={p.id} value={p.id}>
-                {p.name}
-              </SelectItem>
-            ))}
-          </SelectPopup>
-        </Select>
-
-        <Select
-          value={filters.status}
-          onValueChange={(value) =>
-            onFiltersChange({ ...filters, status: value || "all" })
-          }
-        >
-          <SelectTrigger
-            size="sm"
-            aria-label="Filtrar por estado"
-            className="h-8 w-auto min-w-24 text-xs"
-          >
-            <SelectValue placeholder="Estado">
-              {filters.status === "all"
-                ? "Estado"
-                : (statuses.find((s) => s.id === filters.status)?.name ??
-                  "Estado")}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectPopup>
-            <SelectItem value="all">Todos los estados</SelectItem>
-            {statuses.map((s) => (
-              <SelectItem key={s.id} value={s.id}>
-                {s.name}
-              </SelectItem>
-            ))}
-          </SelectPopup>
-        </Select>
-
-        {labels.length > 0 && (
-          <Select
-            value={filters.labelId}
-            onValueChange={(value) =>
-              onFiltersChange({ ...filters, labelId: value || "all" })
+    <div className="flex flex-col gap-2 border-border/60 border-b bg-background px-4 py-2 sm:px-5">
+      <div className="flex flex-nowrap items-center gap-2">
+        <div className="relative min-w-0 flex-1">
+          <Search className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-3 z-10 size-4 text-muted-foreground xl:size-3.5" />
+          <Input
+            type="search"
+            value={filters.search}
+            onChange={(e) =>
+              onFiltersChange({ ...filters, search: e.target.value })
             }
-          >
-            <SelectTrigger
-              size="sm"
-              aria-label="Filtrar por etiqueta"
-              className="h-8 w-auto min-w-24 text-xs"
-            >
-              <SelectValue placeholder="Etiqueta">
-                {filters.labelId === "all" ? "Etiqueta" : filters.labelId}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectPopup>
-              <SelectItem value="all">Todas las etiquetas</SelectItem>
-              {labels.map((l) => (
-                <SelectItem key={l.id} value={l.id}>
-                  {l.name}
-                </SelectItem>
-              ))}
-            </SelectPopup>
-          </Select>
-        )}
+            placeholder="Buscar por título, código, proyecto..."
+            aria-label="Buscar tareas"
+            className="h-11 min-h-11 items-center pl-8 text-sm xl:h-8 xl:min-h-8 xl:text-xs"
+          />
+        </div>
 
-        {workspaces.length > 1 && (
-          <Select
-            value={filters.allWorkspaces ? filters.workspaceFilterId : "current"}
-            onValueChange={(value) => {
-              if (!value || value === "current") {
-                onFiltersChange({
-                  ...filters,
-                  allWorkspaces: false,
-                  workspaceFilterId: "all",
-                });
-              } else {
-                onFiltersChange({
-                  ...filters,
-                  allWorkspaces: true,
-                  workspaceFilterId: value,
-                });
-              }
-            }}
-          >
-            <SelectTrigger
-              size="sm"
-              aria-label="Filtrar por espacio"
-              className="h-8 w-auto min-w-28 text-xs"
-            >
-              <SelectValue placeholder="Espacio">
-                {!filters.allWorkspaces
-                  ? "Este espacio"
-                  : filters.workspaceFilterId === "all"
-                    ? "Todos los espacios"
-                    : (workspaces.find((w) => w.id === filters.workspaceFilterId)
-                        ?.name ?? "Espacio")}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectPopup>
-              <SelectItem value="current">Este espacio</SelectItem>
-              <SelectItem value="all">Todos los espacios</SelectItem>
-              {workspaces.map((w) => (
-                <SelectItem key={w.id} value={w.id}>
-                  {w.name}
-                </SelectItem>
-              ))}
-            </SelectPopup>
-          </Select>
-        )}
-
-        {scope === "assigned" && viewMode === "list" && (
-          <Select
-            value={groupBy}
-            onValueChange={(value) =>
-              onGroupByChange((value as MyTasksGroupBy) || "dueDate")
-            }
-          >
-            <SelectTrigger
-              size="sm"
-              aria-label="Agrupar por"
-              className="h-8 w-auto min-w-28 text-xs"
-            >
-              <SelectValue>
-                {`Agrupar: ${GROUP_BY_OPTIONS.find((g) => g.value === groupBy)?.label ?? "Fecha"}`}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectPopup>
-              {GROUP_BY_OPTIONS.map((g) => (
-                <SelectItem key={g.value} value={g.value}>
-                  {g.label}
-                </SelectItem>
-              ))}
-            </SelectPopup>
-          </Select>
-        )}
-      </div>
-
-      <div className="ml-auto flex flex-wrap items-center gap-1.5">
-        <Popover open={savedMenuOpen} onOpenChange={setSavedMenuOpen}>
-          <PopoverTrigger
-            render={
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-8 gap-1.5 text-xs"
-              />
-            }
-          >
-            <Bookmark className="size-3.5" />
-            <span>Guardados</span>
-            {savedFilters.length > 0 && (
-              <span className="rounded-full bg-muted px-1.5 text-[11px] tabular-nums">
-                {savedFilters.length}
-              </span>
-            )}
-          </PopoverTrigger>
-          <PopoverContent align="end" className="w-72 p-2">
-            <p className="px-2 py-1 text-xs font-medium text-muted-foreground">
-              Filtros guardados
-            </p>
-            {savedFilters.length === 0 ? (
-              <p className="px-2 py-3 text-xs text-muted-foreground">
-                No hay filtros guardados todavía.
-              </p>
-            ) : (
-              <div className="mt-1 flex max-h-60 flex-col gap-1 overflow-y-auto">
-                {savedFilters.map((item) => (
-                  <div
-                    key={item.id}
-                    className="flex items-center justify-between gap-1 rounded-md px-2 py-1.5 hover:bg-accent"
+        {isCompactViewport ? (
+          <Sheet open={panelOpen} onOpenChange={setPanelOpen}>
+            <SheetTrigger render={triggerButton} />
+            <SheetPopup side="right" data-testid="my-tasks-filters-sheet">
+              <SheetHeader>
+                <SheetTitle>Filtros</SheetTitle>
+                <SheetDescription className="sr-only">
+                  Filtra, agrupa y guarda vistas de tus tareas
+                </SheetDescription>
+              </SheetHeader>
+              <SheetPanel>{panelContent}</SheetPanel>
+              <SheetFooter>
+                {active && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={clearAllFilters}
+                    className="min-h-11 whitespace-nowrap"
                   >
-                    <button
+                    Limpiar todo
+                  </Button>
+                )}
+                <SheetClose
+                  render={
+                    <Button
                       type="button"
-                      onClick={() => applySavedFilter(item)}
-                      className="min-w-0 flex-1 truncate text-left text-xs font-medium text-foreground"
-                    >
-                      {item.name}
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Eliminar filtro ${item.name}`}
-                      onClick={() => {
-                        void deleteFilter(item.id).catch(() =>
-                          toast.error("No se pudo eliminar el filtro"),
-                        );
-                      }}
-                      className="rounded p-1 text-muted-foreground hover:text-destructive-foreground"
-                    >
-                      <Trash2 className="size-3.5" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </PopoverContent>
-        </Popover>
-
-        <Popover open={saveOpen} onOpenChange={setSaveOpen}>
-          <PopoverTrigger
-            render={
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-8 gap-1.5 text-xs"
-              />
-            }
-          >
-            <BookmarkPlus className="size-3.5" />
-            <span className="hidden sm:inline">Guardar filtro</span>
-          </PopoverTrigger>
-          <PopoverContent align="end" className="w-72 p-3">
-            <form onSubmit={handleSavePreset} className="space-y-2.5">
-              <p className="text-xs font-medium text-foreground">
-                Guardar filtro actual
-              </p>
-              <Input
-                value={presetName}
-                onChange={(e) => setPresetName(e.target.value)}
-                placeholder="Ej. Urgentes esta semana"
-                className="h-8 text-xs"
-                autoFocus
-                maxLength={80}
-              />
-              <div className="flex justify-end gap-1.5">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setSaveOpen(false)}
+                      className="min-h-11 whitespace-nowrap"
+                    />
+                  }
                 >
-                  Cancelar
-                </Button>
-                <Button
-                  type="submit"
-                  size="sm"
-                  disabled={!presetName.trim() || savingFilter}
-                >
-                  Guardar
-                </Button>
+                  Listo
+                </SheetClose>
+              </SheetFooter>
+            </SheetPopup>
+          </Sheet>
+        ) : (
+          <Popover open={panelOpen} onOpenChange={setPanelOpen}>
+            <PopoverTrigger render={triggerButton} />
+            <PopoverContent
+              align="end"
+              data-testid="my-tasks-filters-popover"
+              className="w-[23rem] max-w-[calc(100vw-2rem)] p-0"
+            >
+              <div className="flex items-center justify-between border-border/60 border-b px-4 py-2.5">
+                <span className="text-xs font-semibold text-foreground">
+                  Filtros
+                </span>
+                {active && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={clearAllFilters}
+                    className="h-11 min-h-11 whitespace-nowrap px-2 text-xs text-muted-foreground xl:h-7 xl:min-h-7"
+                  >
+                    Limpiar todo
+                  </Button>
+                )}
               </div>
-            </form>
-          </PopoverContent>
-        </Popover>
+              <div className="max-h-[min(74vh,34rem)] overflow-y-auto p-4">
+                {panelContent}
+              </div>
+            </PopoverContent>
+          </Popover>
+        )}
+      </div>
 
-        {active && (
+      {activeChips.length > 0 && (
+        <div
+          aria-label="Filtros activos"
+          data-testid="my-tasks-active-chips"
+          className="flex flex-wrap items-center gap-1.5"
+        >
+          {activeChips.map((chip) => (
+            <button
+              key={chip.key}
+              type="button"
+              data-testid={`filter-chip-${chip.key}`}
+              aria-label={`Quitar filtro ${chip.label}`}
+              onClick={chip.onRemove}
+              className="inline-flex min-h-11 max-w-full shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-border/80 bg-muted/50 px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring xl:min-h-7 xl:px-2.5 xl:py-0.5"
+            >
+              <span className="max-w-52 truncate">{chip.label}</span>
+              <X className="size-3.5 shrink-0 text-muted-foreground" />
+            </button>
+          ))}
+
           <Button
             type="button"
             variant="ghost"
             size="sm"
-            onClick={() =>
-              onFiltersChange({
-                ...DEFAULT_MY_TASKS_FILTERS,
-                segment: filters.segment,
-              })
-            }
-            className={cn("h-8 gap-1 px-2 text-xs text-muted-foreground")}
+            data-testid="my-tasks-clear-filters"
+            onClick={clearAllFilters}
+            className="h-11 min-h-11 shrink-0 gap-1 whitespace-nowrap px-2.5 text-xs text-muted-foreground xl:h-7 xl:min-h-7"
           >
             <X className="size-3.5" />
-            <span>Limpiar</span>
+            <span>Limpiar todo</span>
           </Button>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

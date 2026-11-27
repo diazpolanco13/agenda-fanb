@@ -22,14 +22,14 @@ function InvitationLinkField({ invitationId }: Props) {
         value={buildInvitationLink(invitationId)}
         readOnly
         aria-label={t("team:invitations.linkLabel")}
-        className="font-mono text-xs"
+        className="font-mono text-xs [&_input]:min-h-11 xl:[&_input]:min-h-8"
         onFocus={(event) => event.currentTarget.select()}
       />
       <Button
         type="button"
         variant="outline"
         size="sm"
-        className="shrink-0 gap-1.5"
+        className="min-h-11 shrink-0 gap-1.5 xl:min-h-8"
         onClick={() => copy(invitationId, inputRef.current)}
       >
         {copied ? (

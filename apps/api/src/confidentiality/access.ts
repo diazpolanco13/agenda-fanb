@@ -6,6 +6,11 @@ import {
   userTable,
   workspaceUserTable,
 } from "../database/schema";
+import {
+  getRoleCapabilitiesMap,
+  resolveRolesHaveCapability,
+  type RoleCapabilities,
+} from "../roles/capabilities";
 import { hasInstanceAdminRole } from "../utils/instance-admin-role";
 import { splitRoles } from "../utils/split-roles";
 
@@ -17,16 +22,16 @@ export const CONFIDENTIALITY_LEVELS = [
 
 export type ConfidentialityLevel = (typeof CONFIDENTIALITY_LEVELS)[number];
 
-const PRIVILEGED_CONFIDENTIAL_ROLES = new Set([
-  "owner",
-  "admin",
-  "ministro",
-  "jefe_despacho",
-]);
-
-export function hasConfidentialRole(role: string | null | undefined): boolean {
+/**
+ * Determina si una cadena de roles tiene acceso confidencial.
+ * Sin mapa de capacidades cargado, solo reconoce roles integrados (`owner`, `admin`).
+ */
+export function hasConfidentialRole(
+  role: string | null | undefined,
+  capabilitiesMap?: ReadonlyMap<string, RoleCapabilities>,
+): boolean {
   const roles = splitRoles(role);
-  return roles.some((item) => PRIVILEGED_CONFIDENTIAL_ROLES.has(item));
+  return resolveRolesHaveCapability(roles, "veConfidencial", capabilitiesMap);
 }
 
 export function normalizeConfidentialityLevel(
@@ -48,7 +53,7 @@ export async function canViewConfidentialInWorkspace(
 ): Promise<boolean> {
   if (!userId || !workspaceId) return false;
 
-  const [userRow, memberRow] = await Promise.all([
+  const [userRow, memberRow, capabilitiesMap] = await Promise.all([
     db
       .select({ role: userTable.role })
       .from(userTable)
@@ -64,18 +69,50 @@ export async function canViewConfidentialInWorkspace(
         ),
       )
       .limit(1),
+    getRoleCapabilitiesMap(),
   ]);
 
   if (hasInstanceAdminRole(userRow[0]?.role)) return true;
   if (!memberRow[0]) return false;
-  return hasConfidentialRole(memberRow[0].role);
+  return resolveRolesHaveCapability(
+    splitRoles(memberRow[0].role),
+    "veConfidencial",
+    capabilitiesMap,
+  );
 }
 
 export async function canApproveOrdersInWorkspace(
   userId: string,
   workspaceId: string,
 ): Promise<boolean> {
-  return canViewConfidentialInWorkspace(userId, workspaceId);
+  if (!userId || !workspaceId) return false;
+
+  const [userRow, memberRow, capabilitiesMap] = await Promise.all([
+    db
+      .select({ role: userTable.role })
+      .from(userTable)
+      .where(eq(userTable.id, userId))
+      .limit(1),
+    db
+      .select({ role: workspaceUserTable.role })
+      .from(workspaceUserTable)
+      .where(
+        and(
+          eq(workspaceUserTable.workspaceId, workspaceId),
+          eq(workspaceUserTable.userId, userId),
+        ),
+      )
+      .limit(1),
+    getRoleCapabilitiesMap(),
+  ]);
+
+  if (hasInstanceAdminRole(userRow[0]?.role)) return true;
+  if (!memberRow[0]) return false;
+  return resolveRolesHaveCapability(
+    splitRoles(memberRow[0].role),
+    "apruebaOrdenes",
+    capabilitiesMap,
+  );
 }
 
 export async function getConfidentialAuthorizedWorkspaceIds(
@@ -83,7 +120,7 @@ export async function getConfidentialAuthorizedWorkspaceIds(
 ): Promise<Set<string>> {
   if (!userId) return new Set();
 
-  const [userRow, memberships] = await Promise.all([
+  const [userRow, memberships, capabilitiesMap] = await Promise.all([
     db
       .select({ role: userTable.role })
       .from(userTable)
@@ -96,12 +133,20 @@ export async function getConfidentialAuthorizedWorkspaceIds(
       })
       .from(workspaceUserTable)
       .where(eq(workspaceUserTable.userId, userId)),
+    getRoleCapabilitiesMap(),
   ]);
 
   const isInstAdmin = hasInstanceAdminRole(userRow[0]?.role);
   const authorized = new Set<string>();
   for (const membership of memberships) {
-    if (isInstAdmin || hasConfidentialRole(membership.role)) {
+    if (
+      isInstAdmin ||
+      resolveRolesHaveCapability(
+        splitRoles(membership.role),
+        "veConfidencial",
+        capabilitiesMap,
+      )
+    ) {
       authorized.add(membership.workspaceId);
     }
   }

@@ -41,7 +41,7 @@ export function FilterMenu({ subjects, activeCount }: FilterMenuProps) {
                   size="icon-sm"
                   aria-label={label}
                   className={cn(
-                    "data-popup-open:bg-accent",
+                    "size-11 data-popup-open:bg-accent xl:size-7",
                     activeCount > 0 && "bg-accent",
                   )}
                 />

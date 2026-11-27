@@ -27,6 +27,7 @@ import { toast } from "@/lib/toast";
 import useBulkSelectionStore from "@/store/bulk-selection";
 import useProjectStore from "@/store/project";
 import type Task from "@/types/task";
+import { MoveTaskDialog } from "@/components/task/move-task-dialog";
 import TaskCardContextMenuContent from "../kanban-board/task-card-context-menu/task-card-context-menu-content";
 import { ContextMenu, ContextMenuTrigger } from "../ui/context-menu";
 import { TaskRowBody } from "./task-row-body";
@@ -97,6 +98,7 @@ function TaskRow({
   const [isDeleteTaskModalOpen, setIsDeleteTaskModalOpen] = useState<
     boolean | null
   >(null);
+  const [isMoveTaskModalOpen, setIsMoveTaskModalOpen] = useState(false);
   const [hasOpenedMenu, setHasOpenedMenu] = useState(false);
   const { mutateAsync: deleteTask } = useDeleteTask();
   const toggleSelection = useBulkSelectionStore(
@@ -246,7 +248,7 @@ function TaskRow({
                   ? t("tasks:listView.collapseSubtasks", { title: task.title })
                   : t("tasks:listView.expandSubtasks", { title: task.title })
               }
-              className="touch-hitbox relative shrink-0 rounded p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              className="touch-hitbox relative inline-flex size-11 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground xl:size-6"
             >
               <ChevronRight
                 className={cn(
@@ -271,7 +273,7 @@ function TaskRow({
           <div
             onClick={handleClick}
             className={cn(
-              "group relative flex h-10 min-w-0 flex-1 cursor-pointer items-center gap-3 pr-3.5 outline-none transition-colors",
+              "group relative flex min-h-11 min-w-0 flex-1 cursor-pointer flex-wrap items-center gap-x-2 gap-y-1 py-2 pr-3.5 outline-none transition-colors sm:flex-nowrap sm:gap-3 sm:py-0 xl:h-10 xl:min-h-0",
               showToggleColumn ? "pl-2" : "pl-3.5",
               isTaskSelected ? "bg-accent/45" : "group-hover/row:bg-accent/60",
             )}
@@ -305,7 +307,7 @@ function TaskRow({
               workspaceId={workspace?.id ?? ""}
               isCompleted={taskIsCompleted}
               assigneeName={assignee?.user?.name ?? task.assigneeName}
-              assigneeImage={assignee?.user?.image}
+              assigneeImage={assignee?.user?.image ?? task.assigneeImage}
             />
           </div>
         </ContextMenuTrigger>
@@ -319,9 +321,19 @@ function TaskRow({
               workspaceSlug: workspace.slug,
             }}
             onDeleteClick={() => setIsDeleteTaskModalOpen(true)}
+            onMoveClick={() => setIsMoveTaskModalOpen(true)}
           />
         )}
       </ContextMenu>
+
+      {isMoveTaskModalOpen && workspace && (
+        <MoveTaskDialog
+          open={isMoveTaskModalOpen}
+          onOpenChange={setIsMoveTaskModalOpen}
+          task={task}
+          workspaceId={workspace.id}
+        />
+      )}
 
       {isDeleteTaskModalOpen !== null && (
         <AlertDialog

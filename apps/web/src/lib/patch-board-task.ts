@@ -22,16 +22,45 @@ export function patchBoardTask(
     ...board.plannedTasks,
     ...board.archivedTasks,
   ].find((task) => task.id === taskId);
-  const belongs = patch && patch.projectId === board.id;
+  const belongs = patch != null && patch.projectId === board.id;
+  const assigneeChanged =
+    patch != null &&
+    (("userId" in patch &&
+      (patch.userId ?? null) !== (existing?.userId ?? null)) ||
+      ("responsablePersonaId" in patch &&
+        (patch.responsablePersonaId ?? null) !==
+          (existing?.responsablePersonaId ?? null)));
+  const clearedAssigneeMeta = assigneeChanged
+    ? {
+        userId: null,
+        responsablePersonaId: null,
+        assigneeId: null,
+        assigneeName: null,
+        assigneeImage: null,
+        assigneeCedula: null,
+        assigneeGrado: null,
+        assigneeComponente: null,
+        assigneeUnidad: null,
+        assigneeEsExterno: false,
+        assigneeTelefono: null,
+        assigneeCorreo: null,
+        assigneeCargo: null,
+        assigneeCategoria: null,
+        assigneeNacionalidad: null,
+      }
+    : undefined;
   const task =
     belongs && patch
       ? ({
           ...existing,
+          ...clearedAssigneeMeta,
           ...patch,
           assigneeId:
             "userId" in patch
               ? (patch.userId ?? null)
-              : (existing?.assigneeId ?? null),
+              : assigneeChanged
+                ? null
+                : (existing?.assigneeId ?? null),
         } as Task)
       : undefined;
   const columns = board.columns.map((column) => ({

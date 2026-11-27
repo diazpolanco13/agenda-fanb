@@ -40,13 +40,15 @@ export function InstanceNameRow({
           id={id}
           value={draft}
           maxLength={60}
-          placeholder="AGENDA · MPPD"
+          placeholder="Agenda"
+          className="[&_input]:min-h-11 xl:[&_input]:min-h-8"
           onChange={(event) => setDraft(event.target.value)}
         />
         <Button
           type="submit"
           size="sm"
           variant="outline"
+          className="min-h-11 xl:min-h-8"
           disabled={!changed || pending}
         >
           {t("settings:adminSettings.save")}

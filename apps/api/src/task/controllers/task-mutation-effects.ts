@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import db from "../../database";
 import {
   activityTable,
+  personaSigefanbTable,
   taskReminderSentTable,
   taskTable,
   userTable,
@@ -17,12 +18,25 @@ type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Changes = Partial<
   Pick<
     Task,
-    "title" | "status" | "priority" | "description" | "userId" | "dueDate"
+    | "title"
+    | "status"
+    | "priority"
+    | "description"
+    | "userId"
+    | "responsablePersonaId"
+    | "dueDate"
   >
 >;
 export type TaskBefore = Pick<
   Task,
-  "id" | "projectId" | "title" | "status" | "priority" | "userId" | "dueDate"
+  | "id"
+  | "projectId"
+  | "title"
+  | "status"
+  | "priority"
+  | "userId"
+  | "responsablePersonaId"
+  | "dueDate"
 > & { description?: string | null; columnId?: string | null };
 
 export async function recordTaskMutation(
@@ -114,7 +128,7 @@ export async function publishTaskMutation(
       newPriority: after.priority,
       type: "priority_changed",
     });
-  if (changed("userId")) {
+  if (changed("userId") || changed("responsablePersonaId")) {
     const assignee =
       options.assigneeName !== undefined
         ? { name: options.assigneeName ?? undefined }
@@ -126,15 +140,51 @@ export async function publishTaskMutation(
                 .where(eq(userTable.id, after.userId))
                 .limit(1)
             )[0]
-          : undefined;
+          : after.responsablePersonaId
+            ? (
+                await db
+                  .select({ name: personaSigefanbTable.nombreCompleto })
+                  .from(personaSigefanbTable)
+                  .where(
+                    eq(personaSigefanbTable.id, after.responsablePersonaId),
+                  )
+                  .limit(1)
+              )[0]
+            : undefined;
+    const isAssigned = Boolean(after.userId || after.responsablePersonaId);
+    const oldAssignee =
+      !isAssigned && (before.userId || before.responsablePersonaId)
+        ? before.userId
+          ? (
+              await db
+                .select({ name: userTable.name })
+                .from(userTable)
+                .where(eq(userTable.id, before.userId))
+                .limit(1)
+            )[0]
+          : before.responsablePersonaId
+            ? (
+                await db
+                  .select({ name: personaSigefanbTable.nombreCompleto })
+                  .from(personaSigefanbTable)
+                  .where(
+                    eq(personaSigefanbTable.id, before.responsablePersonaId),
+                  )
+                  .limit(1)
+              )[0]
+            : undefined
+        : undefined;
     await publishEvent(
-      after.userId ? "task.assignee_changed" : "task.unassigned",
+      isAssigned ? "task.assignee_changed" : "task.unassigned",
       {
         ...common,
         oldAssignee: before.userId,
+        oldAssigneeName: oldAssignee?.name ?? null,
+        oldResponsablePersonaId: before.responsablePersonaId ?? null,
         newAssignee: assignee?.name,
         newAssigneeId: after.userId,
-        type: after.userId ? "assignee_changed" : "unassigned",
+        responsablePersonaId: after.responsablePersonaId ?? null,
+        type: isAssigned ? "assignee_changed" : "unassigned",
       },
     );
   }

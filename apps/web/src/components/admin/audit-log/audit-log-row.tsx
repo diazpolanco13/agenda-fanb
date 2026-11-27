@@ -11,7 +11,7 @@ type AuditLogRowProps = {
   entry: AdminAuditLogEntry;
 };
 
-const PRIMARY = "block truncate text-sm";
+const PRIMARY = "block line-clamp-2 break-words text-sm leading-snug";
 const SECONDARY = "block truncate text-xs text-muted-foreground";
 const COLUMN = "hidden min-w-0 shrink-0 md:block";
 
@@ -34,12 +34,19 @@ export function AuditLogRow({ entry }: AuditLogRowProps) {
 
   return (
     <div role="row" className="flex items-start gap-4 px-4 py-3">
-      <div role="cell" className="min-w-0 flex-1">
+      <div role="cell" className="min-w-0 flex-1 md:min-w-[200px]">
         <span className="block text-sm font-medium break-words">
           {getAuditActionLabel(entry.action, t)}
         </span>
-        {detail ? <span className={SECONDARY}>{detail}</span> : null}
-        <span className={cn(SECONDARY, "md:hidden")}>
+        {detail ? (
+          <span
+            className="block line-clamp-2 break-words text-xs text-muted-foreground"
+            title={detail}
+          >
+            {detail}
+          </span>
+        ) : null}
+        <span className="block break-words text-xs leading-snug text-muted-foreground md:hidden">
           {t("settings:adminAuditLog.mobileSummary", {
             actor: actorName,
             target,
@@ -48,12 +55,23 @@ export function AuditLogRow({ entry }: AuditLogRowProps) {
         </span>
       </div>
       <div role="cell" className={cn(COLUMN, AUDIT_LOG_COLUMNS.actor)}>
-        <span className={PRIMARY}>{actorName}</span>
-        {actorDetail ? <span className={SECONDARY}>{actorDetail}</span> : null}
+        <span className={PRIMARY} title={actorName}>
+          {actorName}
+        </span>
+        {actorDetail ? (
+          <span className={SECONDARY} title={actorDetail}>
+            {actorDetail}
+          </span>
+        ) : null}
       </div>
       <div role="cell" className={cn(COLUMN, AUDIT_LOG_COLUMNS.target)}>
-        <span className={PRIMARY}>{target}</span>
-        <span className={SECONDARY}>
+        <span className={PRIMARY} title={target}>
+          {target}
+        </span>
+        <span
+          className={SECONDARY}
+          title={getAuditTargetTypeLabel(entry.targetType, t)}
+        >
           {getAuditTargetTypeLabel(entry.targetType, t)}
         </span>
       </div>

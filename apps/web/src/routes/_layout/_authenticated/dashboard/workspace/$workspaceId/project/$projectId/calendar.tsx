@@ -39,6 +39,7 @@ export const Route = createFileRoute(
 // anything past the cap surfaces as a per-day overflow hint. Phones use the
 // agenda list instead of the grid.
 const MAX_LANES_DESKTOP = 3;
+const MAX_LANES_COMPACT = 2;
 const NO_RELATIONS = [] as const;
 
 function RouteComponent() {
@@ -57,6 +58,8 @@ function RouteComponent() {
     : (relationData ?? NO_RELATIONS);
   const weekStartsOn = useUserPreferencesStore((state) => state.weekStartsOn);
   const isMobile = useIsMobile();
+  const isCompactDesktop = useIsMobile(1280);
+  const maxLanes = isCompactDesktop ? MAX_LANES_COMPACT : MAX_LANES_DESKTOP;
   const view = useProjectTaskView({
     project,
     projectId,
@@ -150,7 +153,7 @@ function RouteComponent() {
             : undefined
         }
       />
-      <div className="flex h-full min-h-0 flex-col bg-background">
+      <div className="flex h-full min-h-0 min-w-0 max-w-full flex-col bg-background">
         <CalendarToolbar
           visibleMonth={visibleMonth}
           onPreviousMonth={handlePreviousMonth}
@@ -204,7 +207,7 @@ function RouteComponent() {
               weeks={weeks}
               tasks={scheduledTasks}
               visibleMonth={visibleMonth}
-              maxLanes={MAX_LANES_DESKTOP}
+              maxLanes={maxLanes}
               projectSlug={project?.slug}
               onOpenTask={handleOpenTask}
             />

@@ -12,8 +12,12 @@ import {
   workspaceTable,
 } from "../database/schema";
 import { canReceiveResourceNotification } from "../notification/resource-access";
-import { safeOutboundError, sendOutboundRequest } from "../utils/outbound-request";
+import {
+  safeOutboundError,
+  sendOutboundRequest,
+} from "../utils/outbound-request";
 import { deliverAgendaNtfyNotification } from "../ntfy/deliver";
+import { deliverWebPushNotification } from "../webpush/deliver";
 import { getLocalizedDeliveryContent } from "./delivery-copy";
 import { resolveEmailTask } from "./resolve-email-task";
 import { decryptSecret } from "./secrets";
@@ -411,6 +415,24 @@ export async function deliverNotification(
     });
   } catch (error) {
     console.error("AGENDA ntfy delivery failed", {
+      notificationId,
+      error: safeOutboundError(error),
+    });
+  }
+
+  try {
+    await deliverWebPushNotification({
+      userId: notification.userId,
+      type: notification.type,
+      title: notification.title ?? null,
+      content: notification.content ?? null,
+      eventData: eventDataObj,
+      workspaceId: context.workspaceId,
+      projectId: context.projectId,
+      taskId: context.taskId,
+    });
+  } catch (error) {
+    console.error("AGENDA web push delivery failed", {
       notificationId,
       error: safeOutboundError(error),
     });

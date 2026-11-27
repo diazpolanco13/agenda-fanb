@@ -2,6 +2,10 @@ import { isSmtpConfigured } from "@kaneo/email";
 import { config } from "dotenv-mono";
 import { isBillingEnabled } from "../billing/config";
 import {
+  DEFAULT_PUBLIC_INSTITUCION,
+  type PublicInstitucionConfig,
+} from "../institucion/defaults";
+import {
   DEFAULT_STORED_SETTINGS,
   type InstanceSettings,
   resolveInstanceSettings,
@@ -14,6 +18,7 @@ import {
 import { resolveFileSecret } from "./file-secret";
 import { isGithubSsoConfigured } from "./github-sso-env";
 import { isCloud } from "./is-cloud";
+import { isEmailInvitationsEnabled } from "../config/invitaciones-correo";
 
 config();
 
@@ -31,6 +36,7 @@ function getSettings(
     DEFAULT_STORED_SETTINGS,
     process.env,
   ),
+  institucion: PublicInstitucionConfig = DEFAULT_PUBLIC_INSTITUCION,
 ) {
   return {
     isCloud: isCloud(),
@@ -66,6 +72,8 @@ function getSettings(
     customOAuthManagedProfileFields: parseManagedProfileFields(),
     customOAuthAccountUrl: parseCustomOAuthAccountUrl(),
     billingEnabled: isBillingAvailable(),
+    invitacionesPorCorreo: isEmailInvitationsEnabled(),
+    institucion,
   };
 }
 

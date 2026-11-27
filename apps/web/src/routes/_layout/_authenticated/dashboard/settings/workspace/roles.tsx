@@ -418,23 +418,23 @@ function RouteComponent() {
                       value={role.role}
                       className="border-b border-border last:border-b-0"
                     >
-                      <AccordionTrigger className="px-4">
+                      <AccordionTrigger className="min-w-0 px-4">
                         <div className="flex items-center justify-between gap-4 flex-1 min-w-0">
-                          <div className="flex items-center gap-3.5 min-w-0">
+                          <div className="flex flex-1 items-center gap-3.5 min-w-0">
                             <SettingsIconTile>
                               <Shield />
                             </SettingsIconTile>
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-2">
+                            <div className="min-w-0 flex-1">
+                              <div className="flex min-w-0 items-center gap-2">
                                 <p
-                                  className={`text-sm font-medium truncate ${
+                                  className={`min-w-0 text-sm font-medium truncate ${
                                     isDefault ? "" : "capitalize"
                                   }`}
                                 >
                                   {roleLabel}
                                 </p>
                                 {isDefault && (
-                                  <span className="text-[10px] uppercase tracking-wide font-medium px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
+                                  <span className="shrink-0 text-[10px] uppercase tracking-wide font-medium px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
                                     {t("settings:workspaceRoles.defaultBadge")}
                                   </span>
                                 )}

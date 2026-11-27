@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
-import { sanitizeAuditMetadata } from "./sanitize-audit-metadata";
+import {
+  sanitizeAuditMetadata,
+  sanitizeAuditTargetLabel,
+} from "./sanitize-audit-metadata";
 
 describe("sanitizeAuditMetadata", () => {
   it("drops credential-like keys at any depth", () => {
@@ -25,5 +28,42 @@ describe("sanitizeAuditMetadata", () => {
     expect(
       sanitizeAuditMetadata({ role: "user", count: 2, gone: undefined }),
     ).toEqual({ role: "user", count: 2 });
+  });
+
+  it("masks cedula fields and redacts raw foto URLs", () => {
+    expect(
+      sanitizeAuditMetadata({
+        cedula: "12345678",
+        url: "/api/sigefanb/foto/12345678",
+        changes: {
+          email: {
+            from: "v12345678@agenda.mppd.local",
+            to: "e8765432.a1b2c3d4@agenda.mppd.local",
+          },
+        },
+      }),
+    ).toEqual({
+      cedula: "V-••••5678",
+      url: "/api/sigefanb/foto/[redacted]",
+      changes: {
+        email: {
+          from: "V-••••5678",
+          to: "E-••••5432",
+        },
+      },
+    });
+  });
+
+  it("masks legacy cedula internal emails in target labels while keeping opaque emails", () => {
+    expect(sanitizeAuditTargetLabel("v12345678@agenda.mppd.local")).toBe(
+      "V-••••5678",
+    );
+    expect(
+      sanitizeAuditTargetLabel("e8765432.a1b2c3d4@agenda.mppd.local"),
+    ).toBe("E-••••5432");
+    expect(sanitizeAuditTargetLabel("u-abc123def@agenda.mppd.local")).toBe(
+      "u-abc123def@agenda.mppd.local",
+    );
+    expect(sanitizeAuditTargetLabel(null)).toBeNull();
   });
 });

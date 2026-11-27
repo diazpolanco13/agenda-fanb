@@ -40,7 +40,7 @@ export function ThemePicker({ value, onChange }: ThemePickerProps) {
               className="h-20 overflow-hidden rounded-lg border border-border outline-none transition-shadow focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background data-checked:border-foreground data-checked:ring-2 data-checked:ring-foreground/15 sm:h-24"
             >
               {theme.value === "system" ? (
-                <span className="grid h-full grid-cols-2">
+                <span className="grid h-full w-full grid-cols-2 overflow-hidden">
                   <ThemePreviewWindow tone="light" />
                   <ThemePreviewWindow tone="dark" className="pl-0" />
                 </span>

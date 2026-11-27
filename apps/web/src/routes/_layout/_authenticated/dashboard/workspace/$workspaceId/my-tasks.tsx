@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   Calendar,
@@ -7,7 +8,7 @@ import {
   List,
   Send,
 } from "lucide-react";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import WorkspaceLayout from "@/components/common/workspace-layout";
 import { MyTasksBoardView } from "@/components/my-tasks/my-tasks-board-view";
@@ -40,6 +41,10 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
+import getAssignedTasks from "@/fetchers/task/get-assigned-tasks";
+import { listSavedFilters } from "@/fetchers/user/saved-filters";
+import getActiveWorkspaceUsers from "@/fetchers/workspace-user/get-active-workspace-users";
+import { useGrandesUnidades } from "@/hooks/queries/grandes-unidades/use-grandes-unidades";
 import useGetAssignedTasks from "@/hooks/queries/task/use-get-assigned-tasks";
 import { useGetDelegatedTasks } from "@/hooks/queries/task/use-get-delegated-tasks";
 import useGetWorkspaces from "@/hooks/queries/workspace/use-get-workspaces";
@@ -50,6 +55,35 @@ import { cn } from "@/lib/cn";
 export const Route = createFileRoute(
   "/_layout/_authenticated/dashboard/workspace/$workspaceId/my-tasks",
 )({
+  loader: ({ context, params }) => {
+    const { queryClient } = context;
+    const { workspaceId } = params;
+    void Promise.all([
+      queryClient.prefetchQuery({
+        queryKey: [
+          "assigned-tasks",
+          workspaceId,
+          { countOnly: false, includeCompleted: true, allWorkspaces: false },
+        ],
+        queryFn: () =>
+          getAssignedTasks(workspaceId, false, {
+            includeCompleted: true,
+            allWorkspaces: false,
+          }),
+        staleTime: 30_000,
+      }),
+      queryClient.prefetchQuery({
+        queryKey: ["active-workspace-users", workspaceId],
+        queryFn: () => getActiveWorkspaceUsers({ workspaceId }),
+        staleTime: 60_000,
+      }),
+      queryClient.prefetchQuery({
+        queryKey: ["saved-filters", workspaceId, "my-tasks"],
+        queryFn: () => listSavedFilters(workspaceId, "my-tasks"),
+        staleTime: 60_000,
+      }),
+    ]);
+  },
   component: RouteComponent,
 });
 
@@ -73,6 +107,7 @@ const VIEW_TABS: ReadonlyArray<{
 function RouteComponent() {
   const { t } = useTranslation();
   const { workspaceId } = Route.useParams();
+  const queryClient = useQueryClient();
   const day = useLocalDay();
 
   const [scope, setScope] = useState<MyTasksScope>("assigned");
@@ -98,6 +133,19 @@ function RouteComponent() {
     allWorkspaces: filters.allWorkspaces,
   });
 
+  useEffect(() => {
+    if (assigned && !filters.allWorkspaces) {
+      queryClient.setQueryData(
+        [
+          "assigned-tasks",
+          workspaceId,
+          { countOnly: true, includeCompleted: false, allWorkspaces: false },
+        ],
+        { tasks: [], total: assigned.total },
+      );
+    }
+  }, [assigned, filters.allWorkspaces, queryClient, workspaceId]);
+
   const {
     data: delegated,
     isLoading: delegatedLoading,
@@ -113,6 +161,18 @@ function RouteComponent() {
 
   const { data: workspacesData } = useGetWorkspaces();
   const { data: workspaceUsersData } = useGetActiveWorkspaceUsers(workspaceId);
+  const { data: grandesUnidadesData } = useGrandesUnidades(workspaceId);
+
+  const unidadFilterOptions = useMemo(
+    () =>
+      (grandesUnidadesData?.unidades ?? []).map((u) => ({
+        id: u.id,
+        sigla: u.sigla,
+        nombre: u.nombre,
+        color: u.color,
+      })),
+    [grandesUnidadesData?.unidades],
+  );
 
   const workspaces = useMemo(() => {
     const raw = Array.isArray(workspacesData) ? workspacesData : [];
@@ -131,19 +191,23 @@ function RouteComponent() {
         id?: string;
         name?: string | null;
         image?: string | null;
+        banned?: boolean | null;
         militar?: {
           cedula?: string | null;
+          fotoUrl?: string | null;
           grado?: string | null;
           componente?: string | null;
           unidad?: string | null;
         } | null;
       };
     }>) {
+      if (entry.user?.banned) continue;
       const uid = entry.user?.id ?? entry.userId;
       if (!uid) continue;
       out.push({
         userId: uid,
         name: entry.user?.name ?? "Sin nombre",
+        fotoUrl: entry.user?.militar?.fotoUrl ?? null,
         image: entry.user?.image ?? null,
         cedula: entry.user?.militar?.cedula ?? null,
         grado: entry.user?.militar?.grado ?? null,
@@ -154,8 +218,11 @@ function RouteComponent() {
     return out;
   }, [workspaceUsersData]);
 
-  const assignedTasks = assigned?.tasks ?? [];
-  const delegatedTasks = delegated?.tasks ?? [];
+  const assignedTasks = useMemo(() => assigned?.tasks ?? [], [assigned?.tasks]);
+  const delegatedTasks = useMemo(
+    () => delegated?.tasks ?? [],
+    [delegated?.tasks],
+  );
   const activeSourceTasks =
     scope === "delegated" ? delegatedTasks : assignedTasks;
 
@@ -176,8 +243,8 @@ function RouteComponent() {
 
   const columnsByProject = useMemo(
     () => ({
-      ...(assigned?.columnsByProject ?? {}),
-      ...(delegated?.columnsByProject ?? {}),
+      ...assigned?.columnsByProject,
+      ...delegated?.columnsByProject,
     }),
     [assigned?.columnsByProject, delegated?.columnsByProject],
   );
@@ -225,8 +292,7 @@ function RouteComponent() {
     onChangeView: setViewMode,
   });
 
-  const isLoading =
-    scope === "delegated" ? delegatedLoading : assignedLoading;
+  const isLoading = scope === "delegated" ? delegatedLoading : assignedLoading;
   const isError =
     scope === "delegated"
       ? delegatedError && !delegated
@@ -237,13 +303,15 @@ function RouteComponent() {
       <PageTitle title={t("workspace:myTasks.pageTitle")} />
       <WorkspaceLayout
         title={t("workspace:myTasks.pageTitle")}
+        hideBreadcrumbBelowXl
+        className="max-w-[calc(100%-3.25rem)] flex-nowrap overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden xl:max-w-none xl:overflow-visible"
         headerActions={
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex min-w-0 flex-nowrap items-center gap-1.5">
             {/* Scope switch: Asignadas a mí vs Delegadas */}
             <div
               role="tablist"
               aria-label="Ámbito de tareas"
-              className="flex items-center rounded-lg border border-border/80 bg-muted/40 p-0.5"
+              className="flex shrink-0 items-center rounded-lg border border-border/80 bg-muted/40 p-0.5"
             >
               <button
                 type="button"
@@ -252,7 +320,7 @@ function RouteComponent() {
                 data-testid="scope-assigned"
                 onClick={() => setScope("assigned")}
                 className={cn(
-                  "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+                  "min-h-11 shrink-0 whitespace-nowrap rounded-md px-3 py-2 text-xs font-medium transition-colors xl:min-h-0 xl:px-2.5 xl:py-1",
                   scope === "assigned"
                     ? "bg-background text-foreground shadow-xs"
                     : "text-muted-foreground hover:text-foreground",
@@ -270,7 +338,7 @@ function RouteComponent() {
                   clearSelection();
                 }}
                 className={cn(
-                  "inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+                  "inline-flex min-h-11 shrink-0 whitespace-nowrap items-center gap-1 rounded-md px-3 py-2 text-xs font-medium transition-colors xl:min-h-0 xl:px-2.5 xl:py-1",
                   scope === "delegated"
                     ? "bg-background text-foreground shadow-xs"
                     : "text-muted-foreground hover:text-foreground",
@@ -286,7 +354,7 @@ function RouteComponent() {
               <div
                 role="tablist"
                 aria-label="Vistas de Mis tareas"
-                className="flex items-center rounded-lg border border-border/80 bg-muted/40 p-0.5"
+                className="flex shrink-0 items-center rounded-lg border border-border/80 bg-muted/40 p-0.5"
               >
                 {VIEW_TABS.map((tab) => {
                   const Icon = tab.icon;
@@ -297,11 +365,12 @@ function RouteComponent() {
                       type="button"
                       role="tab"
                       aria-selected={active}
+                      aria-label={tab.label}
                       data-testid={`view-${tab.id}`}
                       title={`${tab.label} (atajo ${tab.shortcut})`}
                       onClick={() => setViewMode(tab.id)}
                       className={cn(
-                        "inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium transition-colors",
+                        "inline-flex min-h-11 min-w-11 shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-md px-2.5 py-2 text-xs font-medium transition-colors xl:min-h-0 xl:min-w-0 xl:px-2 xl:py-1",
                         active
                           ? "bg-background text-foreground shadow-xs"
                           : "text-muted-foreground hover:text-foreground",
@@ -344,6 +413,7 @@ function RouteComponent() {
             onFiltersChange={setFilters}
             tasks={activeSourceTasks}
             workspaces={workspaces}
+            unidades={unidadFilterOptions}
           />
 
           <div className="min-h-0 flex-1 overflow-y-auto">

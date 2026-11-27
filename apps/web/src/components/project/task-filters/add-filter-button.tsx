@@ -22,7 +22,7 @@ export function AddFilterButton({ subjects }: { subjects: FilterSubject[] }) {
             variant="ghost"
             size="icon-xs"
             aria-label={t("tasks:filterMenu.addFilter")}
-            className="sm:size-7"
+            className="size-11 xl:size-7"
           />
         }
       >

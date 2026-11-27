@@ -87,7 +87,8 @@ type TaskLabelsMenuProps = {
 function TaskLabelsMenu({ task, workspaceId, onClose }: TaskLabelsMenuProps) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
-  const [newLabelName, setNewLabelName] = useState<string | null>(null);
+  const [selectedColor, setSelectedColor] = useState("blue");
+  const [isSaving, setIsSaving] = useState(false);
   const queryClient = useQueryClient();
 
   const { mutateAsync: attachLabel } = useAttachLabelToTask();
@@ -98,28 +99,38 @@ function TaskLabelsMenu({ task, workspaceId, onClose }: TaskLabelsMenuProps) {
   const { data: taskLabels = [] } = useGetLabelsByTask(task.id);
   const { data: workspaceLabels = [] } = useGetLabelsByWorkspace(workspaceId);
   const name = query.trim();
-  const assignedNames = new Set(taskLabels.map((label) => label.name));
+  const assignedNames = new Set(
+    taskLabels.map((label) => label.name.trim().toLowerCase()),
+  );
   const canCreateLabel =
     canCreateLabels() &&
     Boolean(name) &&
     !workspaceLabels.some(
       (label) =>
         label.taskId === null &&
-        label.name.toLowerCase() === name.toLowerCase(),
+        label.name.trim().toLowerCase() === name.toLowerCase(),
     );
 
-  const refreshTasks = () =>
-    queryClient.invalidateQueries({ queryKey: ["tasks", task.projectId] });
+  const refreshTasks = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["tasks", task.projectId] }),
+      queryClient.invalidateQueries({ queryKey: ["labels", task.id] }),
+      queryClient.invalidateQueries({ queryKey: ["task-detail", task.id] }),
+    ]);
+  };
 
   const toggleLabel = async (labelId: string) => {
+    if (isSaving) return;
     const workspaceLabel = workspaceLabels.find(
       (label) => label.id === labelId,
     );
     if (!workspaceLabel) return;
+    setIsSaving(true);
     try {
-      if (assignedNames.has(workspaceLabel.name)) {
+      const normalized = workspaceLabel.name.trim().toLowerCase();
+      if (assignedNames.has(normalized)) {
         const taskLabel = taskLabels.find(
-          (label) => label.name === workspaceLabel.name,
+          (label) => label.name.trim().toLowerCase() === normalized,
         );
         if (taskLabel?.id) await detachLabel({ labelId: taskLabel.id });
       } else {
@@ -133,36 +144,53 @@ function TaskLabelsMenu({ task, workspaceId, onClose }: TaskLabelsMenuProps) {
           ? error.message
           : t("tasks:popover.labels.updateError"),
       );
+    } finally {
+      setIsSaving(false);
     }
   };
 
-  const createWithColor = async (color: string) => {
-    if (!newLabelName) return;
-    onClose();
+  const createAndAttach = async (labelName: string, color: string) => {
+    const trimmed = labelName.trim();
+    if (!trimmed || isSaving) return;
+    setIsSaving(true);
     try {
       const created = await createLabel({
-        name: newLabelName,
+        name: trimmed,
         color,
         workspaceId,
       });
       await attachLabel({ labelId: created.id, taskId: task.id });
       await refreshTasks();
       toast.success(t("tasks:popover.labels.createSuccess"), { icon: TagIcon });
+      onClose();
     } catch (error) {
       toast.error(
         error instanceof Error
           ? error.message
           : t("tasks:popover.labels.createError"),
       );
+    } finally {
+      setIsSaving(false);
     }
   };
 
+  const availableOptions = getTaskLabelOptions(workspaceLabels, task.id);
+  const sortedOptions = name
+    ? [...availableOptions].sort((a, b) => {
+        const aExact =
+          a.name.trim().toLowerCase() === name.toLowerCase() ? 0 : 1;
+        const bExact =
+          b.name.trim().toLowerCase() === name.toLowerCase() ? 0 : 1;
+        return aExact - bExact;
+      })
+    : availableOptions;
+
   const labelOptions = [
-    ...getTaskLabelOptions(workspaceLabels, task.id).map((label) => ({
+    ...sortedOptions.map((label) => ({
       value: label.id,
       label: label.name,
       icon: <ColorDot color={resolveLabelColor(label.color)} />,
-      selected: assignedNames.has(label.name),
+      selected: assignedNames.has(label.name.trim().toLowerCase()),
     })),
     ...(canCreateLabel
       ? [
@@ -170,34 +198,52 @@ function TaskLabelsMenu({ task, workspaceId, onClose }: TaskLabelsMenuProps) {
             value: CREATE_LABEL,
             label: t("tasks:popover.labels.create", { name }),
             icon: <Plus />,
+            pinned: true,
           },
         ]
       : []),
   ];
 
-  return newLabelName === null ? (
-    <OptionMenu
-      key="labels"
-      label={t("tasks:properties.labels")}
-      placeholder={t("tasks:popover.labels.searchPlaceholder")}
-      options={labelOptions}
-      onQueryChange={setQuery}
-      onSelect={(value) => {
-        if (value === CREATE_LABEL) setNewLabelName(name);
-        else void toggleLabel(value);
-      }}
-    />
-  ) : (
-    <OptionMenu
-      key="colors"
-      label={t("tasks:popover.labels.chooseColor")}
-      placeholder={t("tasks:popover.labels.chooseColor")}
-      options={labelColors.map((color) => ({
-        value: color.value,
-        label: t(`tasks:popover.labels.colors.${color.key}`),
-        icon: <ColorDot color={color.color} />,
-      }))}
-      onSelect={createWithColor}
-    />
+  return (
+    <div>
+      <OptionMenu
+        key="labels"
+        label={t("tasks:properties.labels")}
+        placeholder={t("tasks:popover.labels.searchPlaceholder")}
+        options={labelOptions}
+        onQueryChange={setQuery}
+        onSelect={(value) => {
+          if (value === CREATE_LABEL) {
+            void createAndAttach(name, selectedColor);
+          } else {
+            void toggleLabel(value);
+          }
+        }}
+      />
+      {canCreateLabel ? (
+        <div
+          className="flex flex-wrap items-center gap-1.5 border-border/80 border-t px-2.5 py-2"
+          role="group"
+          aria-label={t("tasks:popover.labels.chooseColor")}
+        >
+          {labelColors.map((color) => (
+            <button
+              key={color.value}
+              type="button"
+              title={t(`tasks:popover.labels.colors.${color.key}`)}
+              aria-label={t(`tasks:popover.labels.colors.${color.key}`)}
+              aria-pressed={selectedColor === color.value}
+              onClick={() => setSelectedColor(color.value)}
+              className={`size-4 rounded-full transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                selectedColor === color.value
+                  ? "ring-2 ring-foreground ring-offset-1 ring-offset-popover"
+                  : ""
+              }`}
+              style={{ backgroundColor: color.color }}
+            />
+          ))}
+        </div>
+      ) : null}
+    </div>
   );
 }

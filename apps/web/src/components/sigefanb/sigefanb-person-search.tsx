@@ -2,6 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { AlertCircle, Loader2, Search, UserSearch } from "lucide-react";
 import { useState } from "react";
 import { ResponsableAvatar } from "@/components/responsable-avatar";
+import { ResponsableTypeBadge } from "@/components/responsables/responsable-type-badge";
+import { PersonaNombre } from "@/components/shared/persona-nombre";
 import { Badge } from "@/components/ui/badge";
 import {
   buscarPersonalInteligenteSigefanb,
@@ -87,8 +89,8 @@ export function SigefanbPersonSearch({
 
   return (
     <div className="flex flex-col">
-      <div className="flex h-10 items-center gap-2 border-border/80 border-b px-3">
-        <Search className="size-3.5 shrink-0 text-muted-foreground" />
+      <div className="flex min-h-11 xl:min-h-9.5 items-center gap-2 border-border/80 border-b px-3">
+        <Search className="size-4 shrink-0 text-muted-foreground" />
         <input
           type="search"
           autoFocus={autoFocus}
@@ -97,8 +99,11 @@ export function SigefanbPersonSearch({
           onChange={(event) => setQuery(event.target.value)}
           aria-label="Buscar personal en SIGEFANB"
           placeholder="Nombre, grado, apodo o cédula (mín. 3 car.)..."
-          className="h-full min-w-0 flex-1 bg-transparent text-[13px] text-foreground outline-none placeholder:text-muted-foreground disabled:opacity-60"
+          className="h-full min-h-10 xl:min-h-8 min-w-0 flex-1 bg-transparent text-sm sm:text-[13px] text-foreground outline-none placeholder:text-muted-foreground disabled:opacity-60"
         />
+        {disabled ? (
+          <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" />
+        ) : null}
       </div>
 
       <div
@@ -116,7 +121,7 @@ export function SigefanbPersonSearch({
               aria-pressed={isActive}
               onClick={() => setComponenteFilter(filter.value)}
               className={cn(
-                "rounded px-1.5 py-0.5 font-medium text-[11px] transition-colors outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                "min-h-9 xl:min-h-7 rounded-md px-2.5 py-1 font-medium text-xs xl:text-[11px] transition-colors outline-none focus-visible:ring-1 focus-visible:ring-ring",
                 isActive
                   ? "bg-primary text-primary-foreground shadow-xs"
                   : "text-muted-foreground hover:bg-accent hover:text-foreground",
@@ -162,7 +167,12 @@ export function SigefanbPersonSearch({
 
             return (
               <button
-                key={item.cedula}
+                key={
+                  item.personaToken ??
+                  item.agendaPersonaId ??
+                  item.agendaUserId ??
+                  item.fotoUrl
+                }
                 type="button"
                 disabled={disabled}
                 onClick={() => onSelect(item)}
@@ -173,16 +183,25 @@ export function SigefanbPersonSearch({
               >
                 <ResponsableAvatar
                   size="md"
+                  userId={item.cuentaInactiva ? null : item.agendaUserId}
+                  personaId={item.agendaPersonaId}
+                  esExterno={
+                    !item.tieneCuentaAgenda || Boolean(item.cuentaInactiva)
+                  }
                   name={item.nombreCompleto}
+                  fotoUrl={item.fotoUrl}
                   image={item.fotoUrl}
                   cedula={item.cedula}
                   nacionalidad={item.nacionalidad}
                   grado={item.grado}
                   componente={item.componente}
                   unidad={item.unidad}
+                  cargo={item.cargo}
+                  telefono={item.telefono}
+                  correo={item.correo}
                 />
                 <div className="min-w-0 flex-1 space-y-0.5">
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     {insigniaSrc ? (
                       <img
                         src={insigniaSrc}
@@ -193,6 +212,13 @@ export function SigefanbPersonSearch({
                     <span className="truncate font-medium text-[11px] text-primary">
                       {item.grado}
                     </span>
+                    <ResponsableTypeBadge
+                      esExterno={
+                        !item.tieneCuentaAgenda || Boolean(item.cuentaInactiva)
+                      }
+                      cuentaInactiva={Boolean(item.cuentaInactiva)}
+                      className="text-[10px]"
+                    />
                     {item.componente ? (
                       <Badge
                         variant="secondary"
@@ -204,11 +230,20 @@ export function SigefanbPersonSearch({
                     ) : null}
                   </div>
                   <p className="truncate font-medium text-[13px] text-foreground">
-                    {item.nombreCompleto}
+                    <PersonaNombre
+                      apellidos={item.apellidos}
+                      nombres={item.nombres}
+                      nombreCompleto={item.nombreCompleto}
+                      cedula={item.cedula}
+                      grado={item.grado}
+                      sinGrado
+                      tieneCedula
+                    />
                   </p>
                   <p className="truncate text-[11px] text-muted-foreground">
                     {item.unidad ? `${item.unidad} · ` : ""}
-                    {maskCedula(item.cedula, item.nacionalidad)}
+                    {item.cedulaEnmascarada ??
+                      maskCedula(item.cedula, item.nacionalidad)}
                   </p>
                   <div className="flex items-center justify-between gap-2 pt-0.5 text-[10px] text-muted-foreground/85">
                     <span className="truncate">{item.motivo}</span>

@@ -15,13 +15,13 @@ function makeCandidate(
   return {
     cedula: "12345678",
     nacionalidad: "V",
-    nombreCompleto: "Carlos Alberto Díaz Polanco",
+    nombreCompleto: "Andrés Felipe Rivas Mendoza",
     grado: "General de División",
     componente: "EJB",
     unidad: "Comando General del Ejército",
     sexo: "M",
     insignia: "/insignias/ejercito/general_de_division@2x.png",
-    fotoUrl: "/api/sigefanb/foto/12345678",
+    fotoUrl: "/api/sigefanb/foto/t/opaque-token",
     ...overrides,
   };
 }

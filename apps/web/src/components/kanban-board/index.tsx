@@ -339,13 +339,13 @@ function KanbanBoard({
       onDragCancel={resetDrag}
     >
       <div
-        className={cn("flex h-full w-full flex-col", {
+        className={cn("flex h-full w-full min-w-0 max-w-full flex-col", {
           "bg-linear-to-b from-muted/20 to-background": !background,
         })}
       >
         <div
           className={cn(
-            "min-h-0 flex-1 scroll-px-4 overflow-x-auto [-webkit-overflow-scrolling:touch]",
+            "min-h-0 min-w-0 max-w-full flex-1 scroll-px-4 overflow-x-auto [-webkit-overflow-scrolling:touch]",
             // Snap whole columns into view on phones; off while dragging so it
             // doesn't fight dnd-kit's auto-scroll.
             activeId === null && "snap-x snap-mandatory sm:snap-none",

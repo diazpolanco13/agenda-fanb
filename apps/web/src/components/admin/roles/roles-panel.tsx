@@ -44,7 +44,12 @@ function RolesPanel() {
     <SettingsPage
       title={t("settings:adminRoles.title")}
       actions={
-        <Button type="button" size="sm" onClick={() => openDialog(null)}>
+        <Button
+          type="button"
+          size="sm"
+          className="min-h-11 xl:min-h-8"
+          onClick={() => openDialog(null)}
+        >
           <ShieldPlusIcon aria-hidden="true" />
           {t("settings:adminRoles.create")}
         </Button>
@@ -84,20 +89,33 @@ function RolesPanel() {
                 permissionLabel={t("settings:adminRoles.noPermissions")}
               />
               {isLoading ? <DirectorySkeletonRows rows={2} /> : null}
-              {roles?.map((role) => (
-                <RoleRow
-                  key={role.id}
-                  name={role.name}
-                  label={role.name}
-                  builtIn={false}
-                  permissionLabel={t("settings:adminRoles.permissionCount", {
-                    count: role.permissions.length,
-                  })}
-                  userCount={role.userCount}
-                  onEdit={() => openDialog(role)}
-                  onDelete={() => setDeleting(role)}
-                />
-              ))}
+              {roles?.map((role) => {
+                const caps = [
+                  role.veConfidencial ? "Confidencial" : null,
+                  role.apruebaOrdenes ? "Aprueba órdenes" : null,
+                  role.recibeEscalamiento ? "Escalamiento" : null,
+                  role.restringidoAAsignadas ? "Solo asignadas" : null,
+                ].filter((item): item is string => Boolean(item));
+                const permSummary = t("settings:adminRoles.permissionCount", {
+                  count: role.permissions.length,
+                });
+                const detailLabel =
+                  caps.length > 0
+                    ? `${permSummary} · ${caps.join(" · ")}`
+                    : permSummary;
+                return (
+                  <RoleRow
+                    key={role.id}
+                    name={role.name}
+                    label={role.name}
+                    builtIn={false}
+                    permissionLabel={detailLabel}
+                    userCount={role.userCount}
+                    onEdit={() => openDialog(role)}
+                    onDelete={() => setDeleting(role)}
+                  />
+                );
+              })}
             </div>
           )}
         </SettingsCard>

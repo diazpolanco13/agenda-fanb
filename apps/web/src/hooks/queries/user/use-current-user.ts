@@ -9,6 +9,7 @@ export function useCurrentUser() {
   return useQuery({
     ...currentUserQueryOptions(user?.id),
     enabled: Boolean(user?.id),
+    staleTime: 60_000,
   });
 }
 

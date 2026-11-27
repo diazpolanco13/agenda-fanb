@@ -45,13 +45,21 @@ type PasswordSignInFormProps = {
 };
 
 // Reenvía id y atributos ARIA de FormControl directo al <input> real dentro de InputGroup.
-function IdentifierGroupInput(props: Omit<InputProps, "type">) {
+function IdentifierGroupInput({
+  className,
+  ...props
+}: Omit<InputProps, "type">) {
   return (
-    <InputGroup>
+    <InputGroup className="min-h-11">
       <InputGroupAddon align="inline-start">
         <User className="size-4 text-muted-foreground" aria-hidden="true" />
       </InputGroupAddon>
-      <InputGroupInput size="lg" type="text" {...props} />
+      <InputGroupInput
+        size="lg"
+        type="text"
+        className={className ?? "[&_[data-slot=input]]:h-11"}
+        {...props}
+      />
     </InputGroup>
   );
 }
@@ -192,7 +200,7 @@ export function PasswordSignInForm({
                 {canResetPassword ? (
                   <Link
                     to="/auth/forgot-password"
-                    className="text-[13px] text-muted-foreground leading-4 underline decoration-muted-foreground/50 underline-offset-[3px] transition-colors hover:text-foreground"
+                    className="-my-3 inline-flex min-h-11 items-center text-[13px] text-muted-foreground leading-4 underline decoration-muted-foreground/50 underline-offset-[3px] transition-colors hover:text-foreground xl:my-0 xl:min-h-0"
                   >
                     {t("auth:passwordReset.forgotPassword")}
                   </Link>
@@ -213,7 +221,7 @@ export function PasswordSignInForm({
         <Button
           type="submit"
           size="lg"
-          className="mt-1 h-10 w-full font-medium"
+          className="mt-2 h-11 min-h-11 w-full text-sm font-semibold shadow-xs"
           loading={isPending}
           disabled={disabled || captcha.pending}
         >

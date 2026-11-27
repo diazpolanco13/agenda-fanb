@@ -1,9 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import {
-  CircleDot,
-  FolderInput,
-  UserRound,
-} from "lucide-react";
+import { CircleDot, FolderInput, UserRound } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { BulkCountChip } from "@/components/bulk-selection/bulk-count-chip";
@@ -14,6 +10,7 @@ import { toolbarPresenceClass } from "@/components/bulk-selection/toolbar-presen
 import { useBulkSelectionKeys } from "@/components/bulk-selection/use-bulk-selection-keys";
 import { useToolbarPresence } from "@/components/bulk-selection/use-toolbar-presence";
 import { OptionMenu } from "@/components/common/option-menu/option-menu";
+import { UnassignedAvatar } from "@/components/common/unassigned-avatar";
 import { ResponsableAvatar } from "@/components/responsable-avatar";
 import { SigefanbPersonSearch } from "@/components/sigefanb/sigefanb-person-search";
 import { PriorityGlyph } from "@/components/task-chips/priority-glyph";
@@ -143,7 +140,9 @@ export function MyTasksBulkBar({
     setProvisioning(true);
     try {
       const { user } = await provisionarResponsableSigefanb({
-        cedula: item.cedula,
+        ...(item.personaToken
+          ? { personaToken: item.personaToken }
+          : { cedula: item.cedula }),
         workspaceId,
       });
       await Promise.all([
@@ -184,7 +183,7 @@ export function MyTasksBulkBar({
       <Toolbar className="h-11 items-center gap-0.5 rounded-xl border-border/80 bg-popover px-2 py-0 shadow-lg/10 max-sm:justify-between">
         <BulkCountChip count={displayCount} onClear={clearSelection} />
 
-        <div className="ms-1.5 flex items-center gap-0.5 overflow-x-auto">
+        <div className="ms-1.5 flex items-center gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {canEdit && statusOptions.length > 0 && (
             <BulkOptionPopover
               icon={<CircleDot />}
@@ -254,10 +253,16 @@ export function MyTasksBulkBar({
                 >
                   <div className="border-border/80 border-b px-2 pt-2 pb-1.5">
                     <TabsList className="w-full">
-                      <TabsTrigger value="members" className="text-xs sm:h-7">
+                      <TabsTrigger
+                        value="members"
+                        className="min-h-11 whitespace-nowrap text-xs xl:h-7 xl:min-h-0"
+                      >
                         Miembros
                       </TabsTrigger>
-                      <TabsTrigger value="sigefanb" className="text-xs sm:h-7">
+                      <TabsTrigger
+                        value="sigefanb"
+                        className="min-h-11 whitespace-nowrap text-xs xl:h-7 xl:min-h-0"
+                      >
                         Buscar en SIGEFANB
                       </TabsTrigger>
                     </TabsList>
@@ -266,28 +271,44 @@ export function MyTasksBulkBar({
                     <OptionMenu
                       label="Responsable"
                       placeholder="Buscar miembro..."
-                      options={workspaceMembers.map((m) => ({
-                        value: m.userId,
-                        label: m.grado ? `${m.grado} ${m.name}` : m.name,
-                        icon: (
-                          <ResponsableAvatar
-                            size="xs"
-                            userId={m.userId}
-                            name={m.name}
-                            image={m.image}
-                            cedula={m.cedula}
-                            grado={m.grado}
-                            componente={m.componente}
-                            unidad={m.unidad}
-                          />
-                        ),
-                        selected: false,
-                      }))}
+                      options={[
+                        {
+                          value: "",
+                          label: t("tasks:assignee.unassigned"),
+                          icon: (
+                            <UnassignedAvatar className="size-4 text-[8px]" />
+                          ),
+                          selected: false,
+                          pinned: true,
+                        },
+                        ...workspaceMembers.map((m) => ({
+                          value: m.userId,
+                          label: m.grado ? `${m.grado} ${m.name}` : m.name,
+                          icon: (
+                            <ResponsableAvatar
+                              size="xs"
+                              userId={m.userId}
+                              name={m.name}
+                              image={m.image}
+                              cedula={m.cedula}
+                              grado={m.grado}
+                              componente={m.componente}
+                              unidad={m.unidad}
+                            />
+                          ),
+                          selected: false,
+                        })),
+                      ]}
                       onSelect={(userId) => {
                         setAssigneeOpen(false);
                         void runAction(
                           () => operations.bulkAssign({ taskIds, userId }),
-                          `Responsable asignado en ${count} tareas`,
+                          userId
+                            ? `Responsable asignado en ${count} tareas`
+                            : t("tasks:bulk.unassignSuccess", {
+                                count,
+                                defaultValue: `Responsable quitado en ${count} tareas`,
+                              }),
                         );
                       }}
                     />

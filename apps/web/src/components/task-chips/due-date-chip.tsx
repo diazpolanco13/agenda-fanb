@@ -7,7 +7,7 @@ import { getRelativeDueDate } from "@/lib/relative-due-date";
 import type Task from "@/types/task";
 import { formatRelativeDueDate } from "./format-relative-due-date";
 import { stopCardEvents } from "./stop-card-events";
-import { taskChipClass } from "./task-chip-class";
+import { taskChipClass, taskChipTouchButtonClass } from "./task-chip-class";
 
 type DueDateChipProps = {
   task: Task;
@@ -28,11 +28,18 @@ export function DueDateChip({ task, isCompleted = false }: DueDateChipProps) {
         title={t("tasks:due.fullDate", {
           date: formatDateMedium(task.dueDate),
         })}
-        className={cn(taskChipClass, overdue && "font-medium text-due-overdue")}
+        className={taskChipTouchButtonClass}
         {...stopCardEvents}
       >
-        <Calendar className={cn(!overdue && "text-chip-icon")} />
-        {formatRelativeDueDate(relative, task.dueDate, t)}
+        <span
+          className={cn(
+            taskChipClass,
+            overdue && "font-medium text-due-overdue",
+          )}
+        >
+          <Calendar className={cn(!overdue && "text-chip-icon")} />
+          {formatRelativeDueDate(relative, task.dueDate, t)}
+        </span>
       </button>
     </TaskDueDatePopover>
   );

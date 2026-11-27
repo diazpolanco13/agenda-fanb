@@ -6,7 +6,9 @@ import { useState } from "react";
 import { DraftsList } from "@/components/discurso/drafts-list";
 import { OrdersReviewList } from "@/components/discurso/orders-review-list";
 import { SourcePanel } from "@/components/discurso/source-panel";
+import { ResponsableTypeBadge } from "@/components/responsables/responsable-type-badge";
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import {
   type AprobarBorradorResponse,
   actualizarBorradorDiscurso,
@@ -20,6 +22,7 @@ import {
   obtenerEjemploDiscurso,
 } from "@/fetchers/discurso";
 import useGetProjects from "@/hooks/queries/project/use-get-projects";
+import { cn } from "@/lib/cn";
 import { toast } from "@/lib/toast";
 
 type DiscursoPageProps = {
@@ -181,6 +184,9 @@ export function DiscursoPage({ workspaceId }: DiscursoPageProps) {
       void queryClient.invalidateQueries({
         queryKey: ["discurso-borradores", workspaceId],
       });
+      void queryClient.invalidateQueries({ queryKey: ["tasks"] });
+      void queryClient.invalidateQueries({ queryKey: ["ordenes"] });
+      void queryClient.invalidateQueries({ queryKey: ["executive-summary"] });
       toast.success(
         `Se crearon ${res.tareasCreadas} tareas con etiqueta ORDEN.`,
       );
@@ -245,7 +251,7 @@ export function DiscursoPage({ workspaceId }: DiscursoPageProps) {
   };
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-5 px-3 py-4 sm:px-6 sm:py-6 overflow-x-hidden">
+    <div className="@container/discurso mx-auto w-full max-w-6xl min-w-0 space-y-5 px-3 py-4 sm:px-6 sm:py-6 overflow-x-hidden">
       <header className="flex flex-wrap items-start justify-between gap-3 border-border/80 border-b pb-4">
         <div className="min-w-0 space-y-1">
           <div className="flex items-center gap-2">
@@ -261,7 +267,7 @@ export function DiscursoPage({ workspaceId }: DiscursoPageProps) {
         </div>
       </header>
 
-      <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
+      <div className="flex flex-col gap-5 @[54rem]/discurso:flex-row @[54rem]/discurso:items-start">
         <DraftsList
           drafts={drafts}
           activeDraftId={activeDraft?.id ?? null}
@@ -291,18 +297,31 @@ export function DiscursoPage({ workspaceId }: DiscursoPageProps) {
 
           {createdResult ? (
             <section className="space-y-3 rounded-xl border border-[#4B5D3A]/40 bg-[#4B5D3A]/8 p-4">
-              <div className="flex flex-wrap items-center gap-2">
-                <CheckCircle2 className="size-4 text-[#4B5D3A]" />
-                <h2 className="font-semibold text-sm text-foreground">
-                  {createdResult.tareasCreadas}{" "}
-                  {createdResult.tareasCreadas === 1
-                    ? "tarea creada"
-                    : "tareas creadas"}{" "}
-                  correctamente
-                </h2>
-                <Badge variant="outline" size="sm">
-                  ORDEN
-                </Badge>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <CheckCircle2 className="size-4 text-[#4B5D3A]" />
+                  <h2 className="font-semibold text-sm text-foreground">
+                    {createdResult.tareasCreadas}{" "}
+                    {createdResult.tareasCreadas === 1
+                      ? "tarea creada"
+                      : "tareas creadas"}{" "}
+                    correctamente
+                  </h2>
+                  <Badge variant="outline" size="sm">
+                    ORDEN
+                  </Badge>
+                </div>
+                <Link
+                  to="/dashboard/workspace/$workspaceId/ordenes"
+                  params={{ workspaceId }}
+                  className={cn(
+                    buttonVariants({ variant: "outline", size: "sm" }),
+                    "h-11 min-h-11 shrink-0 bg-background xl:h-8 xl:min-h-8",
+                  )}
+                >
+                  <span>Ver en Órdenes</span>
+                  <ExternalLink className="size-3.5" />
+                </Link>
               </div>
               <div className="space-y-1.5">
                 {createdResult.tareas.map((task) => {
@@ -318,7 +337,7 @@ export function DiscursoPage({ workspaceId }: DiscursoPageProps) {
                         projectId: task.projectId,
                         taskId: task.id,
                       }}
-                      className="flex items-center justify-between gap-2 rounded-lg border border-border/80 bg-background px-3 py-2 text-xs hover:bg-accent/50"
+                      className="flex min-h-11 items-center justify-between gap-2 rounded-lg border border-border/80 bg-background px-3 py-2 text-xs hover:bg-accent/50 xl:min-h-9"
                     >
                       <span className="flex min-w-0 items-center gap-2 font-medium text-foreground">
                         {matchedOrder?.folio ? (
@@ -334,6 +353,13 @@ export function DiscursoPage({ workspaceId }: DiscursoPageProps) {
                           {task.number ? `#${task.number} · ` : ""}
                           {task.title}
                         </span>
+                        {task.responsablePersonaId && !task.userId ? (
+                          <ResponsableTypeBadge
+                            esExterno
+                            compact
+                            className="shrink-0 text-[10px]"
+                          />
+                        ) : null}
                       </span>
                       <ExternalLink className="size-3.5 shrink-0 text-muted-foreground" />
                     </Link>

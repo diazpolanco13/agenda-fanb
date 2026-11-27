@@ -1,6 +1,6 @@
 import { parseDateCondition } from "@/lib/task-filters/date-condition";
 import { formatDateCondition } from "./format-date-condition";
-import { CalendarDays, CircleDot, Tag, UserRound } from "lucide-react";
+import { CalendarDays, CircleDot, Shield, Tag, UserRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { getColumnIcon } from "@/lib/column";
 import { getPriorityLabel } from "@/lib/i18n/domain";
@@ -14,6 +14,7 @@ import {
   labelGroupKey,
   toggleLabelGroup,
 } from "@/lib/task-filters/label-groups";
+import type { GranUnidad } from "@/fetchers/grandes-unidades";
 import type { ProjectWithTasks } from "@/types/project";
 import type Task from "@/types/task";
 import { customFieldIcon } from "@/components/custom-fields/custom-field-icon";
@@ -21,7 +22,7 @@ import { formatCustomFieldValue } from "@/components/custom-fields/format-custom
 import { PriorityGlyph } from "@/components/task-chips/priority-glyph";
 import type { FilterSubject, TaskFilterControls } from "./filter-subject";
 import { LabelFilterDot } from "./label-filter-dot";
-import { MemberFilterAvatar } from "./member-filter-avatar";
+import { PersonaFoto } from "@/components/shared/persona-foto";
 import { operatorLabels } from "./operator-labels";
 import type { TaskFilterOptions } from "./use-task-filter-options";
 
@@ -29,7 +30,9 @@ const PRIORITIES = ["urgent", "high", "medium", "low"];
 
 type UseFilterSubjectsInput = {
   controls: TaskFilterControls;
-  options: TaskFilterOptions;
+  options: Omit<TaskFilterOptions, "grandesUnidades"> & {
+    grandesUnidades?: GranUnidad[];
+  };
   columns?: ProjectWithTasks["columns"];
   tasks: Task[];
   showStatus: boolean;
@@ -110,6 +113,7 @@ export function useFilterSubjects({
   const groupIdByLabel = new Map(
     labelGroups.map((group) => [labelGroupKey(group), group.id]),
   );
+  const grandesUnidades = options.grandesUnidades ?? [];
   const counts = {
     status: countValues(tasks, (task) => [task.status]),
     assignee: countValues(tasks, (task) => [task.userId]),
@@ -118,6 +122,9 @@ export function useFilterSubjects({
       (task.labels ?? []).map((label) =>
         groupIdByLabel.get(labelGroupKey(label)),
       ),
+    ),
+    granUnidad: countValues(tasks, (task) =>
+      (task.unidades ?? []).map((unidad) => unidad.granUnidadId),
     ),
   };
 
@@ -144,9 +151,13 @@ export function useFilterSubjects({
         label: member.user?.name || t("common:people.unknown"),
         count: counts.assignee[member.userId],
         icon: (
-          <MemberFilterAvatar
+          <PersonaFoto
+            userId={member.userId}
             name={member.user?.name}
             image={member.user?.image}
+            size="xs"
+            className="size-4"
+            alt=""
           />
         ),
       })),
@@ -192,6 +203,30 @@ export function useFilterSubjects({
     ),
     dateSubject("startDate"),
     dateSubject("dueDate"),
+    subject(
+      "granUnidad",
+      {
+        label: t("tasks:boardFilters.subjects.granUnidad"),
+        icon: <Shield />,
+        options: grandesUnidades.map((unidad) => ({
+          value: unidad.id,
+          label: `${unidad.sigla} · ${unidad.nombre}`,
+          icon: (
+            <span
+              aria-hidden="true"
+              className="size-2.5 shrink-0 rounded-full"
+              style={{ backgroundColor: unidad.color }}
+            />
+          ),
+          count: counts.granUnidad[unidad.id],
+        })),
+        selected: filters.granUnidad ?? [],
+        onToggle: (value) => toggleFilter("granUnidad", value),
+        onClear: () => updateFilter("granUnidad", null),
+        emptyLabel: "Sin Grandes Unidades registradas",
+      },
+      "include",
+    ),
   ];
 
   const customFields = options.customFields.map((field) => {

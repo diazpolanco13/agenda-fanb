@@ -20,14 +20,9 @@ function useGetProjects(
       ? ["projects", workspaceId, "including-archived"]
       : ["projects", workspaceId],
     enabled: enabled && !!workspaceId,
+    staleTime: 30_000,
     // Home and the sidebar show statistics without a project socket.
-    ...(refreshWhileVisible
-      ? {
-          refetchInterval: 30_000,
-          refetchOnWindowFocus: "always" as const,
-          refetchOnMount: "always" as const,
-        }
-      : {}),
+    refetchInterval: refreshWhileVisible ? 30_000 : false,
   });
 }
 

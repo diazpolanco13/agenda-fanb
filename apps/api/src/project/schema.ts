@@ -20,6 +20,7 @@ export const createProjectBody = z.object({
   icon: z.string(),
   slug: z.string(),
   confidentialityLevel: confidentialityLevelSchema.optional(),
+  locale: z.string().max(32).optional(),
 });
 
 export const updateProjectBody = z.object({

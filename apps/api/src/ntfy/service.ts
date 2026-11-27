@@ -73,7 +73,7 @@ function buildSubscribeUrls(publicUrl: string, topic: string) {
 function mapRowToStatus(
   row: typeof agendaNtfySubscriptionTable.$inferSelect | undefined,
 ): NtfyStatusResponse {
-  const publicUrl = getNtfyPublicUrl();
+  const publicUrl = getNtfyPublicUrl() ?? "";
   const configuredOnServer = isNtfyConfigured();
   if (!row) {
     return {
@@ -97,7 +97,9 @@ function mapRowToStatus(
     ? (decryptSecret(row.usernameEncrypted) ?? null)
     : null;
   const urls =
-    row.enabled && topic ? buildSubscribeUrls(publicUrl, topic) : null;
+    row.enabled && topic && publicUrl
+      ? buildSubscribeUrls(publicUrl, topic)
+      : null;
 
   return {
     configuredOnServer,
@@ -132,7 +134,9 @@ function rethrowNtfyError(error: unknown): never {
   });
 }
 
-export async function getNtfyStatus(userId: string): Promise<NtfyStatusResponse> {
+export async function getNtfyStatus(
+  userId: string,
+): Promise<NtfyStatusResponse> {
   const row = await db.query.agendaNtfySubscriptionTable.findFirst({
     where: eq(agendaNtfySubscriptionTable.userId, userId),
   });
@@ -199,7 +203,7 @@ export async function activateNtfySubscription(
         .returning();
 
   const status = mapRowToStatus(saved);
-  const publicUrl = getNtfyPublicUrl();
+  const publicUrl = getNtfyPublicUrl() ?? "";
   const { subscribeUrl, appUri } = buildSubscribeUrls(publicUrl, topic);
 
   return {
@@ -266,7 +270,7 @@ export async function regenerateNtfyCredentials(
     .returning();
 
   const status = mapRowToStatus(saved);
-  const publicUrl = getNtfyPublicUrl();
+  const publicUrl = getNtfyPublicUrl() ?? "";
   const { subscribeUrl, appUri } = buildSubscribeUrls(publicUrl, topic);
 
   return {
@@ -343,13 +347,14 @@ export async function sendNtfyTestNotification(
   }
 
   try {
+    const agendaBaseUrl = getAgendaPublicUrl();
     await publishNtfyMessage({
       topic,
       title: "Prueba de AGENDA",
-      body: "Suscripción móvil verificada. Recibirás alertas del Despacho Ministerial por este canal.",
+      body: "Suscripción móvil verificada. Recibirás alertas institucionales por este canal.",
       priority: 3,
       tags: "white_check_mark,shield",
-      clickUrl: `${getAgendaPublicUrl()}/dashboard`,
+      clickUrl: agendaBaseUrl ? `${agendaBaseUrl}/dashboard` : null,
     });
   } catch (error) {
     rethrowNtfyError(error);

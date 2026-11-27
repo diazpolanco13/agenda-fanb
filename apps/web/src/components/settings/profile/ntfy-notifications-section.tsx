@@ -41,8 +41,9 @@ import {
   useUpdateNtfyPreferences,
 } from "@/hooks/queries/ntfy/use-ntfy";
 import { toast } from "@/lib/toast";
+import { useInstitucionStore } from "@/store/institucion";
 
-const EVENT_ROWS: Array<{
+const BASE_EVENT_ROWS: Array<{
   key: keyof NtfyEventPreferences;
   label: string;
   description: string;
@@ -74,19 +75,17 @@ const EVENT_ROWS: Array<{
   },
   {
     key: "ministerOrder",
-    label: "Orden del Ministro (desde discurso)",
-    description:
-      "Cuando se apruebe una orden presidencial o ministerial asignada a ti.",
+    label: "Orden oficial (desde discurso)",
+    description: "Cuando se apruebe una orden oficial o acuerdo asignado a ti.",
   },
   {
     key: "eventEscalation",
     label: "Escalamientos de órdenes",
-    description:
-      "Alertas cuando una orden ministerial esté próxima a vencer o vencida.",
+    description: "Alertas cuando una orden esté próxima a vencer o vencida.",
   },
   {
     key: "eventDailyBrief",
-    label: "Parte diario 06:30",
+    label: "Parte diario",
     description:
       "Resumen matutino automático con tus órdenes, vencimientos y agenda del día.",
   },
@@ -111,6 +110,7 @@ function CopyInlineButton({ value, label }: { value: string; label: string }) {
       type="button"
       variant="ghost"
       size="icon-xs"
+      className="size-11 xl:size-6"
       onClick={() => void handleCopy()}
       aria-label={`Copiar ${label}`}
       title={`Copiar ${label}`}
@@ -257,15 +257,19 @@ export function NtfyNotificationsSection() {
     regenerateMutation.isPending ||
     deactivateMutation.isPending;
 
+  const parteDiarioHora = useInstitucionStore((s) => s.parteDiarioHora);
   const isActive = Boolean(status?.enabled);
-  const publicUrl =
-    oneTimeCredentials?.serverUrl ??
-    status?.publicUrl ??
-    "https://ntfy.mppd.dev";
+  const publicUrl = oneTimeCredentials?.serverUrl ?? status?.publicUrl ?? "";
   const topic = oneTimeCredentials?.topic ?? status?.topic ?? null;
   const username = oneTimeCredentials?.username ?? status?.username ?? null;
   const subscribeUrl =
     oneTimeCredentials?.subscribeUrl ?? status?.subscribeUrl ?? null;
+
+  const eventRows = BASE_EVENT_ROWS.map((item) =>
+    item.key === "eventDailyBrief" && parteDiarioHora.trim()
+      ? { ...item, label: `Parte diario (${parteDiarioHora.trim()})` }
+      : item,
+  );
 
   return (
     <SettingsSection
@@ -303,6 +307,7 @@ export function NtfyNotificationsSection() {
             <Button
               type="button"
               size="sm"
+              className="min-h-11 xl:min-h-8"
               disabled={
                 isLoading || isBusy || status?.configuredOnServer === false
               }
@@ -317,6 +322,7 @@ export function NtfyNotificationsSection() {
                 type="button"
                 variant="outline"
                 size="sm"
+                className="min-h-11 xl:min-h-8"
                 disabled={isBusy || testMutation.isPending}
                 onClick={() => void handleSendTest()}
               >
@@ -327,6 +333,7 @@ export function NtfyNotificationsSection() {
                 type="button"
                 variant="outline"
                 size="sm"
+                className="min-h-11 xl:min-h-8"
                 disabled={isBusy}
                 onClick={() => setConfirmRegenerateOpen(true)}
               >
@@ -337,6 +344,7 @@ export function NtfyNotificationsSection() {
                 type="button"
                 variant="ghost"
                 size="sm"
+                className="min-h-11 xl:min-h-8"
                 disabled={isBusy}
                 onClick={() => setConfirmDeactivateOpen(true)}
               >
@@ -404,7 +412,10 @@ export function NtfyNotificationsSection() {
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-muted-foreground">Servidor</span>
                   <div className="flex min-w-0 items-center gap-1">
-                    <code className="truncate font-mono text-[11px] text-foreground">
+                    <code
+                      title={publicUrl}
+                      className="truncate font-mono text-[11px] text-foreground"
+                    >
                       {publicUrl}
                     </code>
                     <CopyInlineButton value={publicUrl} label="Servidor" />
@@ -414,7 +425,10 @@ export function NtfyNotificationsSection() {
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-muted-foreground">Tema privado</span>
                   <div className="flex min-w-0 items-center gap-1">
-                    <code className="truncate font-mono text-[11px] text-foreground">
+                    <code
+                      title={topic}
+                      className="truncate font-mono text-[11px] text-foreground"
+                    >
                       {topic}
                     </code>
                     <CopyInlineButton value={topic} label="Tema" />
@@ -425,7 +439,10 @@ export function NtfyNotificationsSection() {
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-muted-foreground">URL directa</span>
                     <div className="flex min-w-0 items-center gap-1">
-                      <code className="truncate font-mono text-[11px] text-foreground">
+                      <code
+                        title={subscribeUrl}
+                        className="truncate font-mono text-[11px] text-foreground"
+                      >
                         {subscribeUrl}
                       </code>
                       <CopyInlineButton
@@ -440,7 +457,10 @@ export function NtfyNotificationsSection() {
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-muted-foreground">Usuario</span>
                     <div className="flex min-w-0 items-center gap-1">
-                      <code className="truncate font-mono text-[11px] text-foreground">
+                      <code
+                        title={username}
+                        className="truncate font-mono text-[11px] text-foreground"
+                      >
                         {username}
                       </code>
                       <CopyInlineButton value={username} label="Usuario" />
@@ -468,6 +488,7 @@ export function NtfyNotificationsSection() {
                           type="button"
                           variant="ghost"
                           size="icon-xs"
+                          className="size-11 xl:size-6"
                           onClick={() => setShowPassword((prev) => !prev)}
                           aria-label={
                             showPassword
@@ -513,7 +534,7 @@ export function NtfyNotificationsSection() {
               Eventos que notifican al teléfono
             </p>
           </div>
-          {EVENT_ROWS.map((item) => {
+          {eventRows.map((item) => {
             const checked = status?.preferences[item.key] ?? true;
             return (
               <SettingsRow
@@ -549,12 +570,21 @@ export function NtfyNotificationsSection() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogClose render={<Button variant="outline" size="sm" />}>
+            <AlertDialogClose
+              render={
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="min-h-11 xl:min-h-8"
+                />
+              }
+            >
               Cancelar
             </AlertDialogClose>
             <Button
               type="button"
               size="sm"
+              className="min-h-11 xl:min-h-8"
               disabled={regenerateMutation.isPending}
               onClick={() => void handleRegenerate()}
             >
@@ -579,13 +609,22 @@ export function NtfyNotificationsSection() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogClose render={<Button variant="outline" size="sm" />}>
+            <AlertDialogClose
+              render={
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="min-h-11 xl:min-h-8"
+                />
+              }
+            >
               Cancelar
             </AlertDialogClose>
             <Button
               type="button"
               variant="destructive"
               size="sm"
+              className="min-h-11 xl:min-h-8"
               disabled={deactivateMutation.isPending}
               onClick={() => void handleDeactivate()}
             >

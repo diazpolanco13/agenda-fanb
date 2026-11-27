@@ -2,9 +2,13 @@ import i18n from "i18next";
 import { DEFAULT_COLUMNS } from "@/constants/columns";
 
 export function getStatusLabel(status: string) {
-  return i18n.t(`tasks:status.${status}`, {
-    defaultValue: toDisplayCase(status),
-  });
+  const fallback = toDisplayCase(status);
+  if (!i18n.isInitialized) return fallback;
+  return (
+    i18n.t(`tasks:status.${status}`, {
+      defaultValue: fallback,
+    }) || fallback
+  );
 }
 
 export function getStatusDisplayLabel(status: string, columnName?: string) {
@@ -14,7 +18,7 @@ export function getStatusDisplayLabel(status: string, columnName?: string) {
 
   if (columnName) {
     if (defaultName && columnName === defaultName) {
-      return getStatusLabel(status);
+      return i18n.isInitialized ? getStatusLabel(status) : columnName;
     }
 
     return columnName;

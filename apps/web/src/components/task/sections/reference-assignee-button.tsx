@@ -1,4 +1,8 @@
 import { useTranslation } from "react-i18next";
+import {
+  isResponsableAssigned,
+  isResponsableExterno,
+} from "@/components/responsables/responsable-utils";
 import type Task from "@/types/task";
 import { AssigneeAvatar } from "../properties/assignee-avatar";
 import SubtaskAssigneePopover from "../subtask-assignee-popover";
@@ -17,7 +21,9 @@ export function ReferenceAssigneeButton({
   image,
 }: ReferenceAssigneeButtonProps) {
   const { t } = useTranslation();
-  const assigned = Boolean(tasks[0]?.userId);
+  const firstTask = tasks[0];
+  const assigned = isResponsableAssigned(firstTask);
+  const esExterno = isResponsableExterno(firstTask);
 
   return (
     <SubtaskAssigneePopover tasks={tasks} workspaceId={workspaceId}>
@@ -26,9 +32,25 @@ export function ReferenceAssigneeButton({
         aria-label={
           assigned && name ? name : t("tasks:popover.assignee.unassigned")
         }
-        className="relative flex shrink-0 rounded-full outline-none before:absolute before:-inset-1 focus-visible:ring-2 focus-visible:ring-ring"
+        className="relative flex size-11 xl:size-7 shrink-0 items-center justify-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <AssigneeAvatar name={name} image={image} assigned={assigned} />
+        <AssigneeAvatar
+          userId={firstTask?.userId}
+          personaId={firstTask?.responsablePersonaId}
+          esExterno={esExterno}
+          name={name}
+          nombres={firstTask?.assigneeNombres}
+          apellidos={firstTask?.assigneeApellidos}
+          fotoUrl={firstTask?.assigneeFotoUrl}
+          image={image ?? firstTask?.assigneeImage}
+          cedula={firstTask?.assigneeCedula}
+          nacionalidad={firstTask?.assigneeNacionalidad}
+          grado={firstTask?.assigneeGrado}
+          categoria={firstTask?.assigneeCategoria}
+          componente={firstTask?.assigneeComponente}
+          unidad={firstTask?.assigneeUnidad}
+          assigned={assigned}
+        />
       </button>
     </SubtaskAssigneePopover>
   );

@@ -33,6 +33,20 @@ function config(overrides: Partial<GetConfigResponse> = {}) {
     customOAuthManagedProfileFields: [],
     customOAuthAccountUrl: null,
     billingEnabled: false,
+    invitacionesPorCorreo: false,
+    institucion: {
+      nombreInstitucion: "",
+      nombreApp: "Agenda",
+      marcaCorta: "Agenda",
+      subtitulo: "",
+      pie: "Uso oficial",
+      logoUrl: "",
+      zonaHoraria: "UTC",
+      parteDiarioHora: "07:00",
+      parteDiarioZonaHoraria: "UTC",
+      parteDiarioActivo: true,
+      altoContrastePorDefecto: false,
+    },
     ...overrides,
   } satisfies GetConfigResponse;
 }

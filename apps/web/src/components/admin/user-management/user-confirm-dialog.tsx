@@ -7,6 +7,7 @@ import useMarkAdminUserEmailVerified from "@/hooks/mutations/admin/use-mark-admi
 import useSendAdminUserPasswordReset from "@/hooks/mutations/admin/use-send-admin-user-password-reset";
 import useSendAdminUserVerificationEmail from "@/hooks/mutations/admin/use-send-admin-user-verification-email";
 import useToggleAdminUserStatus from "@/hooks/mutations/admin/use-toggle-admin-user-status";
+import { maskCedula } from "@/lib/military-assets";
 import type { PendingUserAction } from "./pending-user-action";
 import type { TemporaryPasswordPayload } from "./temporary-password-dialog";
 import { USER_ACTION_COPY } from "./user-action-copy";
@@ -49,9 +50,10 @@ export function UserConfirmDialog({
         const result = await generateTempPassword.mutateAsync(user.id);
         onTemporaryPassword?.({
           userName: user.name,
-          identifier: user.cedula
-            ? `${user.nacionalidad === "E" ? "E" : "V"}-${user.cedula}`
-            : user.email,
+          identifier:
+            user.cedulaEnmascarada ??
+            (user.cedula ? maskCedula(user.cedula, user.nacionalidad) : null) ??
+            user.email,
           temporaryPassword: result.temporaryPassword,
         });
         return;
@@ -84,9 +86,18 @@ export function UserConfirmDialog({
   };
 
   const copy = USER_ACTION_COPY[shownAction?.type ?? "delete"];
+  const shownUser = shownAction?.user;
+  const isInternalShownEmail =
+    Boolean(shownUser?.esCorreoInterno) ||
+    Boolean(shownUser?.email.toLowerCase().endsWith("@agenda.mppd.local"));
   const values = {
-    name: shownAction?.user.name ?? "",
-    email: shownAction?.user.email ?? "",
+    name: shownUser?.name ?? "",
+    email: isInternalShownEmail
+      ? shownUser?.correoContacto?.trim() ||
+        shownUser?.cedulaEnmascarada ||
+        shownUser?.name ||
+        ""
+      : (shownUser?.email ?? ""),
   };
 
   return (

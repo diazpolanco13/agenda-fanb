@@ -3,6 +3,7 @@ import {
   CopyIcon,
   Ellipsis,
   FileTextIcon,
+  FolderInputIcon,
   GitBranchIcon,
   HashIcon,
   LinkIcon,
@@ -25,11 +26,16 @@ import type { useTaskCopyActions } from "./use-task-copy-actions";
 type TaskMoreMenuProps = {
   actions: ReturnType<typeof useTaskCopyActions>;
   deleteHandle: AlertDialogPrimitive.Handle<unknown>;
+  onMoveClick?: () => void;
 };
 
-export function TaskMoreMenu({ actions, deleteHandle }: TaskMoreMenuProps) {
+export function TaskMoreMenu({
+  actions,
+  deleteHandle,
+  onMoveClick,
+}: TaskMoreMenuProps) {
   const { t } = useTranslation();
-  const { canDeleteTasks } = useWorkspacePermission();
+  const { canDeleteTasks, canUpdateTasks } = useWorkspacePermission();
 
   return (
     <Menu>
@@ -39,7 +45,7 @@ export function TaskMoreMenu({ actions, deleteHandle }: TaskMoreMenuProps) {
             variant="ghost"
             size="icon-sm"
             aria-label={t("tasks:bulk.moreActions")}
-            className="text-muted-foreground hover:text-foreground data-popup-open:bg-accent [&_svg]:size-[15px]"
+            className="size-11 xl:size-8 text-muted-foreground hover:text-foreground data-popup-open:bg-accent [&_svg]:size-[15px]"
           />
         }
       >
@@ -75,6 +81,18 @@ export function TaskMoreMenu({ actions, deleteHandle }: TaskMoreMenuProps) {
             <ShortcutKeys id="copyAsMarkdown" tone="muted" />
           </MenuShortcut>
         </MenuItem>
+        {canUpdateTasks() && onMoveClick && (
+          <>
+            <MenuSeparator />
+            <MenuItem onClick={onMoveClick}>
+              <FolderInputIcon />
+              {t("tasks:move.menuAction")}
+              <MenuShortcut>
+                <ShortcutKeys id="moveToProject" tone="muted" />
+              </MenuShortcut>
+            </MenuItem>
+          </>
+        )}
         {canDeleteTasks() && (
           <>
             <MenuSeparator />

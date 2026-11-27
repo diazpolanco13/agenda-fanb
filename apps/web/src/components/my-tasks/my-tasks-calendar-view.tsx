@@ -66,6 +66,7 @@ export function MyTasksCalendarView({
 }: MyTasksCalendarViewProps) {
   const weekStartsOn = useUserPreferencesStore((state) => state.weekStartsOn);
   const isMobile = useIsMobile();
+  const isCompactDesktop = useIsMobile(1280);
   const [mode, setMode] = useState<CalendarMode>("month");
   const [anchorDate, setAnchorDate] = useState(() => startOfDay(new Date()));
 
@@ -78,10 +79,7 @@ export function MyTasksCalendarView({
     [tasks],
   );
 
-  const taskById = useMemo(
-    () => new Map(tasks.map((t) => [t.id, t])),
-    [tasks],
-  );
+  const taskById = useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks]);
 
   const weeks = useMemo(
     () => buildMonthWeeks(visibleMonth, weekStartsOn),
@@ -123,6 +121,7 @@ export function MyTasksCalendarView({
               type="button"
               variant="ghost"
               size="icon-sm"
+              className="size-11 xl:size-7"
               onClick={handlePrev}
               aria-label="Periodo anterior"
             >
@@ -133,7 +132,7 @@ export function MyTasksCalendarView({
               variant="ghost"
               size="sm"
               onClick={handleToday}
-              className="h-7 px-2 text-xs"
+              className="h-11 min-h-11 shrink-0 whitespace-nowrap px-3 text-xs xl:h-7 xl:min-h-0 xl:px-2"
             >
               Hoy
             </Button>
@@ -141,23 +140,24 @@ export function MyTasksCalendarView({
               type="button"
               variant="ghost"
               size="icon-sm"
+              className="size-11 xl:size-7"
               onClick={handleNext}
               aria-label="Periodo siguiente"
             >
               <ChevronRight className="size-4" />
             </Button>
           </div>
-          <h2 className="text-sm font-semibold capitalize text-foreground">
+          <h2 className="whitespace-nowrap text-sm font-semibold capitalize text-foreground">
             {titleLabel}
           </h2>
         </div>
 
-        <div className="flex items-center gap-1 rounded-lg border border-border/80 bg-muted/40 p-0.5">
+        <div className="flex shrink-0 items-center gap-1 rounded-lg border border-border/80 bg-muted/40 p-0.5">
           <button
             type="button"
             onClick={() => setMode("month")}
             className={cn(
-              "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+              "min-h-11 shrink-0 whitespace-nowrap rounded-md px-3 py-2 text-xs font-medium transition-colors xl:min-h-0 xl:px-2.5 xl:py-1",
               mode === "month"
                 ? "bg-background text-foreground shadow-xs"
                 : "text-muted-foreground hover:text-foreground",
@@ -169,7 +169,7 @@ export function MyTasksCalendarView({
             type="button"
             onClick={() => setMode("week")}
             className={cn(
-              "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+              "min-h-11 shrink-0 whitespace-nowrap rounded-md px-3 py-2 text-xs font-medium transition-colors xl:min-h-0 xl:px-2.5 xl:py-1",
               mode === "week"
                 ? "bg-background text-foreground shadow-xs"
                 : "text-muted-foreground hover:text-foreground",
@@ -196,12 +196,12 @@ export function MyTasksCalendarView({
             weeks={weeks}
             tasks={scheduledTasks}
             visibleMonth={visibleMonth}
-            maxLanes={3}
+            maxLanes={isCompactDesktop ? 2 : 3}
             onOpenTask={onOpenDetail}
           />
         )
       ) : (
-        <div className="grid flex-1 grid-cols-1 divide-y divide-border/60 overflow-y-auto md:grid-cols-7 md:divide-x md:divide-y-0">
+        <div className="grid flex-1 grid-cols-1 divide-y divide-border/60 overflow-y-auto lg:grid-cols-7 lg:divide-x lg:divide-y-0">
           {weekDays.map((day) => {
             const dayTasks = scheduledTasks.filter(
               (item) =>
@@ -241,7 +241,7 @@ export function MyTasksCalendarView({
                         key={calTask.id}
                         type="button"
                         onClick={() => onOpenDetail(calTask.id)}
-                        className="flex flex-col gap-1 rounded-md border border-border/70 bg-card px-2 py-1.5 text-left transition-colors hover:bg-accent/50"
+                        className="flex min-h-11 flex-col gap-1 rounded-md border border-border/70 bg-card px-2 py-1.5 text-left transition-colors hover:bg-accent/50 xl:min-h-0"
                       >
                         <div className="flex items-center gap-1.5">
                           <span className="shrink-0 [&_svg]:size-3">

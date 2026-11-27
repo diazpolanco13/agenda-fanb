@@ -28,9 +28,10 @@ export function SettingsShell({ children }: SettingsShellProps) {
     <div className="flex w-full bg-background">
       <SidebarProvider
         defaultOpen={sidebarDefaultOpen}
+        className="[--agenda-sidebar-width:14.25rem] lg:[--agenda-sidebar-width:15rem] xl:[--agenda-sidebar-width:18rem]"
         style={
           {
-            "--sidebar-width": "calc(var(--spacing) * 60)",
+            "--sidebar-width": "var(--agenda-sidebar-width, 18rem)",
           } as CSSProperties
         }
       >

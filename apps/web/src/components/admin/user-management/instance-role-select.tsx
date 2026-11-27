@@ -26,7 +26,9 @@ export function InstanceRoleSelect({
   const { permissions } = useAdminAccess();
   const { data: roles = [] } = useAdminRoles();
   const roleLabel = useInstanceRoleLabel();
-  const names = getAssignableRoles(roles, permissions, value);
+  const assignable = getAssignableRoles(roles, permissions, value);
+  const names =
+    value && !assignable.includes(value) ? [...assignable, value] : assignable;
 
   return (
     <Select
@@ -37,7 +39,7 @@ export function InstanceRoleSelect({
         if (typeof next === "string") onValueChange(next);
       }}
     >
-      <SelectTrigger id={id}>
+      <SelectTrigger id={id} className="min-h-11 xl:min-h-8">
         <SelectValue>{roleLabel(value)}</SelectValue>
       </SelectTrigger>
       <SelectPopup>

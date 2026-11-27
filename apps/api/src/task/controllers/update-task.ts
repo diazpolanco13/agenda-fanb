@@ -15,6 +15,7 @@ import {
 import { boardDescription, descriptionDeferred } from "../description-pages";
 import { assertValidTaskStatus } from "../validate-task-fields";
 import { assertTaskPosition } from "./next-task-position";
+import { resolveTaskAssignee } from "./resolve-assignee";
 
 async function updateTask(
   id: string,
@@ -29,6 +30,7 @@ async function updateTask(
   userId?: string,
   currentUserId?: string,
   confidentialityLevel?: string,
+  responsablePersonaId?: string | null,
 ) {
   assertTaskPosition(position);
 
@@ -38,6 +40,7 @@ async function updateTask(
       title: taskTable.title,
       priority: taskTable.priority,
       userId: taskTable.userId,
+      responsablePersonaId: taskTable.responsablePersonaId,
       dueDate: taskTable.dueDate,
       description:
         description === undefined ? sql<null>`null` : taskTable.description,
@@ -64,13 +67,28 @@ async function updateTask(
   await assertValidTaskStatus(status, projectId);
 
   const normalizedUserId = userId?.trim() || undefined;
+  let nextUserId: string | null = normalizedUserId ?? null;
+  let nextResponsablePersonaId: string | null;
 
-  if (normalizedUserId && normalizedUserId !== existingTask.userId) {
-    await assertAssignableUser(
-      normalizedUserId,
-      await getProjectWorkspaceId(projectId),
+  if (responsablePersonaId !== undefined) {
+    const resolved = await resolveTaskAssignee({
+      userId: normalizedUserId,
+      responsablePersonaId,
       projectId,
-    );
+    });
+    nextUserId = resolved.userId;
+    nextResponsablePersonaId = resolved.responsablePersonaId;
+  } else {
+    if (normalizedUserId && normalizedUserId !== existingTask.userId) {
+      await assertAssignableUser(
+        normalizedUserId,
+        await getProjectWorkspaceId(projectId),
+        projectId,
+      );
+      nextResponsablePersonaId = null;
+    } else {
+      nextResponsablePersonaId = existingTask.responsablePersonaId;
+    }
   }
 
   const column = await db.query.columnTable.findFirst({
@@ -96,6 +114,7 @@ async function updateTask(
         title: taskTable.title,
         priority: taskTable.priority,
         userId: taskTable.userId,
+        responsablePersonaId: taskTable.responsablePersonaId,
         dueDate: taskTable.dueDate,
         description:
           description === undefined ? sql<null>`null` : taskTable.description,
@@ -129,7 +148,8 @@ async function updateTask(
         description,
         priority,
         position,
-        userId: normalizedUserId ?? null,
+        userId: nextUserId,
+        responsablePersonaId: nextResponsablePersonaId,
         ...(confidentialityLevel !== undefined
           ? {
               confidentialityLevel:

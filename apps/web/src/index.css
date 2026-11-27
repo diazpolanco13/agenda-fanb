@@ -167,6 +167,11 @@ input:-webkit-autofill:active {
   }
 }
 
+@utility object-persona {
+  object-fit: cover;
+  object-position: var(--persona-foto-position, 50% 18%);
+}
+
 /* Reduced motion: keep opacity feedback, drop movement (scale/translate) and
    container morphs. Tailwind v4 scale/translate utilities use the standalone
    CSS properties, so forcing them here neutralizes entrance/exit movement
@@ -407,6 +412,7 @@ input:-webkit-autofill:active {
   --avatar-foreground-done: oklch(0.52 0.010 107);
   --avatar-unassigned: oklch(0.955 0.004 107);
   --avatar-unassigned-foreground: oklch(0.52 0.010 107);
+  --persona-foto-position: 50% 18%;
 }
 
 .dark {
@@ -1797,9 +1803,29 @@ html.dark.high-contrast {
   --chip-muted: oklch(0.84 0.008 107);
 }
 
-html.high-contrast *:focus-visible {
+/* Foco: un solo anillo que sigue el radio del campo completo.
+   Controles envueltos (Input/InputGroup/Textarea): el anillo va en el contenedor. */
+[data-slot="input-control"] :is(input, textarea):focus-visible,
+[data-slot="textarea-control"] textarea:focus-visible,
+[data-slot="input-group"] :is(input, textarea):focus-visible,
+[data-slot="input"]:focus-visible {
+  outline: none !important;
+}
+html.high-contrast *:focus-visible:not(input):not(textarea) {
   outline: 2px solid var(--ring) !important;
   outline-offset: 2px !important;
+}
+html.high-contrast [data-slot="input-group"]:focus-within,
+html.high-contrast [data-slot="input-control"]:not([data-slot="input-group"] *):focus-within,
+html.high-contrast [data-slot="textarea-control"]:focus-within {
+  border-color: var(--ring) !important;
+  outline: 2px solid var(--ring) !important;
+  outline-offset: 2px !important;
+}
+html.high-contrast :is(input, textarea):focus-visible:not([data-slot="input-control"] *):not([data-slot="input-group"] *):not([data-slot="textarea-control"] *):not([data-slot="input"]) {
+  outline: 2px solid var(--ring) !important;
+  outline-offset: 2px !important;
+  border-radius: inherit;
 }
 
 html.reduce-motion *,

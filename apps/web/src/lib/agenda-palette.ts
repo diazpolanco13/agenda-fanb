@@ -140,7 +140,11 @@ export function getStatusColor(
   if (normalized === "blocked" || normalized === "on-hold") {
     return AGENDA_VIVID_PALETTE[5]; // Rojo carmesí
   }
-  if (normalized === "to-do" || normalized === "todo" || normalized === "planned") {
+  if (
+    normalized === "to-do" ||
+    normalized === "todo" ||
+    normalized === "planned"
+  ) {
     return AGENDA_VIVID_PALETTE[2]; // Dorado
   }
   return AGENDA_VIVID_PALETTE[
@@ -148,7 +152,9 @@ export function getStatusColor(
   ];
 }
 
-export function getPriorityColor(priority: string | null | undefined): AgendaColorSwatch {
+export function getPriorityColor(
+  priority: string | null | undefined,
+): AgendaColorSwatch {
   const normalized = (priority ?? "no-priority").trim().toLowerCase();
   switch (normalized) {
     case "urgent":
@@ -164,10 +170,14 @@ export function getPriorityColor(priority: string | null | undefined): AgendaCol
   }
 }
 
-export function getAssigneeColor(seed: string | null | undefined): AgendaColorSwatch {
+export function getAssigneeColor(
+  seed: string | null | undefined,
+): AgendaColorSwatch {
   const value = seed?.trim();
   if (!value) {
     return AGENDA_VIVID_PALETTE[1];
   }
-  return AGENDA_VIVID_PALETTE[hashColorIndex(value, AGENDA_VIVID_PALETTE.length)];
+  return AGENDA_VIVID_PALETTE[
+    hashColorIndex(value, AGENDA_VIVID_PALETTE.length)
+  ];
 }

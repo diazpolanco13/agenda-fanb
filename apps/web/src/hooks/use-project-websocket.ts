@@ -48,6 +48,8 @@ export function useProjectWebSocket(projectId: string) {
     // Each effect owns its sockets and timers. Late events from an old project
     // or session must not alter the next effect's connection or reconnect it.
     let disposed = false;
+    let hasOpenedOnce = false;
+    let hasDisconnected = false;
     let needsReconcile = false;
     let flushQueued = false;
     const taskVersions = new Map<string, number>();
@@ -173,8 +175,11 @@ export function useProjectWebSocket(projectId: string) {
 
       ws.onopen = () => {
         if (disposed || activeSocket !== ws) return;
-        needsReconcile = true;
-        flushPending();
+        if (hasOpenedOnce || hasDisconnected) {
+          needsReconcile = true;
+          flushPending();
+        }
+        hasOpenedOnce = true;
         if (healthyTimeout !== null) clearTimeout(healthyTimeout);
         healthyTimeout = setTimeout(() => {
           healthyTimeout = null;
@@ -561,6 +566,7 @@ export function useProjectWebSocket(projectId: string) {
 
       ws.onclose = (event) => {
         if (disposed || activeSocket !== ws) return;
+        hasDisconnected = true;
         clearPing();
         if (healthyTimeout !== null) {
           clearTimeout(healthyTimeout);

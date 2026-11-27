@@ -1,5 +1,18 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vite-plus/test";
 import type { NtfyProvisionResponse, NtfyStatus } from "@/fetchers/ntfy";
 import { NtfyNotificationsSection } from "./ntfy-notifications-section";
 
@@ -96,7 +109,7 @@ describe("NtfyNotificationsSection", () => {
     expect(screen.getByText("Notificaciones móviles")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Activar" })).toBeTruthy();
     expect(
-      screen.getByRole("switch", { name: "Orden del Ministro (desde discurso)" }),
+      screen.getByRole("switch", { name: "Orden oficial (desde discurso)" }),
     ).toBeTruthy();
     expect(
       screen.getByRole("switch", { name: "Tarea vencida (una vez)" }),
@@ -129,7 +142,10 @@ describe("NtfyNotificationsSection", () => {
       m.status = rest;
       return provisioned;
     });
-    m.sendTest.mockResolvedValue({ ok: true, sentAt: new Date().toISOString() });
+    m.sendTest.mockResolvedValue({
+      ok: true,
+      sentAt: new Date().toISOString(),
+    });
 
     const view = render(<NtfyNotificationsSection />);
     fireEvent.click(screen.getByRole("button", { name: "Activar" }));

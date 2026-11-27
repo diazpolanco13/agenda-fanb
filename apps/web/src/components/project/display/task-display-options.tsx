@@ -1,5 +1,12 @@
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import type { SortConfig } from "@/lib/sort-tasks";
 import { useUserPreferencesStore } from "@/store/user-preferences";
 import { CardFieldToggles } from "./card-field-toggles";
@@ -15,6 +22,8 @@ type TaskDisplayOptionsProps = {
   onSortChange: (sort: SortConfig) => void;
   layout: "cards" | "rows";
   showBackgroundSwitch?: boolean;
+  groupBy?: "status" | "granUnidad";
+  onGroupByChange?: (value: "status" | "granUnidad") => void;
 };
 
 export function TaskDisplayOptions({
@@ -23,6 +32,8 @@ export function TaskDisplayOptions({
   onSortChange,
   layout,
   showBackgroundSwitch = false,
+  groupBy = "status",
+  onGroupByChange,
 }: TaskDisplayOptionsProps) {
   const { t } = useTranslation();
   const resetDisplayPreferences = useUserPreferencesStore(
@@ -32,7 +43,37 @@ export function TaskDisplayOptions({
   return (
     <>
       <DisplaySection>
-        <SortOrderControl sort={sort} onSortChange={onSortChange} />
+        <div className="space-y-2.5">
+          <SortOrderControl sort={sort} onSortChange={onSortChange} />
+          {onGroupByChange && (
+            <div className="flex items-center gap-2">
+              <span className="flex-1 text-sm">Agrupar por</span>
+              <Select
+                value={groupBy}
+                onValueChange={(value) => {
+                  if (value === "status" || value === "granUnidad") {
+                    onGroupByChange(value);
+                  }
+                }}
+              >
+                <SelectTrigger
+                  size="sm"
+                  className="w-40"
+                  aria-label="Agrupar por"
+                  data-testid="board-group-by-select"
+                >
+                  <SelectValue>
+                    {groupBy === "granUnidad" ? "Gran Unidad" : "Estado"}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="status">Estado</SelectItem>
+                  <SelectItem value="granUnidad">Gran Unidad</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+        </div>
       </DisplaySection>
       <DisplaySection
         title={
@@ -58,6 +99,7 @@ export function TaskDisplayOptions({
           onClick={() => {
             resetDisplayPreferences();
             onSortChange(MANUAL_SORT);
+            onGroupByChange?.("status");
           }}
         >
           {t("common:actions.reset")}

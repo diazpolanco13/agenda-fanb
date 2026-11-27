@@ -1,3 +1,4 @@
+import type { TaskUnidadSummary } from "@/fetchers/grandes-unidades";
 import { getApiUrl } from "@/fetchers/get-api-url";
 import { HttpError } from "@/lib/http-error";
 
@@ -12,15 +13,25 @@ export type OrderOrigin = "discurso" | "audiencia" | "verbal" | "escrita";
 export type OrderSemaforo = "completada" | "rojo" | "amarillo" | "verde";
 
 export type OrderResponsable = {
-  userId: string;
+  userId: string | null;
+  personaId?: string | null;
+  esExterno?: boolean;
   name: string;
+  nombres?: string | null;
+  apellidos?: string | null;
   fotoUrl: string | null;
   grado: string | null;
   gradoCorto: string | null;
   insignia: string | null;
+  categoria?: string | null;
   componente: string | null;
   unidad: string | null;
   cedula: string | null;
+  cedulaEnmascarada?: string | null;
+  cargo?: string | null;
+  telefono?: string | null;
+  correo?: string | null;
+  nacionalidad?: string | null;
 };
 
 export type OrderItem = {
@@ -62,6 +73,12 @@ export type OrderItem = {
   semaforo: OrderSemaforo;
   avancePct: number;
   responsable: OrderResponsable | null;
+  ejeId?: string | null;
+  objetivoId?: string | null;
+  ejeAccion?: string | null;
+  objetivoEstrategico?: string | null;
+  unidades?: TaskUnidadSummary[];
+  unidadesCompletadoPct?: number | null;
 };
 
 export type ListOrdersKpis = {
@@ -83,6 +100,7 @@ export type ListOrdersFilters = {
   workspaceId: string;
   closureStatus?: OrderClosureStatus;
   origin?: OrderOrigin;
+  granUnidadId?: string;
   search?: string;
 };
 
@@ -94,6 +112,7 @@ export type DespachoUsuario = {
   componente: string | null;
   unidad: string | null;
   cedula: string | null;
+  cedulaEnmascarada?: string | null;
   insignia: string | null;
   fotoUrl: string | null;
   restrictedResponsable: boolean;
@@ -151,6 +170,9 @@ export async function listOrders(
   }
   if (filters.origin) {
     params.set("origin", filters.origin);
+  }
+  if (filters.granUnidadId) {
+    params.set("granUnidadId", filters.granUnidadId);
   }
   if (filters.search?.trim()) {
     params.set("search", filters.search.trim());

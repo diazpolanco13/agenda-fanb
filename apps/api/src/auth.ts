@@ -47,7 +47,7 @@ import {
 import type { AccessControl } from "better-auth/plugins/access";
 import type { UserWithAnonymous } from "better-auth/plugins/anonymous";
 import { config } from "dotenv-mono";
-import { eq } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import {
   assertBackchannelLogoutEnv,
   resolveBackchannelLogoutConfig,
@@ -132,6 +132,7 @@ import {
   hasRegisteredUsers,
   promoteInitialAdministrator,
 } from "./utils/instance-bootstrap";
+import { isEmailInvitationsEnabled } from "./config/invitaciones-correo";
 import { isCloud } from "./utils/is-cloud";
 import { isDisposableEmail } from "./utils/is-disposable-email";
 import { isLocalSignInPath } from "./utils/is-local-sign-in-path";
@@ -143,6 +144,8 @@ import {
   normalizeInvitationId,
 } from "./utils/registration-policy";
 import { queueSignInEmail } from "./utils/sign-in-email-tasks";
+import { recordUserSignInActivity } from "./utils/touch-user-activity";
+import { isBanActive } from "./utils/user-ban";
 import { authCaptchaPaths, verifyTurnstile } from "./utils/verify-turnstile";
 
 config();
@@ -888,6 +891,9 @@ export const auth = betterAuth({
           const oidcSid = takeSignInSessionId(ctx);
           if (oidcSid) return { data: { oidcSid } };
         },
+        after: async (session) => {
+          await recordUserSignInActivity(session.userId, session.id);
+        },
       },
       delete: {
         // Sign-out, revoking other sessions, password resets and deactivation
@@ -972,6 +978,13 @@ export const auth = betterAuth({
         }
 
         if (ctx.path === "/organization/invite-member") {
+          if (!isEmailInvitationsEnabled()) {
+            throw new APIError("FORBIDDEN", {
+              code: "EMAIL_INVITATIONS_DISABLED",
+              message:
+                "Las invitaciones por correo están deshabilitadas. El alta de usuarios se realiza por cédula en Administración › Usuarios.",
+            });
+          }
           // This hook runs before validation. Normalize only valid role shapes,
           // including arrays; the provider still validates role names and auth.
           // Resends bypass beforeCreateInvitation and must pass this check too.
@@ -1149,6 +1162,18 @@ export const auth = betterAuth({
     ),
     after: createAuthMiddleware(async (ctx) => {
       await recordAuthAdminAudit(ctx);
+      if (
+        ctx.path === "/change-password" &&
+        !isAPIError(ctx.context.returned)
+      ) {
+        const viewer = await getSessionFromCtx(ctx);
+        if (viewer) {
+          await db
+            .update(schema.userTable)
+            .set({ debeCambiarContrasena: false })
+            .where(eq(schema.userTable.id, viewer.user.id));
+        }
+      }
       if (ctx.path === "/api-key/delete" && !isAPIError(ctx.context.returned)) {
         const keyId = (ctx.body as { keyId?: unknown } | undefined)?.keyId;
         // better-auth only deletes the caller's own keys.
@@ -1241,6 +1266,55 @@ export const auth = betterAuth({
         }
       }
 
+      if (
+        ctx.path === "/organization/list-members" &&
+        ctx.context.returned &&
+        !isAPIError(ctx.context.returned)
+      ) {
+        const returned = ctx.context.returned as
+          | {
+              members?: Array<{
+                userId?: string;
+                user?: Record<string, unknown>;
+              }>;
+            }
+          | Array<{ userId?: string; user?: Record<string, unknown> }>;
+        const members = Array.isArray(returned) ? returned : returned.members;
+        if (Array.isArray(members) && members.length > 0) {
+          const userIds = [
+            ...new Set(
+              members
+                .map((m) =>
+                  typeof m.user?.id === "string" ? m.user.id : m.userId,
+                )
+                .filter((id): id is string => Boolean(id)),
+            ),
+          ];
+          if (userIds.length > 0) {
+            const users = await db
+              .select({
+                id: schema.userTable.id,
+                banned: schema.userTable.banned,
+                banExpires: schema.userTable.banExpires,
+              })
+              .from(schema.userTable)
+              .where(inArray(schema.userTable.id, userIds));
+            const bannedById = new Map(
+              users.map((u) => [u.id, isBanActive(u)]),
+            );
+            for (const member of members) {
+              const uid =
+                typeof member.user?.id === "string"
+                  ? member.user.id
+                  : member.userId;
+              if (member.user && uid) {
+                member.user.banned = bannedById.get(uid) ?? false;
+              }
+            }
+          }
+        }
+      }
+
       if (ctx.path === "/organization/leave") {
         // The successful endpoint returns the removed member. No post-delete
         // query may prevent revocation after membership has already committed.
@@ -1274,7 +1348,20 @@ export const auth = betterAuth({
           const workspaceMember = await db
             .select({ workspaceId: schema.workspaceUserTable.workspaceId })
             .from(schema.workspaceUserTable)
-            .where(eq(schema.workspaceUserTable.userId, newSession.user.id))
+            .innerJoin(
+              schema.workspaceTable,
+              eq(
+                schema.workspaceTable.id,
+                schema.workspaceUserTable.workspaceId,
+              ),
+            )
+            .where(
+              and(
+                eq(schema.workspaceUserTable.userId, newSession.user.id),
+                isNull(schema.workspaceTable.archivedAt),
+              ),
+            )
+            .orderBy(asc(schema.workspaceUserTable.joinedAt))
             .limit(1);
 
           const activeWorkspaceId = workspaceMember[0]?.workspaceId || null;

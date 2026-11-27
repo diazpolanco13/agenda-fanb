@@ -21,11 +21,20 @@ import {
   columnTable,
   labelTable,
   militarPerfilTable,
+  personaSigefanbTable,
   projectTable,
   taskTable,
   userTable,
   workspaceTable,
 } from "../../database/schema";
+import { calcularPorcentajeOrden } from "../../grandes-unidades/calculo";
+import {
+  getTaskUnidadesMap,
+  type TaskUnidadSummary,
+} from "../../grandes-unidades/helpers";
+import { getDateKeyInTimeZone } from "../../institucion/timezone";
+import { maskTaskAssigneeFields } from "../mask-assignee-fields";
+import { getDefaultTimeZone } from "../../institucion/zona-horaria";
 import { projectAccessCondition } from "../../project-access/project-access-condition";
 import { rankInsignia } from "../../sigefanb/military-assets";
 import { getSubtaskCounts } from "../get-subtask-counts";
@@ -33,28 +42,20 @@ import { taskIsCompleted } from "../task-is-completed";
 import { resolveReadableTaskWorkspaces } from "./resolve-accessible-workspaces";
 
 const DELEGATED_TASKS_LIMIT = 150;
-const CARACAS_TZ = "America/Caracas";
-const CARACAS_OFFSET = "-04:00";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const caracasDayFormatter = new Intl.DateTimeFormat("en-CA", {
-  timeZone: CARACAS_TZ,
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
-
-function computeOverdueDays(dueDate: Date | null, isFinal: boolean): number {
+function computeOverdueDays(
+  dueDate: Date | null,
+  isFinal: boolean,
+  timeZone: string,
+): number {
   if (!dueDate || isFinal) return 0;
-  const todayKey = caracasDayFormatter.format(new Date());
-  const dueKey = caracasDayFormatter.format(dueDate);
+  const todayKey = getDateKeyInTimeZone(new Date(), timeZone);
+  const dueKey = getDateKeyInTimeZone(dueDate, timeZone);
   if (dueKey >= todayKey) return 0;
-  const startToday = new Date(`${todayKey}T00:00:00${CARACAS_OFFSET}`);
-  const startDue = new Date(`${dueKey}T00:00:00${CARACAS_OFFSET}`);
-  return Math.max(
-    1,
-    Math.round((startToday.getTime() - startDue.getTime()) / DAY_MS),
-  );
+  const startToday = Date.parse(`${todayKey}T00:00:00Z`);
+  const startDue = Date.parse(`${dueKey}T00:00:00Z`);
+  return Math.max(1, Math.round((startToday - startDue) / DAY_MS));
 }
 
 const isTaskFinalExpr = sql<boolean>`coalesce((
@@ -76,10 +77,13 @@ export async function getDelegatedTasks(
   const includeCompleted = options.includeCompleted !== false;
   const allWorkspaces = options.allWorkspaces === true;
 
-  const [targetWorkspaceIds, authorizedConfWsIds] = await Promise.all([
-    resolveReadableTaskWorkspaces(workspaceId, userId, allWorkspaces),
-    getConfidentialAuthorizedWorkspaceIds(userId),
-  ]);
+  const [targetWorkspaceIds, authorizedConfWsIds, timeZone] = await Promise.all(
+    [
+      resolveReadableTaskWorkspaces(workspaceId, userId, allWorkspaces),
+      getConfidentialAuthorizedWorkspaceIds(userId),
+      getDefaultTimeZone(workspaceId),
+    ],
+  );
 
   const authorizedConfList = [...authorizedConfWsIds];
   const confFilter =
@@ -190,12 +194,45 @@ export async function getDelegatedTasks(
       projectSlug: projectTable.slug,
       projectIcon: projectTable.icon,
       userId: taskTable.userId,
-      assigneeName: userTable.name,
+      responsablePersonaId: taskTable.responsablePersonaId,
+      assigneeName: sql<
+        string | null
+      >`coalesce(${userTable.name}, ${personaSigefanbTable.nombreCompleto})`,
+      assigneeNombres: sql<
+        string | null
+      >`coalesce(${militarPerfilTable.nombres}, ${personaSigefanbTable.nombres})`,
+      assigneeApellidos: sql<
+        string | null
+      >`coalesce(${militarPerfilTable.apellidos}, ${personaSigefanbTable.apellidos})`,
       assigneeImage: userTable.image,
-      assigneeCedula: militarPerfilTable.cedula,
-      assigneeGrado: militarPerfilTable.grado,
-      assigneeComponente: militarPerfilTable.componente,
-      assigneeUnidad: militarPerfilTable.unidad,
+      assigneeCedula: sql<
+        string | null
+      >`coalesce(${militarPerfilTable.cedula}, ${personaSigefanbTable.cedula})`,
+      assigneeGrado: sql<
+        string | null
+      >`coalesce(${militarPerfilTable.grado}, ${personaSigefanbTable.grado})`,
+      assigneeComponente: sql<
+        string | null
+      >`coalesce(${militarPerfilTable.componente}, ${personaSigefanbTable.componente})`,
+      assigneeUnidad: sql<
+        string | null
+      >`coalesce(${militarPerfilTable.unidad}, ${personaSigefanbTable.unidad})`,
+      assigneeCargo: sql<
+        string | null
+      >`coalesce(${militarPerfilTable.cargo}, ${personaSigefanbTable.cargo})`,
+      assigneeCategoria: sql<
+        string | null
+      >`coalesce(${militarPerfilTable.categoria}, ${personaSigefanbTable.categoria})`,
+      assigneeNacionalidad: sql<
+        string | null
+      >`coalesce(${militarPerfilTable.nacionalidad}, ${personaSigefanbTable.nacionalidad})`,
+      assigneeTelefono: sql<
+        string | null
+      >`coalesce(${militarPerfilTable.telefono}, ${personaSigefanbTable.telefono})`,
+      assigneeCorreo: sql<
+        string | null
+      >`coalesce(${militarPerfilTable.correo}, ${personaSigefanbTable.correo})`,
+      assigneeEsExterno: sql<boolean>`(${taskTable.userId} IS NULL AND ${taskTable.responsablePersonaId} IS NOT NULL)`,
       projectConfidentialityLevel: projectTable.confidentialityLevel,
       confidentialityLevel: taskTable.confidentialityLevel,
       isOrder: taskTable.isOrder,
@@ -223,6 +260,10 @@ export async function getDelegatedTasks(
       militarPerfilTable,
       eq(taskTable.userId, militarPerfilTable.userId),
     )
+    .leftJoin(
+      personaSigefanbTable,
+      eq(taskTable.responsablePersonaId, personaSigefanbTable.id),
+    )
     .leftJoinLateral(statusColumn, sql`true`)
     .leftJoinLateral(lastActivity, sql`true`)
     .leftJoinLateral(lastReminder, sql`true`)
@@ -232,8 +273,10 @@ export async function getDelegatedTasks(
         isNull(projectTable.archivedAt),
         isNull(workspaceTable.archivedAt),
         ne(taskTable.status, "archived"),
-        isNotNull(taskTable.userId),
-        ne(taskTable.userId, userId),
+        or(
+          and(isNotNull(taskTable.userId), ne(taskTable.userId, userId)),
+          isNotNull(taskTable.responsablePersonaId),
+        ),
         createdByMe,
         completionCondition,
         projectAccessCondition(userId, projectTable.id),
@@ -248,18 +291,23 @@ export async function getDelegatedTasks(
     .limit(DELEGATED_TASKS_LIMIT);
 
   const taskIds = rows.map((r) => r.id);
-  const labels = taskIds.length
-    ? await db
-        .select({
-          id: labelTable.id,
-          name: labelTable.name,
-          color: labelTable.color,
-          taskId: labelTable.taskId,
-        })
-        .from(labelTable)
-        .where(inArray(labelTable.taskId, taskIds))
-        .orderBy(asc(labelTable.name), asc(labelTable.id))
-    : [];
+  const [labels, taskUnidadesMap] = await Promise.all([
+    taskIds.length
+      ? db
+          .select({
+            id: labelTable.id,
+            name: labelTable.name,
+            color: labelTable.color,
+            taskId: labelTable.taskId,
+          })
+          .from(labelTable)
+          .where(inArray(labelTable.taskId, taskIds))
+          .orderBy(asc(labelTable.name), asc(labelTable.id))
+      : [],
+    taskIds.length
+      ? getTaskUnidadesMap(taskIds)
+      : Promise.resolve(new Map<string, TaskUnidadSummary[]>()),
+  ]);
 
   const labelsByTask = new Map<
     string,
@@ -339,9 +387,11 @@ export async function getDelegatedTasks(
   return {
     tasks: rows.map((row) => {
       const isFinal = Boolean(row.isFinal);
-      const overdueDays = computeOverdueDays(row.dueDate, isFinal);
+      const overdueDays = computeOverdueDays(row.dueDate, isFinal, timeZone);
+      const unidades = taskUnidadesMap.get(row.id) ?? [];
       return {
         ...row,
+        ...maskTaskAssigneeFields(row),
         isFinal,
         overdueDays,
         assigneeInsignia: row.assigneeGrado
@@ -351,14 +401,13 @@ export async function getDelegatedTasks(
               row.assigneeUnidad,
             )?.src ?? null)
           : null,
-        assigneeFotoUrl: row.assigneeCedula
-          ? `/api/sigefanb/foto/${row.assigneeCedula}`
-          : null,
         lastActivityAt: row.lastActivityAt ?? row.updatedAt,
         lastActivityType: row.lastActivityType ?? null,
         lastRemindedAt: row.lastRemindedAt ?? null,
         subtaskCounts: subtaskCounts.get(row.id) ?? { completed: 0, total: 0 },
         labels: labelsByTask.get(row.id) ?? [],
+        unidades,
+        unidadesCompletadoPct: calcularPorcentajeOrden(unidades).completadoPct,
       };
     }),
     total: rows.length,

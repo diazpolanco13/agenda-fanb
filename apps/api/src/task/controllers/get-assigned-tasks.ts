@@ -20,12 +20,21 @@ import {
   columnTable,
   labelTable,
   militarPerfilTable,
+  personaSigefanbTable,
   projectTable,
   taskTable,
   userTable,
   workspaceTable,
 } from "../../database/schema";
 import { projectAccessCondition } from "../../project-access/project-access-condition";
+import { calcularPorcentajeOrden } from "../../grandes-unidades/calculo";
+import {
+  getTaskUnidadesMap,
+  type TaskUnidadSummary,
+} from "../../grandes-unidades/helpers";
+import { getDayBoundsInTimeZone } from "../../institucion/timezone";
+import { maskTaskAssigneeFields } from "../mask-assignee-fields";
+import { getDefaultTimeZone } from "../../institucion/zona-horaria";
 import { taskIsCompleted } from "../task-is-completed";
 import { resolveReadableTaskWorkspaces } from "./resolve-accessible-workspaces";
 
@@ -33,21 +42,11 @@ import { resolveReadableTaskWorkspaces } from "./resolve-accessible-workspaces";
 export const ASSIGNED_TASKS_LIMIT = 100;
 export const ASSIGNED_TASKS_RICH_LIMIT = 250;
 
-const CARACAS_OFFSET = "-04:00";
-const CARACAS_TZ = "America/Caracas";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const caracasDayFormatter = new Intl.DateTimeFormat("en-CA", {
-  timeZone: CARACAS_TZ,
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
-
-function getCaracasDayBounds(now = new Date()) {
-  const dayKey = caracasDayFormatter.format(now);
-  const startOfToday = new Date(`${dayKey}T00:00:00${CARACAS_OFFSET}`);
-  const endOfToday = new Date(startOfToday.getTime() + DAY_MS);
+function getInstitutionalDayBounds(timeZone: string, now = new Date()) {
+  const { startToday: startOfToday, endToday: endOfToday } =
+    getDayBoundsInTimeZone(now, timeZone);
   const sevenDaysAgo = new Date(startOfToday.getTime() - 7 * DAY_MS);
   const thirtyDaysAgo = new Date(startOfToday.getTime() - 30 * DAY_MS);
   return { startOfToday, endOfToday, sevenDaysAgo, thirtyDaysAgo };
@@ -81,10 +80,13 @@ async function getAssignedTasks(
   const includeCompleted = options.includeCompleted === true;
   const allWorkspaces = options.allWorkspaces === true;
 
-  const [targetWorkspaceIds, authorizedConfWsIds] = await Promise.all([
-    resolveReadableTaskWorkspaces(workspaceId, userId, allWorkspaces),
-    getConfidentialAuthorizedWorkspaceIds(userId),
-  ]);
+  const [targetWorkspaceIds, authorizedConfWsIds, timeZone] = await Promise.all(
+    [
+      resolveReadableTaskWorkspaces(workspaceId, userId, allWorkspaces),
+      getConfidentialAuthorizedWorkspaceIds(userId),
+      getDefaultTimeZone(workspaceId),
+    ],
+  );
 
   const authorizedConfList = [...authorizedConfWsIds];
   const confFilter =
@@ -97,7 +99,7 @@ async function getAssignedTasks(
 
   const openCondition = sql`not ${isTaskFinalExpr}`;
   const { startOfToday, endOfToday, sevenDaysAgo, thirtyDaysAgo } =
-    getCaracasDayBounds();
+    getInstitutionalDayBounds(timeZone);
 
   const workspaceScope =
     targetWorkspaceIds.length === 1
@@ -192,15 +194,48 @@ async function getAssignedTasks(
         createdAt: taskTable.createdAt,
         updatedAt: taskTable.updatedAt,
         userId: taskTable.userId,
-        assigneeName: userTable.name,
+        responsablePersonaId: taskTable.responsablePersonaId,
+        assigneeName: sql<
+          string | null
+        >`coalesce(${userTable.name}, ${personaSigefanbTable.nombreCompleto})`,
+        assigneeNombres: sql<
+          string | null
+        >`coalesce(${militarPerfilTable.nombres}, ${personaSigefanbTable.nombres})`,
+        assigneeApellidos: sql<
+          string | null
+        >`coalesce(${militarPerfilTable.apellidos}, ${personaSigefanbTable.apellidos})`,
         assigneeImage: userTable.image,
         projectName: projectTable.name,
         projectSlug: projectTable.slug,
         projectIcon: projectTable.icon,
-        assigneeCedula: militarPerfilTable.cedula,
-        assigneeGrado: militarPerfilTable.grado,
-        assigneeComponente: militarPerfilTable.componente,
-        assigneeUnidad: militarPerfilTable.unidad,
+        assigneeCedula: sql<
+          string | null
+        >`coalesce(${militarPerfilTable.cedula}, ${personaSigefanbTable.cedula})`,
+        assigneeGrado: sql<
+          string | null
+        >`coalesce(${militarPerfilTable.grado}, ${personaSigefanbTable.grado})`,
+        assigneeComponente: sql<
+          string | null
+        >`coalesce(${militarPerfilTable.componente}, ${personaSigefanbTable.componente})`,
+        assigneeUnidad: sql<
+          string | null
+        >`coalesce(${militarPerfilTable.unidad}, ${personaSigefanbTable.unidad})`,
+        assigneeCargo: sql<
+          string | null
+        >`coalesce(${militarPerfilTable.cargo}, ${personaSigefanbTable.cargo})`,
+        assigneeCategoria: sql<
+          string | null
+        >`coalesce(${militarPerfilTable.categoria}, ${personaSigefanbTable.categoria})`,
+        assigneeNacionalidad: sql<
+          string | null
+        >`coalesce(${militarPerfilTable.nacionalidad}, ${personaSigefanbTable.nacionalidad})`,
+        assigneeTelefono: sql<
+          string | null
+        >`coalesce(${militarPerfilTable.telefono}, ${personaSigefanbTable.telefono})`,
+        assigneeCorreo: sql<
+          string | null
+        >`coalesce(${militarPerfilTable.correo}, ${personaSigefanbTable.correo})`,
+        assigneeEsExterno: sql<boolean>`(${taskTable.userId} IS NULL AND ${taskTable.responsablePersonaId} IS NOT NULL)`,
         projectConfidentialityLevel: projectTable.confidentialityLevel,
         confidentialityLevel: taskTable.confidentialityLevel,
         isOrder: taskTable.isOrder,
@@ -216,6 +251,10 @@ async function getAssignedTasks(
         orderReviewedBy: taskTable.orderReviewedBy,
         orderReviewComment: taskTable.orderReviewComment,
         orderSealHash: taskTable.orderSealHash,
+        ejeId: taskTable.ejeId,
+        objetivoId: taskTable.objetivoId,
+        ejeAccion: taskTable.ejeAccion,
+        objetivoEstrategico: taskTable.objetivoEstrategico,
       })
       .from(taskTable)
       .innerJoin(projectTable, eq(taskTable.projectId, projectTable.id))
@@ -227,6 +266,10 @@ async function getAssignedTasks(
       .leftJoin(
         militarPerfilTable,
         eq(taskTable.userId, militarPerfilTable.userId),
+      )
+      .leftJoin(
+        personaSigefanbTable,
+        eq(taskTable.responsablePersonaId, personaSigefanbTable.id),
       )
       .leftJoinLateral(statusColumn, sql`true`)
       .where(listWhere)
@@ -271,7 +314,7 @@ async function getAssignedTasks(
   const projectIds = [...new Set(tasks.map((task) => task.projectId))];
   const taskIds = tasks.map((task) => task.id);
 
-  const [labels, projectColumns] = await Promise.all([
+  const [labels, projectColumns, taskUnidadesMap] = await Promise.all([
     taskIds.length
       ? db
           .select({
@@ -299,6 +342,9 @@ async function getAssignedTasks(
           .where(inArray(columnTable.projectId, projectIds))
           .orderBy(asc(columnTable.position), asc(columnTable.createdAt))
       : [],
+    taskIds.length
+      ? getTaskUnidadesMap(taskIds)
+      : Promise.resolve(new Map<string, TaskUnidadSummary[]>()),
   ]);
 
   const labelsByTask = new Map<
@@ -357,10 +403,10 @@ async function getAssignedTasks(
       }
       if (row.updatedAt >= thirtyDaysAgo && row.dueDate) {
         completedWithDue30d++;
-        // End of the due day in Caracas counts as on time.
-        const dueDayKey = caracasDayFormatter.format(row.dueDate);
-        const dueEnd = new Date(
-          new Date(`${dueDayKey}T00:00:00${CARACAS_OFFSET}`).getTime() + DAY_MS,
+        // End of the due day in the configured institutional timezone counts as on time.
+        const { endToday: dueEnd } = getDayBoundsInTimeZone(
+          row.dueDate,
+          timeZone,
         );
         if (row.updatedAt <= dueEnd) {
           completedOnTime30d++;
@@ -375,10 +421,16 @@ async function getAssignedTasks(
       : null;
 
   return {
-    tasks: tasks.map((task) => ({
-      ...task,
-      labels: labelsByTask.get(task.id) ?? [],
-    })),
+    tasks: tasks.map((task) => {
+      const unidades = taskUnidadesMap.get(task.id) ?? [];
+      return {
+        ...task,
+        ...maskTaskAssigneeFields(task),
+        labels: labelsByTask.get(task.id) ?? [],
+        unidades,
+        unidadesCompletadoPct: calcularPorcentajeOrden(unidades).completadoPct,
+      };
+    }),
     total: Number(totals?.total ?? 0),
     kpis: {
       overdueCount,

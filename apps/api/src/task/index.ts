@@ -1061,6 +1061,7 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
       priority,
       status,
       userId,
+      responsablePersonaId,
       recurrence,
       customFields,
       draftAssetIds,
@@ -1068,6 +1069,11 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
       isOrder,
       orderOrigin,
       orderQuote,
+      granUnidadIds,
+      ejeId,
+      objetivoId,
+      ejeAccion,
+      objetivoEstrategico,
     } = c.req.valid("json");
 
     const parsedStartDate =
@@ -1085,6 +1091,7 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
       projectId,
       currentUserId: c.get("userId"),
       userId: userId,
+      responsablePersonaId,
       title,
       description,
       startDate: parsedStartDate,
@@ -1098,6 +1105,11 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
       isOrder,
       orderOrigin,
       orderQuote,
+      granUnidadIds,
+      ejeId,
+      objetivoId,
+      ejeAccion,
+      objetivoEstrategico,
     });
 
     return c.json(task, 200);
@@ -1170,6 +1182,7 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
       projectId,
       position,
       userId,
+      responsablePersonaId,
       confidentialityLevel,
     } = c.req.valid("json");
 
@@ -1199,6 +1212,7 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
       userId,
       currentUserId,
       confidentialityLevel,
+      responsablePersonaId,
     );
 
     return c.json(task, 200);
@@ -1212,10 +1226,22 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
   })
   .openapi(importTasksRoute, async (c) => {
     const { projectId } = c.req.valid("param");
-    const { tasks } = c.req.valid("json");
+    const { tasks, createMissingLabels } = c.req.valid("json");
     const currentUserId = c.get("userId");
+    const canCreateLabels = createMissingLabels
+      ? await hasWorkspacePermission(c, { label: ["create"] })
+      : false;
 
-    const result = await importTasks(projectId, tasks, currentUserId);
+    if (createMissingLabels && !canCreateLabels) {
+      throw new HTTPException(403, {
+        message: "No tienes permiso para crear etiquetas nuevas",
+      });
+    }
+
+    const result = await importTasks(projectId, tasks, currentUserId, {
+      createMissingLabels: Boolean(createMissingLabels),
+      canCreateLabels,
+    });
 
     return c.json(result, 200);
   })
@@ -1247,10 +1273,15 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
   })
   .openapi(updateTaskAssigneeRoute, async (c) => {
     const { id } = c.req.valid("param");
-    const { userId } = c.req.valid("json");
+    const { userId, responsablePersonaId } = c.req.valid("json");
     const currentUserId = c.get("userId");
 
-    const task = await updateTaskAssignee({ id, userId, currentUserId });
+    const task = await updateTaskAssignee({
+      id,
+      userId,
+      responsablePersonaId,
+      currentUserId,
+    });
 
     return c.json(task, 200);
   })

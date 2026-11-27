@@ -12,6 +12,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import useTransferWorkspaceOwnership from "@/hooks/mutations/workspace/use-transfer-workspace-ownership";
+import { useInvitacionesPorCorreo } from "@/hooks/use-alta-usuarios-access";
 import { toast } from "@/lib/toast";
 
 type OwnershipCandidate = {
@@ -37,6 +38,7 @@ export function TransferOwnershipRow({
   const [open, setOpen] = useState(false);
   const { mutateAsync: transferOwnership, isPending } =
     useTransferWorkspaceOwnership();
+  const invitacionesPorCorreo = useInvitacionesPorCorreo();
   const selected = candidates.find((member) => member.id === selectedId);
   const selectedName = selected
     ? selected.user.name || selected.user.email
@@ -74,7 +76,15 @@ export function TransferOwnershipRow({
       description={
         hasCandidates
           ? t("settings:workspaceGeneral.transferOwnership.pickerHint")
-          : t("settings:workspaceGeneral.transferOwnership.noEligibleMembers")
+          : invitacionesPorCorreo
+            ? t("settings:workspaceGeneral.transferOwnership.noEligibleMembers")
+            : t(
+                "settings:workspaceGeneral.transferOwnership.noEligibleMembersCedula",
+                {
+                  defaultValue:
+                    "Debe haber al menos otro miembro en el espacio antes de poder transferir la propiedad.",
+                },
+              )
       }
     >
       <Select

@@ -125,7 +125,7 @@ function SignIn() {
     return (
       <>
         <PageTitle title={t("auth:signIn.pageTitle")} />
-        <AuthPage title={t("auth:signIn.heading")}>
+        <AuthPage title={t("auth:signIn.pageTitle")}>
           <AuthFormSkeleton />
         </AuthPage>
       </>
@@ -156,7 +156,7 @@ function SignIn() {
     <>
       <PageTitle title={t("auth:signIn.pageTitle")} />
       <AuthPage
-        title={t("auth:signIn.heading")}
+        title={t("auth:signIn.pageTitle")}
         description={t(getSignInSubtitleKey(emailMethod, providers))}
         notice={
           errorMessage || invitationId ? (
@@ -230,7 +230,7 @@ function SignIn() {
               {t("auth:signIn.footer.justLooking")}{" "}
               <button
                 type="button"
-                className={authLinkClassName}
+                className={`${authLinkClassName} inline-flex min-h-11 items-center px-1.5 xl:min-h-0 xl:px-0`}
                 disabled={captcha.pending || busy}
                 onClick={guest.signIn}
               >

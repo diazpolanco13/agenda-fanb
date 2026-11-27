@@ -51,7 +51,7 @@ export function ProfileDetailsSection({
                 >
                   <Input
                     size="sm"
-                    className="sm:w-64"
+                    className="sm:w-64 [&_input]:min-h-11 xl:[&_input]:min-h-8"
                     autoComplete="name"
                     placeholder={t(
                       "settings:informationPage.fullNamePlaceholder",
@@ -69,7 +69,10 @@ export function ProfileDetailsSection({
           title={t("settings:informationPage.email")}
           description={t("settings:informationPage.emailHint")}
         >
-          <span className="max-w-64 truncate text-sm text-muted-foreground">
+          <span
+            title={user?.email}
+            className="max-w-full sm:max-w-64 truncate text-sm text-muted-foreground"
+          >
             {user?.email}
           </span>
         </SettingsRow>
